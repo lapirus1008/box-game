@@ -5,54 +5,18 @@
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
 
-## 지금 할 일 (완료 61 / 전체 166)
+## 지금 할 일 (완료 66 / 전체 166)
 
 ### 1. 다시 첨부할 것: 없음
 
 
-### 2. 다시 만들어 주십시오
-아이템은 **U01 그림을 참조 이미지로 넣고** 만들면 그림체가 맞습니다. 프롬프트에 "굵은 외곽선 · 실사 아님"을 추가해 두었습니다.
-
-#### `items/rusty_coin` · 녹슨 동전 — 사진 같은 실사풍이라 다른 그림과 그림체가 다릅니다
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an old rusty bronze coin with a worn engraving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
-```
-
-#### `items/stone_carving` · 돌 조각상 — 실사에 가까운 편입니다 (선택)
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small rough stone idol statue carving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
-```
+### 2. 다시 만들 것: 없음
 
 ### 3. 남은 것
 
-- UI·광장 묶음: 다시 첨부할 것 외에는 모두 완료
-- 일반~전설 아이템 5종 (프롬프트 바로 아래)
-- 신화 아이템 100종 (아래 4장, 테마별)
-
-#### `items/lucky_charm` · 행운의 부적
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a lucky charm amulet with a four-leaf clover inside, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
-```
-
-#### `items/dragon_scale` · 용의 비늘
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single large glossy red dragon scale, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
-```
-
-#### `items/star_fragment` · 별의 파편
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a jagged golden-white star fragment crystal, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
-```
-
-#### `items/phoenix_feather` · 불사조의 깃털
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a phoenix feather in fiery orange and gold, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
-```
-
-#### `items/hourglass_sand` · 시간의 모래
-```
-single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small glass vial of glowing golden sand, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
-```
+- UI·광장 묶음: 모두 완료
+- 일반~전설 아이템: 모두 완료
+- 신화 아이템 100종: 한 장에 4종 묶음 M01 · M02 · M03 · M04 · M05 · M06 · M07 · M08 · M09 · M10 · M11 · M12 · M13 · M14 · M15 · M16 · M17 · M18 · M19 · M20 · M21 · M22 · M23 · M24 · M25 · M26 · M27 · M28 · M29 (아래 4장)
 
 
 ## 한눈에
@@ -62,7 +26,7 @@ single game item icon for a mobile fantasy treasure-collecting game, stylized ca
 | 1 | UI 아이콘 `U01`~`U11` | 41종 | 한 장에 4종 (2×2) |
 | 2 | 광장 소품 `L01`~`L04` | 14종 | 한 장에 4종 (2×2) |
 | 3 | 일반~전설 아이템 | 11종 | 1종씩, 4가지 버전 중 고르기 |
-| 4 | 신화 아이템 (테마별) | 100종 | 1종씩, 4가지 버전 중 고르기 |
+| 4 | 신화 아이템 (테마별) | 100종 | 한 장에 4종 `M01`~`M29` (또는 1종씩) |
 
 **먼저 U01~U03을 만드십시오.** 아래 탭·재화·상자처럼 가장 자주 보이는 그림이고, 여기서 그림체를 정합니다.
 
@@ -365,6 +329,390 @@ single game item icon for a mobile fantasy treasure-collecting game, stylized ca
 ## 4. 신화 아이템
 
 같은 테마는 같은 색·재질로 맞춥니다. Ⅰ~Ⅳ는 신화 안의 단계이고, 높을수록 화려하게 요청합니다.
+
+**한 장에 4종(추천)**: 같은 테마 4종을 2×2 한 장으로 만듭니다(M01~). 4장 중 가장 좋은 장을 고르고, 칸마다 섞어도 됩니다.
+마음에 안 드는 칸만 아래 "1종씩" 프롬프트로 따로 다시 만들면 됩니다.
+
+### M01 · 서리 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/frost_compass` | 서리 별의 나침반 (Ⅰ) |
+| 오른쪽 위 | `items/frost_crown` | 서리 여왕의 왕관 (Ⅱ) |
+| 왼쪽 아래 | `items/frost_bell` | 수정 종 (Ⅳ) |
+| 오른쪽 아래 | `items/frost_wing` | 설원 천마의 날개 (Ⅰ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: made of glittering ice crystal, pale blue and white palette, frost patterns. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: an ornate compass, elegant simple design. Top-right: a royal crown, ornate design. Bottom-left: a bell, legendary masterpiece with intricate details and inlaid gems. Bottom-right: a single wing, elegant simple design.
+```
+
+### M02 · 서리 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/frost_pearl` | 설산의 진주 (Ⅰ) |
+| 오른쪽 위 | `items/frost_clover` | 서리 클로버 (Ⅰ) |
+| 왼쪽 아래 | `items/frost_moon` | 은빛 보름달 (Ⅳ) |
+| 오른쪽 아래 | `items/frost_star` | 북극성 조각 (Ⅲ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: made of glittering ice crystal, pale blue and white palette, frost patterns. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a large dragon pearl in a claw-shaped setting, elegant simple design. Top-right: a four-leaf clover charm, elegant simple design. Bottom-left: a crescent moon pendant, legendary masterpiece with intricate details and inlaid gems. Bottom-right: a five-pointed star emblem, highly ornate design with inlaid gems.
+```
+
+### M03 · 서리 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/frost_hourglass` | 얼어붙은 시간 (Ⅳ) |
+| 오른쪽 위 | `items/frost_hammer` | 서리 거인의 망치 (Ⅰ) |
+| 왼쪽 아래 | `items/frost_ring` | 서리꽃 반지 (Ⅲ) |
+| 오른쪽 아래 | `items/frost_key` | 얼음 궁전의 열쇠 (Ⅳ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: made of glittering ice crystal, pale blue and white palette, frost patterns. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: an hourglass, legendary masterpiece with intricate details and inlaid gems. Top-right: a war hammer, elegant simple design. Bottom-left: a signet ring, highly ornate design with inlaid gems. Bottom-right: an ornate key, legendary masterpiece with intricate details and inlaid gems.
+```
+
+### M04 · 폭풍 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/storm_orb` | 뇌운의 구슬 (Ⅲ) |
+| 오른쪽 위 | `items/storm_hammer` | 천둥 신의 망치 (Ⅲ) |
+| 왼쪽 아래 | `items/storm_feather` | 뇌조의 깃털 (Ⅰ) |
+| 오른쪽 아래 | `items/storm_shield` | 뇌신의 방패 (Ⅰ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: charged with lightning, deep blue and electric yellow palette, small sparks on its surface. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a magic orb on a small stand, highly ornate design with inlaid gems. Top-right: a war hammer, highly ornate design with inlaid gems. Bottom-left: a long feather, elegant simple design. Bottom-right: a shield, elegant simple design.
+```
+
+### M05 · 폭풍 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/storm_coin` | 번개 금화 (Ⅰ) |
+| 오른쪽 위 | `items/storm_sun` | 일식의 원반 (Ⅲ) |
+| 왼쪽 아래 | `items/storm_dice` | 번개 주사위 (Ⅱ) |
+| 오른쪽 아래 | `items/storm_eye` | 폭풍의 눈 (Ⅰ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: charged with lightning, deep blue and electric yellow palette, small sparks on its surface. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: an ancient coin, elegant simple design. Top-right: a sun disc, highly ornate design with inlaid gems. Bottom-left: a single magic die, ornate design. Bottom-right: a mystical eye amulet, elegant simple design.
+```
+
+### M06 · 폭풍 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/storm_lantern` | 번개를 담은 등불 (Ⅰ) |
+| 오른쪽 위 | `items/storm_sword` | 뇌광검 (Ⅳ) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: charged with lightning, deep blue and electric yellow palette, small sparks on its surface. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a paper lantern, elegant simple design. Top-right: a sword, legendary masterpiece with intricate details and inlaid gems. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+### M07 · 조수 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/dragon_pearl` | 용왕의 여의주 (Ⅳ) |
+| 오른쪽 위 | `items/tide_chest` | 해적왕의 보물함 (Ⅲ) |
+| 왼쪽 아래 | `items/tide_ring` | 파도의 반지 (Ⅱ) |
+| 오른쪽 아래 | `items/tide_coin` | 아틀란티스 금화 (Ⅳ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: ocean themed, teal and aquamarine palette, pearl and seashell details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a large dragon pearl in a claw-shaped setting, legendary masterpiece with intricate details and inlaid gems. Top-right: a small treasure chest, highly ornate design with inlaid gems. Bottom-left: a signet ring, ornate design. Bottom-right: an ancient coin, legendary masterpiece with intricate details and inlaid gems.
+```
+
+### M08 · 조수 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/tide_orb` | 심해의 구슬 (Ⅰ) |
+| 오른쪽 위 | `items/tide_lantern` | 등대지기의 등불 (Ⅳ) |
+| 왼쪽 아래 | `items/tide_shield` | 해신의 방패 (Ⅱ) |
+| 오른쪽 아래 | `items/tide_sun` | 해돋이 원반 (Ⅳ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: ocean themed, teal and aquamarine palette, pearl and seashell details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a magic orb on a small stand, elegant simple design. Top-right: a paper lantern, legendary masterpiece with intricate details and inlaid gems. Bottom-left: a shield, ornate design. Bottom-right: a sun disc, legendary masterpiece with intricate details and inlaid gems.
+```
+
+### M09 · 황금 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/gold_star` | 새벽별 (Ⅰ) |
+| 오른쪽 위 | `items/gold_key` | 만능 황금 열쇠 (Ⅰ) |
+| 왼쪽 아래 | `items/gold_clover` | 황금 네잎클로버 (Ⅳ) |
+| 오른쪽 아래 | `items/gold_hourglass` | 황금 모래시계 (Ⅲ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: crafted from polished gold, warm gold palette with small ruby accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a five-pointed star emblem, elegant simple design. Top-right: an ornate key, elegant simple design. Bottom-left: a four-leaf clover charm, legendary masterpiece with intricate details and inlaid gems. Bottom-right: an hourglass, highly ornate design with inlaid gems.
+```
+
+### M10 · 황금 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/gold_chalice` | 영원의 성배 (Ⅲ) |
+| 오른쪽 위 | `items/gold_eye` | 예언자의 눈 (Ⅲ) |
+| 왼쪽 아래 | `items/ancient_crown` | 고대 왕의 왕관 (Ⅳ) |
+| 오른쪽 아래 | `items/gold_dice` | 황금 도박사의 주사위 (Ⅰ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: crafted from polished gold, warm gold palette with small ruby accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a chalice, highly ornate design with inlaid gems. Top-right: a mystical eye amulet, highly ornate design with inlaid gems. Bottom-left: a royal crown, legendary masterpiece with intricate details and inlaid gems. Bottom-right: a single magic die, elegant simple design.
+```
+
+### M11 · 황금 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/gold_chest` | 용의 보물함 (Ⅰ) |
+| 오른쪽 위 | `items/gold_hammer` | 드워프 왕의 망치 (Ⅱ) |
+| 왼쪽 아래 | `items/gold_bell` | 대성당의 금종 (Ⅲ) |
+| 오른쪽 아래 | `items/gold_coin` | 미다스의 금화 (Ⅱ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: crafted from polished gold, warm gold palette with small ruby accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a small treasure chest, elegant simple design. Top-right: a war hammer, ornate design. Bottom-left: a bell, highly ornate design with inlaid gems. Bottom-right: an ancient coin, ornate design.
+```
+
+### M12 · 황금 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/gold_mirror` | 태양 거울 (Ⅰ) |
+| 오른쪽 위 | `-` | (비움) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: crafted from polished gold, warm gold palette with small ruby accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a hand mirror, elegant simple design. Top-right: leave this quadrant empty. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+### M13 · 은하 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/galaxy_hourglass` | 영겁의 모래시계 (Ⅱ) |
+| 오른쪽 위 | `items/galaxy_book` | 별자리 마법서 (Ⅳ) |
+| 왼쪽 아래 | `items/galaxy_mirror` | 차원 거울 (Ⅱ) |
+| 오른쪽 아래 | `items/galaxy_orb` | 은하의 구슬 (Ⅳ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: an hourglass, ornate design. Top-right: a spellbook, legendary masterpiece with intricate details and inlaid gems. Bottom-left: a hand mirror, ornate design. Bottom-right: a magic orb on a small stand, legendary masterpiece with intricate details and inlaid gems.
+```
+
+### M14 · 은하 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/galaxy_wing` | 천사의 날개 (Ⅱ) |
+| 오른쪽 위 | `items/galaxy_clover` | 별빛 클로버 (Ⅱ) |
+| 왼쪽 아래 | `items/galaxy_sword` | 별을 벤 검 (Ⅲ) |
+| 오른쪽 아래 | `items/astral_compass` | 천체의 나침반 (Ⅳ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a single wing, ornate design. Top-right: a four-leaf clover charm, ornate design. Bottom-left: a sword, highly ornate design with inlaid gems. Bottom-right: an ornate compass, legendary masterpiece with intricate details and inlaid gems.
+```
+
+### M15 · 은하 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/galaxy_feather` | 은하새의 깃털 (Ⅲ) |
+| 오른쪽 위 | `items/galaxy_ring` | 성운의 반지 (Ⅳ) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a long feather, highly ornate design with inlaid gems. Top-right: a signet ring, legendary masterpiece with intricate details and inlaid gems. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+### M16 · 불꽃 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/flame_feather` | 주작의 깃털 (Ⅳ) |
+| 오른쪽 위 | `items/flame_sun` | 태양신의 원반 (Ⅰ) |
+| 왼쪽 아래 | `items/flame_compass` | 불꽃 사막의 나침반 (Ⅱ) |
+| 오른쪽 아래 | `items/flame_crown` | 화염 제왕의 왕관 (Ⅲ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: fiery, crimson and orange palette, ember and flame-shaped details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a long feather, legendary masterpiece with intricate details and inlaid gems. Top-right: a sun disc, elegant simple design. Bottom-left: an ornate compass, ornate design. Bottom-right: a royal crown, highly ornate design with inlaid gems.
+```
+
+### M17 · 불꽃 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/flame_hammer` | 대장장이 신의 망치 (Ⅳ) |
+| 오른쪽 위 | `items/flame_lantern` | 도깨비불 등불 (Ⅲ) |
+| 왼쪽 아래 | `items/flame_bell` | 축제의 종 (Ⅱ) |
+| 오른쪽 아래 | `items/flame_book` | 연금술사의 비서 (Ⅱ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: fiery, crimson and orange palette, ember and flame-shaped details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a war hammer, legendary masterpiece with intricate details and inlaid gems. Top-right: a paper lantern, highly ornate design with inlaid gems. Bottom-left: a bell, ornate design. Bottom-right: a spellbook, ornate design.
+```
+
+### M18 · 불꽃 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/flame_moon` | 붉은 달 (Ⅰ) |
+| 오른쪽 위 | `items/flame_chalice` | 불사조의 성배 (Ⅰ) |
+| 왼쪽 아래 | `items/flame_wing` | 피닉스의 날개 (Ⅳ) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: fiery, crimson and orange palette, ember and flame-shaped details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a crescent moon pendant, elegant simple design. Top-right: a chalice, elegant simple design. Bottom-left: a single wing, legendary masterpiece with intricate details and inlaid gems. Bottom-right: leave this quadrant empty.
+```
+
+### M19 · 꽃 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/blossom_chalice` | 봄의 성배 (Ⅱ) |
+| 오른쪽 위 | `items/blossom_lantern` | 소원 연등 (Ⅱ) |
+| 왼쪽 아래 | `items/blossom_sword` | 벚꽃검 (Ⅰ) |
+| 오른쪽 아래 | `items/blossom_sun` | 노을의 원반 (Ⅱ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: spring cherry blossom themed, soft pink and white palette with sakura petal details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a chalice, ornate design. Top-right: a paper lantern, ornate design. Bottom-left: a sword, elegant simple design. Bottom-right: a sun disc, ornate design.
+```
+
+### M20 · 꽃 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/blossom_mirror` | 공주의 손거울 (Ⅲ) |
+| 오른쪽 위 | `items/blossom_pearl` | 벚꽃 인어의 진주 (Ⅱ) |
+| 왼쪽 아래 | `items/blossom_feather` | 극락조의 깃털 (Ⅱ) |
+| 오른쪽 아래 | `items/blossom_star` | 유성우의 결정 (Ⅳ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: spring cherry blossom themed, soft pink and white palette with sakura petal details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a hand mirror, highly ornate design with inlaid gems. Top-right: a large dragon pearl in a claw-shaped setting, ornate design. Bottom-left: a long feather, ornate design. Bottom-right: a five-pointed star emblem, legendary masterpiece with intricate details and inlaid gems.
+```
+
+### M21 · 꽃 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/blossom_chest` | 요정 여왕의 보물함 (Ⅱ) |
+| 오른쪽 위 | `items/blossom_moon` | 선녀의 초승달 (Ⅱ) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: spring cherry blossom themed, soft pink and white palette with sakura petal details. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a small treasure chest, ornate design. Top-right: a crescent moon pendant, ornate design. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+### M22 · 신록 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/verdant_dice` | 요정의 주사위 (Ⅲ) |
+| 오른쪽 위 | `items/verdant_shield` | 세계수 방패 (Ⅳ) |
+| 왼쪽 아래 | `items/verdant_bell` | 은방울꽃 종 (Ⅰ) |
+| 오른쪽 아래 | `items/verdant_sword` | 엘프 왕의 검 (Ⅱ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: nature themed, fresh green and wood brown palette, vines and leaves. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure magenta (#FF00FF) background. Top-left: a single magic die, highly ornate design with inlaid gems. Top-right: a shield, legendary masterpiece with intricate details and inlaid gems. Bottom-left: a bell, elegant simple design. Bottom-right: a sword, ornate design.
+```
+
+### M23 · 신록 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/verdant_compass` | 세계수의 나침반 (Ⅲ) |
+| 오른쪽 위 | `items/verdant_key` | 덩굴 열쇠 (Ⅲ) |
+| 왼쪽 아래 | `items/verdant_eye` | 고목의 눈 (Ⅳ) |
+| 오른쪽 아래 | `items/verdant_orb` | 숲 정령의 구슬 (Ⅱ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: nature themed, fresh green and wood brown palette, vines and leaves. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure magenta (#FF00FF) background. Top-left: an ornate compass, highly ornate design with inlaid gems. Top-right: an ornate key, highly ornate design with inlaid gems. Bottom-left: a mystical eye amulet, legendary masterpiece with intricate details and inlaid gems. Bottom-right: a magic orb on a small stand, ornate design.
+```
+
+### M24 · 신록 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/verdant_book` | 대현자의 책 (Ⅲ) |
+| 오른쪽 위 | `items/verdant_clover` | 일곱잎 클로버 (Ⅲ) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: nature themed, fresh green and wood brown palette, vines and leaves. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure magenta (#FF00FF) background. Top-left: a spellbook, highly ornate design with inlaid gems. Top-right: a four-leaf clover charm, highly ornate design with inlaid gems. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+### M25 · 그림자 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/shadow_ring` | 상인왕의 인장 반지 (Ⅰ) |
+| 오른쪽 위 | `items/shadow_moon` | 그믐달 조각 (Ⅲ) |
+| 왼쪽 아래 | `items/shadow_chest` | 미믹의 보물함 (Ⅳ) |
+| 오른쪽 아래 | `items/shadow_book` | 금지된 마법서 (Ⅰ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: dark shadow themed, black and deep purple palette, smoky wisps hugging its surface. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a signet ring, elegant simple design. Top-right: a crescent moon pendant, highly ornate design with inlaid gems. Bottom-left: a small treasure chest, legendary masterpiece with intricate details and inlaid gems. Bottom-right: a spellbook, elegant simple design.
+```
+
+### M26 · 그림자 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/shadow_chalice` | 밤의 성배 (Ⅳ) |
+| 오른쪽 위 | `items/shadow_wing` | 밤까마귀의 날개 (Ⅲ) |
+| 왼쪽 아래 | `items/shadow_pearl` | 그림자 진주 (Ⅲ) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: dark shadow themed, black and deep purple palette, smoky wisps hugging its surface. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a chalice, legendary masterpiece with intricate details and inlaid gems. Top-right: a single wing, highly ornate design with inlaid gems. Bottom-left: a large dragon pearl in a claw-shaped setting, highly ornate design with inlaid gems. Bottom-right: leave this quadrant empty.
+```
+
+### M27 · 심연 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/abyss_eye` | 심연의 눈 (Ⅱ) |
+| 오른쪽 위 | `items/abyss_coin` | 저승 뱃사공의 동전 (Ⅲ) |
+| 왼쪽 아래 | `items/abyss_star` | 잠든 별의 심장 (Ⅱ) |
+| 오른쪽 아래 | `items/abyss_key` | 심연의 열쇠 (Ⅱ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a mystical eye amulet, ornate design. Top-right: an ancient coin, highly ornate design with inlaid gems. Bottom-left: a five-pointed star emblem, ornate design. Bottom-right: an ornate key, ornate design.
+```
+
+### M28 · 심연 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/abyss_dice` | 운명의 주사위 (Ⅳ) |
+| 오른쪽 위 | `items/abyss_mirror` | 진실의 거울 (Ⅳ) |
+| 왼쪽 아래 | `items/abyss_crown` | 심연 군주의 왕관 (Ⅰ) |
+| 오른쪽 아래 | `items/abyss_hourglass` | 망각의 모래시계 (Ⅰ) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a single magic die, legendary masterpiece with intricate details and inlaid gems. Top-right: a hand mirror, legendary masterpiece with intricate details and inlaid gems. Bottom-left: a royal crown, elegant simple design. Bottom-right: an hourglass, elegant simple design.
+```
+
+### M29 · 심연 테마
+
+| 칸 | 파일 | 이름 |
+|---|---|---|
+| 왼쪽 위 | `items/abyss_shield` | 공허의 방패 (Ⅲ) |
+| 오른쪽 위 | `-` | (비움) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: game item icons for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle. All four objects share one theme: abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a shield, highly ornate design with inlaid gems. Top-right: leave this quadrant empty. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+
+### 1종씩 만들 때 (다시 만들기용)
+
 
 ### 신화 · 서리 테마 (12종)
 

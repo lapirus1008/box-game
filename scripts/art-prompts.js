@@ -201,6 +201,34 @@ const basicSection = basics.map(t => {
 }).join('\n');
 
 const themes = Object.keys(THEME_STYLE);
+// 신화 2x2 묶음: 같은 테마 4종씩 한 장 (M01~). 드리미나 한 번에 4종을 받아 생성 횟수를 줄입니다.
+const ITEM_SHEET_STYLE = STYLE.item.replace('single game item icon', 'game item icons').replace(', the object fills about 80% of the frame', '');
+const MYTHIC_SHEETS = [];
+for (const theme of Object.keys(THEME_STYLE)) {
+  const list = MYTHICS.filter(m => m.theme === theme);
+  const [themeText, green] = THEME_STYLE[theme];
+  for (let i = 0; i < list.length; i += 4) {
+    const part = list.slice(i, i + 4);
+    const cells = [0, 1, 2, 3].map(k => part[k]
+      ? [`items/${part[k].key}`, `${part[k].name} (${'ⅠⅡⅢⅣ'[part[k].tier - 1]})`, `${MOTIF_SUBJECT[part[k].motif] || part[k].motif}, ${TIER_STYLE[part[k].tier - 1]}`]
+      : ['-', '(비움)', 'leave this quadrant empty']);
+    MYTHIC_SHEETS.push({ id: `M${String(MYTHIC_SHEETS.length + 1).padStart(2, '0')}`, note: `${THEME_KO[theme]} 테마`, green, cells,
+      style: `${ITEM_SHEET_STYLE}. All four objects share one theme: ${themeText}` });
+  }
+}
+const mythicSheetSection = MYTHIC_SHEETS.map(s => [
+  `### ${s.id} · ${s.note}`,
+  '',
+  '| 칸 | 파일 | 이름 |',
+  '|---|---|---|',
+  ...s.cells.map((c, i) => `| ${['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래'][i]} | \`${c[0]}\` | ${c[1]} |`),
+  '',
+  '```',
+  sheetPrompt(s.style, s),
+  '```',
+  '',
+].join('\n')).join('\n');
+
 const mythicSection = themes.map(theme => {
   const list = MYTHICS.filter(m => m.theme === theme);
   const [themeText, green] = THEME_STYLE[theme];
@@ -222,10 +250,7 @@ const mythicSection = themes.map(theme => {
 // 받았지만 파일로 저장되지 않아 다시 첨부가 필요한 것 (새로 만들 필요 없음)
 const RESEND = [];
 // 받았지만 다시 만드는 것이 좋은 것: [경로, 이유]
-const REDO = [
-  ['items/rusty_coin', '사진 같은 실사풍이라 다른 그림과 그림체가 다릅니다'],
-  ['items/stone_carving', '실사에 가까운 편입니다 (선택)'],
-];
+const REDO = [];
 const done = (() => {
   try {
     const text = fs.readFileSync(path.join(__dirname, '..', 'public', 'art', 'manifest.js'), 'utf8');
@@ -262,18 +287,18 @@ const todoSection = [
     return sheet ? `- \`${id}\` · ${sheet.note}` : `- \`${id}\` · ${(itemPromptByKey[id.replace('items/', '')] || {}).name || ''}`;
   }),
   '',
-  '### 2. 다시 만들어 주십시오',
-  '아이템은 **U01 그림을 참조 이미지로 넣고** 만들면 그림체가 맞습니다. 프롬프트에 "굵은 외곽선 · 실사 아님"을 추가해 두었습니다.',
-  '',
+  ...(REDO.length ? [] : ['### 2. 다시 만들 것: 없음', '']),
+  ...(REDO.length ? ['### 2. 다시 만들어 주십시오'] : []),
+  ...(REDO.length ? ['아이템은 **U01 그림을 참조 이미지로 넣고** 만들면 그림체가 맞습니다.', ''] : []),
   ...REDO.flatMap(([p, why]) => {
     const it = itemPromptByKey[p.replace('items/', '')];
     return [`#### \`${p}\` · ${it.name} — ${why}`, '```', it.prompt, '```', ''];
   }),
   '### 3. 남은 것',
   '',
-  remainingSheets.length ? `- UI·광장 묶음: ${remainingSheets.map(s => `\`${s.id}\``).join(' · ')} (아래 1·2장의 프롬프트)` : '- UI·광장 묶음: 다시 첨부할 것 외에는 모두 완료',
-  `- 일반~전설 아이템 ${remainingBasics.length}종 (프롬프트 바로 아래)`,
-  `- 신화 아이템 ${remainingMythics.length}종 (아래 4장, 테마별)`,
+  remainingSheets.length ? `- UI·광장 묶음: ${remainingSheets.map(s => `\`${s.id}\``).join(' · ')} (아래 1·2장의 프롬프트)` : (RESEND.length ? '- UI·광장 묶음: 다시 첨부할 것 외에는 모두 완료' : '- UI·광장 묶음: 모두 완료'),
+  remainingBasics.length ? `- 일반~전설 아이템 ${remainingBasics.length}종 (프롬프트 바로 아래)` : '- 일반~전설 아이템: 모두 완료',
+  `- 신화 아이템 ${remainingMythics.length}종: 한 장에 4종 묶음 ${MYTHIC_SHEETS.filter(sh => sh.cells.some(c => c[0] !== '-' && !done.has(c[0]))).map(sh => sh.id).join(' · ')} (아래 4장)`,
   '',
   ...remainingBasics.flatMap(t => {
     const it = itemPromptByKey[t.key];
@@ -300,7 +325,7 @@ ${todoSection}
 | 1 | UI 아이콘 \`U01\`~\`U11\` | ${uiCount}종 | 한 장에 4종 (2×2) |
 | 2 | 광장 소품 \`L01\`~\`L04\` | ${lobbyCount}종 | 한 장에 4종 (2×2) |
 | 3 | 일반~전설 아이템 | ${basics.length}종 | 1종씩, 4가지 버전 중 고르기 |
-| 4 | 신화 아이템 (테마별) | ${MYTHICS.length}종 | 1종씩, 4가지 버전 중 고르기 |
+| 4 | 신화 아이템 (테마별) | ${MYTHICS.length}종 | 한 장에 4종 \`M01\`~\`M${String(MYTHIC_SHEETS.length).padStart(2, '0')}\` (또는 1종씩) |
 
 **먼저 U01~U03을 만드십시오.** 아래 탭·재화·상자처럼 가장 자주 보이는 그림이고, 여기서 그림체를 정합니다.
 
@@ -345,6 +370,14 @@ ${basicSection}
 ## 4. 신화 아이템
 
 같은 테마는 같은 색·재질로 맞춥니다. Ⅰ~Ⅳ는 신화 안의 단계이고, 높을수록 화려하게 요청합니다.
+
+**한 장에 4종(추천)**: 같은 테마 4종을 2×2 한 장으로 만듭니다(M01~). 4장 중 가장 좋은 장을 고르고, 칸마다 섞어도 됩니다.
+마음에 안 드는 칸만 아래 "1종씩" 프롬프트로 따로 다시 만들면 됩니다.
+
+${mythicSheetSection}
+
+### 1종씩 만들 때 (다시 만들기용)
+
 
 ${mythicSection}`;
 
