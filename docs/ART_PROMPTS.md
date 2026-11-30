@@ -5,6 +5,65 @@
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
 
+## 지금 할 일 (완료 41 / 전체 166)
+
+### 1. 다시 첨부만 해 주십시오 (새로 만들 필요 없음)
+이미 보내 주셨지만 파일로 저장되지 않은 그림입니다. **작업 중에 보낸 그림은 저장되지 않으니, 제 답이 끝난 뒤 새 메시지로** 보내 주십시오.
+
+- `U07` · 초월 · 레이드 · 업적 · 기록모드
+- `U10` · 테마 세트 (서리 · 조수 · 신록 · 그림자)
+- `U11` · 테마 세트 (심연) · 나머지 칸은 비움
+- `L01` · 광장 가운데 · 연못
+- `L02` · 천막 · 나무
+- `items/torn_map` · 낡은 지도 조각
+- `items/fairy_wing` · 요정의 날개
+- `items/small_gem` · 작은 보석
+
+### 2. 다시 만들어 주십시오
+아이템은 **U01 그림을 참조 이미지로 넣고** 만들면 그림체가 맞습니다. 프롬프트에 "굵은 외곽선 · 실사 아님"을 추가해 두었습니다.
+
+#### `items/rusty_coin` · 녹슨 동전 — 사진 같은 실사풍이라 다른 그림과 그림체가 다릅니다
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an old rusty bronze coin with a worn engraving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+```
+
+#### `items/stone_carving` · 돌 조각상 — 실사에 가까운 편입니다 (선택)
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small rough stone idol statue carving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+```
+
+### 3. 남은 것
+
+- UI·광장 묶음: 다시 첨부할 것 외에는 모두 완료
+- 일반~전설 아이템 5종 (프롬프트 바로 아래)
+- 신화 아이템 100종 (아래 4장, 테마별)
+
+#### `items/lucky_charm` · 행운의 부적
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a lucky charm amulet with a four-leaf clover inside, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+```
+
+#### `items/dragon_scale` · 용의 비늘
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single large glossy red dragon scale, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+```
+
+#### `items/star_fragment` · 별의 파편
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a jagged golden-white star fragment crystal, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+```
+
+#### `items/phoenix_feather` · 불사조의 깃털
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a phoenix feather in fiery orange and gold, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+```
+
+#### `items/hourglass_sand` · 시간의 모래
+```
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small glass vial of glowing golden sand, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+```
+
+
 ## 한눈에
 
 | 순서 | 묶음 | 개수 | 방식 |
@@ -249,67 +308,67 @@ A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top
 #### `items/rusty_coin` · 녹슨 동전 (일반)
 > 오래된 상인의 지갑에서 나온 듯한 동전.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an old rusty bronze coin with a worn engraving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an old rusty bronze coin with a worn engraving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/stone_carving` · 돌 조각상 (일반)
 > 투박하지만 정성이 느껴지는 조각.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small rough stone idol statue carving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small rough stone idol statue carving, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/torn_map` · 낡은 지도 조각 (일반)
 > 나머지 조각은 어디에 있을까?
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a torn piece of old parchment treasure map with a red X mark, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a torn piece of old parchment treasure map with a red X mark, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/small_gem` · 작은 보석 (일반)
 > 작지만 은은하게 빛난다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small faceted blue gemstone, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small faceted blue gemstone, plain and modest design, slightly worn, muted colors. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/silver_pouch` · 은화 주머니 (희귀)
 > 묵직한 소리가 나는 주머니.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small leather pouch full of silver coins, tied with string, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small leather pouch full of silver coins, tied with string, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/lucky_charm` · 행운의 부적 (희귀)
 > 지니고 있으면 왠지 좋은 일이 생길 것 같다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a lucky charm amulet with a four-leaf clover inside, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a lucky charm amulet with a four-leaf clover inside, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/fairy_wing` · 요정의 날개 (희귀)
 > 만지면 반짝이는 가루가 떨어진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a delicate translucent iridescent blue fairy wing, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a delicate translucent iridescent blue fairy wing, polished design with cool blue accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/dragon_scale` · 용의 비늘 (영웅)
 > 믿기 힘들 정도로 단단하다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single large glossy red dragon scale, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single large glossy red dragon scale, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/star_fragment` · 별의 파편 (영웅)
 > 밤하늘에서 떨어진 조각이라고 전해진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a jagged golden-white star fragment crystal, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a jagged golden-white star fragment crystal, precious design with deep purple accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/phoenix_feather` · 불사조의 깃털 (전설)
 > 전설 속에서만 존재한다던 그 깃털.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a phoenix feather in fiery orange and gold, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a phoenix feather in fiery orange and gold, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/hourglass_sand` · 시간의 모래 (전설)
 > 만지는 순간 시간이 멈춘 듯한 착각이 든다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small glass vial of glowing golden sand, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small glass vial of glowing golden sand, magnificent design with rich gold accents. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ## 4. 신화 아이템
@@ -321,73 +380,73 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/frost_compass` · 서리 별의 나침반 (Ⅰ)
 > 얼어붙은 바늘이 오로라가 뜨는 곳을 가리킨다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_crown` · 서리 여왕의 왕관 (Ⅱ)
 > 차가운 위엄 앞에서는 행운도 무릎을 꿇는다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, made of glittering ice crystal, pale blue and white palette, frost patterns, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, made of glittering ice crystal, pale blue and white palette, frost patterns, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_bell` · 수정 종 (Ⅳ)
 > 맑은 소리를 따라 황금 상자가 모여든다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_wing` · 설원 천마의 날개 (Ⅰ)
 > 눈보라보다 빠르게 달린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_pearl` · 설산의 진주 (Ⅰ)
 > 눈 속에서 자란 진주. 값을 얼려버린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_clover` · 서리 클로버 (Ⅰ)
 > 한겨울에도 시들지 않는 행운.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_moon` · 은빛 보름달 (Ⅳ)
 > 가득 찬 달이 운명을 끌어당긴다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_star` · 북극성 조각 (Ⅲ)
 > 길 잃은 자를 반드시 신화로 이끈다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, made of glittering ice crystal, pale blue and white palette, frost patterns, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, made of glittering ice crystal, pale blue and white palette, frost patterns, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_hourglass` · 얼어붙은 시간 (Ⅳ)
 > 모래가 멈춘 채 반짝이고 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_hammer` · 서리 거인의 망치 (Ⅰ)
 > 얼음 위에 새긴 룬이 푸르게 빛난다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, made of glittering ice crystal, pale blue and white palette, frost patterns, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_ring` · 서리꽃 반지 (Ⅲ)
 > 차가운 눈빛 한 번에 흥정이 끝난다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, made of glittering ice crystal, pale blue and white palette, frost patterns, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, made of glittering ice crystal, pale blue and white palette, frost patterns, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/frost_key` · 얼음 궁전의 열쇠 (Ⅳ)
 > 잠든 궁전의 모든 문을 연다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, made of glittering ice crystal, pale blue and white palette, frost patterns, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 폭풍 테마 (10종)
@@ -395,61 +454,61 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/storm_orb` · 뇌운의 구슬 (Ⅲ)
 > 번쩍이는 순간 황금빛이 쏟아진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_hammer` · 천둥 신의 망치 (Ⅲ)
 > 한 번 내리치면 쇠가 저절로 단련된다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_feather` · 뇌조의 깃털 (Ⅰ)
 > 번개보다 빠르게 상자가 채워진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_shield` · 뇌신의 방패 (Ⅰ)
 > 번개조차 뚫지 못한다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_coin` · 번개 금화 (Ⅰ)
 > 만질 때마다 찌릿하게 이자가 붙는다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_sun` · 일식의 원반 (Ⅲ)
 > 어둠과 빛이 겹칠 때 기적이 일어난다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_dice` · 번개 주사위 (Ⅱ)
 > 굴러가는 소리가 천둥처럼 울린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_eye` · 폭풍의 눈 (Ⅰ)
 > 고요한 중심에서 운명이 소용돌이친다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_lantern` · 번개를 담은 등불 (Ⅰ)
 > 갇힌 번개가 쉬지 않고 일한다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/storm_sword` · 뇌광검 (Ⅳ)
 > 휘두르는 순간 대장간이 고요해진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, charged with lightning, deep blue and electric yellow palette, small sparks on its surface, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 조수 테마 (8종)
@@ -457,49 +516,49 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/dragon_pearl` · 용왕의 여의주 (Ⅳ)
 > 바라는 것을 이루어 준다는 용왕의 구슬. 값을 깎는 데도 쓸모가 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_chest` · 해적왕의 보물함 (Ⅲ)
 > 바닷물이 스며들지 않는 비밀 상자.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, ocean themed, teal and aquamarine palette, pearl and seashell details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, ocean themed, teal and aquamarine palette, pearl and seashell details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_ring` · 파도의 반지 (Ⅱ)
 > 밀물이 빠지듯 값이 빠져나간다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, ocean themed, teal and aquamarine palette, pearl and seashell details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, ocean themed, teal and aquamarine palette, pearl and seashell details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_coin` · 아틀란티스 금화 (Ⅳ)
 > 가라앉은 왕국의 부가 깃들었다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_orb` · 심해의 구슬 (Ⅰ)
 > 깊은 바다 밑 황금 난파선을 비춘다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, ocean themed, teal and aquamarine palette, pearl and seashell details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, ocean themed, teal and aquamarine palette, pearl and seashell details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_lantern` · 등대지기의 등불 (Ⅳ)
 > 꺼지지 않고 밤바다를 지킨다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_shield` · 해신의 방패 (Ⅱ)
 > 밀려오는 시간을 막아선다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, ocean themed, teal and aquamarine palette, pearl and seashell details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, ocean themed, teal and aquamarine palette, pearl and seashell details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/tide_sun` · 해돋이 원반 (Ⅳ)
 > 바다 위로 떠오르는 첫 빛을 담았다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, ocean themed, teal and aquamarine palette, pearl and seashell details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 황금 테마 (13종)
@@ -507,79 +566,79 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/gold_star` · 새벽별 (Ⅰ)
 > 가장 먼저 떠서 가장 늦게 진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_key` · 만능 황금 열쇠 (Ⅰ)
 > 어떤 상자든 저절로 열린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_clover` · 황금 네잎클로버 (Ⅳ)
 > 천만 개 중 하나뿐인 황금 잎.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, crafted from polished gold, warm gold palette with small ruby accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, crafted from polished gold, warm gold palette with small ruby accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_hourglass` · 황금 모래시계 (Ⅲ)
 > 떨어지는 모래마다 시간이 금이 된다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_chalice` · 영원의 성배 (Ⅲ)
 > 마시는 자의 금고는 마르지 않는다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_eye` · 예언자의 눈 (Ⅲ)
 > 다음 신화가 언제 오는지 알고 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/ancient_crown` · 고대 왕의 왕관 (Ⅳ)
 > 이 왕관을 쓴 자의 손에는 언제나 귀한 것만 쥐어졌다고 한다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, crafted from polished gold, warm gold palette with small ruby accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, crafted from polished gold, warm gold palette with small ruby accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_dice` · 황금 도박사의 주사위 (Ⅰ)
 > 이 주사위의 주인은 한 번도 진 적이 없다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_chest` · 용의 보물함 (Ⅰ)
 > 용이 평생 모은 것을 지키고 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_hammer` · 드워프 왕의 망치 (Ⅱ)
 > 드워프 왕국의 모든 비법이 깃들었다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, crafted from polished gold, warm gold palette with small ruby accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, crafted from polished gold, warm gold palette with small ruby accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_bell` · 대성당의 금종 (Ⅲ)
 > 천 년 동안 축복만 울려 퍼졌다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, crafted from polished gold, warm gold palette with small ruby accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_coin` · 미다스의 금화 (Ⅱ)
 > 닿는 모든 것이 금이 된다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, crafted from polished gold, warm gold palette with small ruby accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, crafted from polished gold, warm gold palette with small ruby accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/gold_mirror` · 태양 거울 (Ⅰ)
 > 비친 금화가 두 배로 보인다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, crafted from polished gold, warm gold palette with small ruby accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 은하 테마 (10종)
@@ -587,61 +646,61 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/galaxy_hourglass` · 영겁의 모래시계 (Ⅱ)
 > 모래 한 알 한 알이 별빛으로 되어 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_book` · 별자리 마법서 (Ⅳ)
 > 강화의 비밀이 별자리로 적혀 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_mirror` · 차원 거울 (Ⅱ)
 > 거울 속 상점은 언제나 할인 중.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_orb` · 은하의 구슬 (Ⅳ)
 > 들여다보면 별들이 소용돌이친다. 황금빛 행운을 끌어당긴다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_wing` · 천사의 날개 (Ⅱ)
 > 깃털 하나에 별빛이 하나씩 깃들었다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_clover` · 별빛 클로버 (Ⅱ)
 > 잎맥을 따라 은하가 흐른다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_sword` · 별을 벤 검 (Ⅲ)
 > 하늘을 가른 흔적이 아직 남아 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/astral_compass` · 천체의 나침반 (Ⅳ)
 > 전설조차 가리키지 못하는 곳을 가리킨다는, 전해지기만 하던 나침반.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_feather` · 은하새의 깃털 (Ⅲ)
 > 별 사이를 나는 새가 떨어뜨렸다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/galaxy_ring` · 성운의 반지 (Ⅳ)
 > 우주의 모든 시장에서 통하는 반지.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, cosmic, deep indigo and violet palette with tiny stars and nebula swirls inside, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 불꽃 테마 (11종)
@@ -649,67 +708,67 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/flame_feather` · 주작의 깃털 (Ⅳ)
 > 타오르는 날갯짓이 시간을 재촉한다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, fiery, crimson and orange palette, ember and flame-shaped details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, fiery, crimson and orange palette, ember and flame-shaped details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_sun` · 태양신의 원반 (Ⅰ)
 > 새벽마다 황금빛을 쏟아낸다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, fiery, crimson and orange palette, ember and flame-shaped details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, fiery, crimson and orange palette, ember and flame-shaped details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_compass` · 불꽃 사막의 나침반 (Ⅱ)
 > 뜨거운 모래 속에 묻힌 보물만 가리킨다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, fiery, crimson and orange palette, ember and flame-shaped details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, fiery, crimson and orange palette, ember and flame-shaped details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_crown` · 화염 제왕의 왕관 (Ⅲ)
 > 불길 속에서 단련된 왕의 운명이 깃들었다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, fiery, crimson and orange palette, ember and flame-shaped details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, fiery, crimson and orange palette, ember and flame-shaped details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_hammer` · 대장장이 신의 망치 (Ⅳ)
 > 용광로보다 뜨겁게 달아올라 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, fiery, crimson and orange palette, ember and flame-shaped details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a war hammer, fiery, crimson and orange palette, ember and flame-shaped details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_lantern` · 도깨비불 등불 (Ⅲ)
 > 밤새도록 혼자서 상자를 열어준다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, fiery, crimson and orange palette, ember and flame-shaped details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, fiery, crimson and orange palette, ember and flame-shaped details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_bell` · 축제의 종 (Ⅱ)
 > 울릴 때마다 축제가 시작된다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, fiery, crimson and orange palette, ember and flame-shaped details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, fiery, crimson and orange palette, ember and flame-shaped details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_book` · 연금술사의 비서 (Ⅱ)
 > 돌을 금으로 바꾸는 법이 적혀 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, fiery, crimson and orange palette, ember and flame-shaped details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, fiery, crimson and orange palette, ember and flame-shaped details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_moon` · 붉은 달 (Ⅰ)
 > 핏빛 달이 뜨면 신화가 깨어난다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, fiery, crimson and orange palette, ember and flame-shaped details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, fiery, crimson and orange palette, ember and flame-shaped details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_chalice` · 불사조의 성배 (Ⅰ)
 > 재 속에서 다시 금빛으로 끓어오른다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, fiery, crimson and orange palette, ember and flame-shaped details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, fiery, crimson and orange palette, ember and flame-shaped details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/flame_wing` · 피닉스의 날개 (Ⅳ)
 > 꺼지지 않는 불꽃이 시간을 앞당긴다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, fiery, crimson and orange palette, ember and flame-shaped details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, fiery, crimson and orange palette, ember and flame-shaped details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 꽃 테마 (10종)
@@ -717,61 +776,61 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/blossom_chalice` · 봄의 성배 (Ⅱ)
 > 마르지 않는 꽃잎 술이 흘러넘친다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_lantern` · 소원 연등 (Ⅱ)
 > 소원을 담아 띄우면 상자가 저절로 열린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a paper lantern, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_sword` · 벚꽃검 (Ⅰ)
 > 흩날리는 꽃잎처럼 가볍게 벤다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, spring cherry blossom themed, soft pink and white palette with sakura petal details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, spring cherry blossom themed, soft pink and white palette with sakura petal details, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_sun` · 노을의 원반 (Ⅱ)
 > 하루의 끝에 찾아오는 선물.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sun disc, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_mirror` · 공주의 손거울 (Ⅲ)
 > 비춰 보면 어떤 값도 예뻐 보인다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, spring cherry blossom themed, soft pink and white palette with sakura petal details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, spring cherry blossom themed, soft pink and white palette with sakura petal details, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_pearl` · 벚꽃 인어의 진주 (Ⅱ)
 > 인어의 노래를 들으면 상인들도 값을 깎아준다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_feather` · 극락조의 깃털 (Ⅱ)
 > 춤추듯 흔들리며 바람을 부른다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a long feather, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_star` · 유성우의 결정 (Ⅳ)
 > 소원을 빌 틈도 없이 행운이 쏟아진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, spring cherry blossom themed, soft pink and white palette with sakura petal details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, spring cherry blossom themed, soft pink and white palette with sakura petal details, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_chest` · 요정 여왕의 보물함 (Ⅱ)
 > 작아 보이지만 무엇이든 들어간다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/blossom_moon` · 선녀의 초승달 (Ⅱ)
 > 선녀가 떨어뜨린 달 조각.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, spring cherry blossom themed, soft pink and white palette with sakura petal details, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 신록 테마 (10종)
@@ -779,61 +838,61 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/verdant_dice` · 요정의 주사위 (Ⅲ)
 > 언제나 원하는 눈이 나온다는 소문이 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_shield` · 세계수 방패 (Ⅳ)
 > 뿌리처럼 단단하게 시간을 붙든다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, nature themed, fresh green and wood brown palette, vines and leaves, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, nature themed, fresh green and wood brown palette, vines and leaves, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_bell` · 은방울꽃 종 (Ⅰ)
 > 숲속 요정들이 선물을 들고 찾아온다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, nature themed, fresh green and wood brown palette, vines and leaves, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a bell, nature themed, fresh green and wood brown palette, vines and leaves, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_sword` · 엘프 왕의 검 (Ⅱ)
 > 더 강화할 필요가 없을 만큼 완벽하다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, nature themed, fresh green and wood brown palette, vines and leaves, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a sword, nature themed, fresh green and wood brown palette, vines and leaves, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_compass` · 세계수의 나침반 (Ⅲ)
 > 뿌리가 닿는 모든 땅의 풍요를 알고 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate compass, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_key` · 덩굴 열쇠 (Ⅲ)
 > 자라나는 덩굴이 자물쇠를 풀어준다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_eye` · 고목의 눈 (Ⅳ)
 > 천 년을 지켜보며 때를 기다렸다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, nature themed, fresh green and wood brown palette, vines and leaves, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, nature themed, fresh green and wood brown palette, vines and leaves, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_orb` · 숲 정령의 구슬 (Ⅱ)
 > 정령들이 반짝이는 선물을 숨겨둔다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, nature themed, fresh green and wood brown palette, vines and leaves, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a magic orb on a small stand, nature themed, fresh green and wood brown palette, vines and leaves, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_book` · 대현자의 책 (Ⅲ)
 > 세상 모든 장인의 지혜를 담았다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 #### `items/verdant_clover` · 일곱잎 클로버 (Ⅲ)
 > 전설보다 귀한 일곱 장의 잎.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a four-leaf clover charm, nature themed, fresh green and wood brown palette, vines and leaves, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure magenta (#FF00FF) background.
 ```
 
 ### 신화 · 그림자 테마 (7종)
@@ -841,43 +900,43 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/shadow_ring` · 상인왕의 인장 반지 (Ⅰ)
 > 이 반지를 보면 상인들이 알아서 값을 내린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a signet ring, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/shadow_moon` · 그믐달 조각 (Ⅲ)
 > 가장 어두운 밤 끝에 신화가 온다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a crescent moon pendant, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/shadow_chest` · 미믹의 보물함 (Ⅳ)
 > 가끔 혼자 입맛을 다신다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a small treasure chest, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/shadow_book` · 금지된 마법서 (Ⅰ)
 > 읽으면 강화 비용이 스르르 사라진다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a spellbook, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/shadow_chalice` · 밤의 성배 (Ⅳ)
 > 어둠 속에서도 수입은 차오른다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a chalice, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/shadow_wing` · 밤까마귀의 날개 (Ⅲ)
 > 어둠을 가르는 소리 없는 날갯짓.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single wing, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/shadow_pearl` · 그림자 진주 (Ⅲ)
 > 보는 이마다 원래 값을 잊어버린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a large dragon pearl in a claw-shaped setting, dark shadow themed, black and deep purple palette, smoky wisps hugging its surface, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 ### 신화 · 심연 테마 (9종)
@@ -885,53 +944,53 @@ single game item icon for a mobile fantasy treasure-collecting game, hand-painte
 #### `items/abyss_eye` · 심연의 눈 (Ⅱ)
 > 아직 오지 않은 신화를 바라보고 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a mystical eye amulet, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_coin` · 저승 뱃사공의 동전 (Ⅲ)
 > 강을 건너간 자들의 재산이 흘러든다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ancient coin, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_star` · 잠든 별의 심장 (Ⅱ)
 > 언젠가 반드시 깨어날 운명을 품었다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a five-pointed star emblem, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_key` · 심연의 열쇠 (Ⅱ)
 > 닫힌 시간마저 열어버린다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an ornate key, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, ornate design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_dice` · 운명의 주사위 (Ⅳ)
 > 던지기 전부터 이미 결과를 알고 있다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a single magic die, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_mirror` · 진실의 거울 (Ⅳ)
 > 부풀려진 값을 꿰뚫어 본다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a hand mirror, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, legendary masterpiece with intricate details and inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_crown` · 심연 군주의 왕관 (Ⅰ)
 > 어둠 속에서도 귀한 것만은 반짝인다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a royal crown, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_hourglass` · 망각의 모래시계 (Ⅰ)
 > 흘러가 버린 시간을 다시 담아둔다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: an hourglass, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, elegant simple design. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```
 
 #### `items/abyss_shield` · 공허의 방패 (Ⅲ)
 > 모든 것을 집어삼켜 보관한다.
 ```
-single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
+single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame. Subject: a shield, abyssal deep-sea themed, dark navy palette with bioluminescent cyan accents, highly ornate design with inlaid gems. no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, isolated on a flat solid pure green (#00FF00) background.
 ```

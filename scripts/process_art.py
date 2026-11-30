@@ -46,7 +46,16 @@ def remove_background(img, tol):
 
     # 배경과 비슷한 픽셀 중 "테두리에서 이어진" 것만 배경으로 봅니다 (그림 안쪽의 같은 색은 남김)
     # .copy(): 배열에서 바로 만든 이미지는 floodfill이 반영되지 않는 경우가 있어 복사본에 칠합니다
-    near = Image.fromarray(np.where(dist < tol, 255, 0).astype(np.uint8), 'L').copy()
+    # 배경색의 그림자(같은 색 계열로 어두운 부분)도 배경으로 봅니다. 테두리에서 이어진 곳만 지우므로
+    # 외곽선 안쪽의 분홍 꽃잎 같은 물체 색은 남습니다.
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    if bg[1] > bg[0] + 80 and bg[1] > bg[2] + 80:      # 초록 배경
+        shade = (g - r > 50) & (g - b > 50)
+    elif bg[0] > bg[1] + 80 and bg[2] > bg[1] + 80:    # 마젠타 배경
+        shade = (r - g > 50) & (b - g > 50) & (np.abs(r - b) < 90)
+    else:
+        shade = np.zeros_like(dist, dtype=bool)
+    near = Image.fromarray(np.where((dist < tol) | shade, 255, 0).astype(np.uint8), 'L').copy()
     h, w = dist.shape
     for x in range(0, w, 4):
         for y in (0, h - 1):

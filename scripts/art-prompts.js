@@ -13,7 +13,7 @@ const MAGENTA_BG = 'flat solid pure magenta (#FF00FF) background';
 const NO_EXTRAS = 'no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow';
 
 const STYLE = {
-  item: 'single game item icon for a mobile fantasy treasure-collecting game, hand-painted digital art, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame',
+  item: 'single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame',
   ui: 'simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors',
   lobby: 'map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only',
 };
@@ -218,6 +218,69 @@ const mythicSection = themes.map(theme => {
   ].join('\n');
 }).join('\n');
 
+// ---------- 진행 상황 · 지금 할 일 ----------
+// 받았지만 파일로 저장되지 않아 다시 첨부가 필요한 것 (새로 만들 필요 없음)
+const RESEND = ['U07', 'U10', 'U11', 'L01', 'L02', 'items/torn_map', 'items/fairy_wing', 'items/small_gem'];
+// 받았지만 다시 만드는 것이 좋은 것: [경로, 이유]
+const REDO = [
+  ['items/rusty_coin', '사진 같은 실사풍이라 다른 그림과 그림체가 다릅니다'],
+  ['items/stone_carving', '실사에 가까운 편입니다 (선택)'],
+];
+const done = (() => {
+  try {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'public', 'art', 'manifest.js'), 'utf8');
+    return new Set(Object.keys(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))));
+  } catch (e) { return new Set(); }
+})();
+const allSheets = [...UI_SHEETS.map(s => ({ ...s, style: STYLE.ui })), ...LOBBY_SHEETS.map(s => ({ ...s, style: STYLE.lobby }))];
+const sheetPaths = s => s.cells.map(c => c[0]).filter(p => p !== '-');
+const itemPromptByKey = {};
+for (const t of basics) {
+  const [subject, green] = BASIC_SUBJECT[t.key] || [t.name];
+  itemPromptByKey[t.key] = { name: t.name, prompt: itemPrompt(subject, RARITY_STYLE[t.rarity], green) };
+}
+for (const m of MYTHICS) {
+  const [themeText, green] = THEME_STYLE[m.theme];
+  itemPromptByKey[m.key] = { name: m.name, prompt: itemPrompt(MOTIF_SUBJECT[m.motif] || m.motif, `${themeText}, ${TIER_STYLE[m.tier - 1]}`, green) };
+}
+const resendSet = new Set(RESEND);
+const redoSet = new Set(REDO.map(r => r[0]));
+const remainingSheets = allSheets.filter(s => !resendSet.has(s.id) && sheetPaths(s).some(p => !done.has(p)));
+const remainingBasics = basics.filter(t => !done.has(`items/${t.key}`) && !resendSet.has(`items/${t.key}`));
+const remainingMythics = MYTHICS.filter(m => !done.has(`items/${m.key}`) && !resendSet.has(`items/${m.key}`));
+const doneCount = [...done].length;
+const totalCount = allSheets.flatMap(sheetPaths).length + basics.length + MYTHICS.length;
+
+const todoSection = [
+  `## 지금 할 일 (완료 ${doneCount} / 전체 ${totalCount})`,
+  '',
+  '### 1. 다시 첨부만 해 주십시오 (새로 만들 필요 없음)',
+  '이미 보내 주셨지만 파일로 저장되지 않은 그림입니다. **작업 중에 보낸 그림은 저장되지 않으니, 제 답이 끝난 뒤 새 메시지로** 보내 주십시오.',
+  '',
+  ...RESEND.map(id => {
+    const sheet = allSheets.find(s => s.id === id);
+    return sheet ? `- \`${id}\` · ${sheet.note}` : `- \`${id}\` · ${(itemPromptByKey[id.replace('items/', '')] || {}).name || ''}`;
+  }),
+  '',
+  '### 2. 다시 만들어 주십시오',
+  '아이템은 **U01 그림을 참조 이미지로 넣고** 만들면 그림체가 맞습니다. 프롬프트에 "굵은 외곽선 · 실사 아님"을 추가해 두었습니다.',
+  '',
+  ...REDO.flatMap(([p, why]) => {
+    const it = itemPromptByKey[p.replace('items/', '')];
+    return [`#### \`${p}\` · ${it.name} — ${why}`, '```', it.prompt, '```', ''];
+  }),
+  '### 3. 남은 것',
+  '',
+  remainingSheets.length ? `- UI·광장 묶음: ${remainingSheets.map(s => `\`${s.id}\``).join(' · ')} (아래 1·2장의 프롬프트)` : '- UI·광장 묶음: 다시 첨부할 것 외에는 모두 완료',
+  `- 일반~전설 아이템 ${remainingBasics.length}종 (프롬프트 바로 아래)`,
+  `- 신화 아이템 ${remainingMythics.length}종 (아래 4장, 테마별)`,
+  '',
+  ...remainingBasics.flatMap(t => {
+    const it = itemPromptByKey[t.key];
+    return [`#### \`items/${t.key}\` · ${it.name}`, '```', it.prompt, '```', ''];
+  }),
+].join('\n');
+
 const uiCount = UI_SHEETS.flatMap(s => s.cells).filter(c => c[0] !== '-').length;
 const lobbyCount = LOBBY_SHEETS.flatMap(s => s.cells).filter(c => c[0] !== '-').length;
 
@@ -227,6 +290,8 @@ const doc = `# AI 그림 요청서 (드리미나 등)
 
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
+
+${todoSection}
 
 ## 한눈에
 

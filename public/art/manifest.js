@@ -1,10 +1,19 @@
 // public/art/manifest.js — scripts/process_art.py가 자동으로 만듭니다. 직접 고치지 마십시오.
 // 들어 있는 그림 목록: "경로": "내용 해시"(그림이 바뀌면 해시가 바뀌어 캐시가 새로 받아짐)
 window.ART = {
+"items/rusty_coin": "b5faef58",
+"items/silver_pouch": "6cfa2a8e",
+"items/stone_carving": "f960bf1a",
+"lobby/flower": "bb9189fc",
+"lobby/mushroom": "6c6c95a2",
+"lobby/palm": "cf3022ba",
+"lobby/rock": "881c743d",
+"lobby/sunflower": "f3a133ac",
+"lobby/tulip": "482ddea5",
 "ui/anvil": "5528bb73",
 "ui/automaton": "dbc9a8e0",
 "ui/bag": "7c85eb7a",
-"ui/blossom": "fe9d863a",
+"ui/blossom": "89b85de6",
 "ui/bolt": "9901fbc4",
 "ui/book": "858e4850",
 "ui/box": "21b63cb4",
@@ -12,9 +21,9 @@ window.ART = {
 "ui/calendar": "1b8462cc",
 "ui/chat": "31bba6c4",
 "ui/clock": "7649cdb4",
-"ui/clover": "d113963c",
+"ui/clover": "60bae9a5",
 "ui/crown": "f0b483f3",
-"ui/flame": "687ad06a",
+"ui/flame": "57870984",
 "ui/gear": "191cd016",
 "ui/gold": "b8bacce2",
 "ui/golden": "ad25481c",
@@ -30,7 +39,7 @@ window.ART = {
 "ui/silver": "bc582dd8",
 "ui/sparkle": "b66e5e13",
 "ui/sprout": "cfec0c6a",
-"ui/tag": "46a68137",
+"ui/tag": "92533a20",
 "ui/trophy": "f6ba481d",
 "ui/unlock": "ce39c48a"
 };
