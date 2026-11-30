@@ -69,6 +69,9 @@ def remove_background(img, tol):
     # 반투명 가장자리에 남은 배경색 빼기 (초록 테두리 번짐 방지)
     a = np.clip(alpha, 1e-3, 1)[:, :, None]
     rgb = np.clip((arr[:, :, :3] - (1 - a) * bg) / a, 0, 255)
+    # 초록 배경일 때: 유리·반사면에 비친 초록빛 빼기 (초록 배경 묶음엔 초록 물체를 넣지 않으므로 안전)
+    if bg[1] > bg[0] + 80 and bg[1] > bg[2] + 80:
+        rgb[:, :, 1] = np.minimum(rgb[:, :, 1], np.maximum(rgb[:, :, 0], rgb[:, :, 2]) + 6)
     out = np.dstack([rgb, alpha * arr[:, :, 3]]).astype(np.uint8)
     return Image.fromarray(out, 'RGBA')
 
