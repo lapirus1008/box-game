@@ -12,7 +12,8 @@
   한 장에 4종(2x2):   python3 scripts/process_art.py 받은파일.png --sheet ui/gold,ui/shard,ui/box,ui/golden
                       (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서)
   배경을 남길 때:     --keep-bg      배경 지우기 민감도: --tol 48 (기본, 크면 더 많이 지움)
-  워터마크·"AI" 표시처럼 그림과 떨어진 작은 조각은 자동으로 지웁니다. 남기려면 --keep-islands
+  그림과 떨어진 작은 잡티는 자동으로 지웁니다. 남기려면 --keep-islands
+  (워터마크가 있는 그림은 처리하지 않습니다. 생성 서비스 약관상 표시를 지우면 안 됨 — docs/DEVLOG.md)
   목록만 다시 만들기: python3 scripts/process_art.py --manifest
 
 경로 이름은 docs/ART_PROMPTS.md 표의 "파일" 칸과 같아야 화면에 나옵니다. (ui/… · items/… · lobby/…)
@@ -73,7 +74,7 @@ def remove_background(img, tol):
 
 
 def remove_islands(img, keep_ratio=0.04):
-    """그림과 떨어진 작은 조각(워터마크 글자 · "AI" 표시 · 잡티)을 지웁니다.
+    """그림과 떨어진 작은 조각(잡티)을 지웁니다.
     가장 큰 덩어리의 keep_ratio(기본 4%)보다 작은 덩어리는 버립니다."""
     alpha = np.asarray(img.getchannel('A'))
     mask = Image.fromarray(np.where(alpha > 24, 255, 0).astype(np.uint8), 'L')
