@@ -10,8 +10,10 @@
 사용법 (필요: Python 3, Pillow, numpy)
   한 장에 한 종:      python3 scripts/process_art.py 받은파일.png ui/gold
   한 장에 4종(2x2):   python3 scripts/process_art.py 받은파일.png --sheet ui/gold,ui/shard,ui/box,ui/golden
+                      (빈칸 - 로 시작하면 --sheet=-,-,lobby/lotus,- 처럼 = 로 붙여 씀)
                       (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서)
   배경을 남길 때:     --keep-bg      배경 지우기 민감도: --tol 48 (기본, 크면 더 많이 지움)
+  배경색 계열 그림자도 지웁니다. 물체가 배경과 같은 색 계열이면(분홍 배경 위 연꽃) --no-shade
   그림과 떨어진 작은 잡티는 자동으로 지웁니다. 남기려면 --keep-islands
   (워터마크도 그림과 떨어져 있으면 함께 지워짐. 문제가 생기면 유료 원본으로 교체 — docs/DEVLOG.md)
   목록만 다시 만들기: python3 scripts/process_art.py --manifest
@@ -39,7 +41,7 @@ def border_color(arr):
     return np.median(edges, axis=0)
 
 
-def remove_background(img, tol):
+def remove_background(img, tol, shade_key=True):
     arr = np.asarray(img.convert('RGBA')).astype(np.float32)
     bg = border_color(arr)
     dist = np.sqrt(((arr[:, :, :3] - bg) ** 2).sum(axis=2))
@@ -54,6 +56,8 @@ def remove_background(img, tol):
     elif bg[0] > bg[1] + 80 and bg[2] > bg[1] + 80:    # 마젠타 배경
         shade = (r - g > 50) & (b - g > 50) & (np.abs(r - b) < 90)
     else:
+        shade = np.zeros_like(dist, dtype=bool)
+    if not shade_key:  # 배경과 같은 색 계열 물체(분홍 배경 위 분홍 꽃 등)는 그림자 지우기를 끔
         shade = np.zeros_like(dist, dtype=bool)
     near = Image.fromarray(np.where((dist < tol) | shade, 255, 0).astype(np.uint8), 'L').copy()
     h, w = dist.shape
@@ -126,12 +130,12 @@ def fit_square(img, size):
     return canvas.resize((size, size), Image.LANCZOS)
 
 
-def save(img, rel, keep_bg, tol, keep_islands=False):
+def save(img, rel, keep_bg, tol, keep_islands=False, shade_key=True):
     group = rel.split('/')[0]
     if group not in SIZES:
         sys.exit(f'경로는 ui/ · items/ · lobby/ 로 시작해야 합니다: {rel}')
     if not keep_bg:
-        img = remove_background(img, tol)
+        img = remove_background(img, tol, shade_key)
         if not keep_islands:
             img = remove_islands(img)
     img = fit_square(img.convert('RGBA'), SIZES[group])
@@ -171,6 +175,7 @@ def main():
     p.add_argument('--sheet', help='2x2 한 장에 4종: 경로 4개를 쉼표로')
     p.add_argument('--keep-bg', action='store_true')
     p.add_argument('--tol', type=float, default=48)
+    p.add_argument('--no-shade', action='store_true', help='배경색 계열 그림자 지우기 끄기 (배경과 비슷한 색 물체)')
     p.add_argument('--keep-islands', action='store_true', help='떨어진 작은 조각(반짝이 등)도 남기기')
     p.add_argument('--manifest', action='store_true')
     args = p.parse_args()
@@ -185,9 +190,9 @@ def main():
                 p.error('--sheet 에는 경로 4개가 필요합니다 (비워 둘 칸은 -)')
             for part, rel in zip(split_sheet(img), names):
                 if rel != '-':
-                    save(part, rel, args.keep_bg, args.tol, args.keep_islands)
+                    save(part, rel, args.keep_bg, args.tol, args.keep_islands, not args.no_shade)
         else:
-            save(img, args.name, args.keep_bg, args.tol, args.keep_islands)
+            save(img, args.name, args.keep_bg, args.tol, args.keep_islands, not args.no_shade)
     write_manifest()
 
 

@@ -2014,7 +2014,7 @@ body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum)
   box-shadow:0 0 0 6px #c9b27a;
 }
 .lw-deco{ position:absolute; line-height:1; transform:translate(-50%, -80%); pointer-events:none; }
-.lw-fountain{ font-size:72px; transform:translate(-50%, -60%); }
+.lw-fountain{ font-size:96px; transform:translate(-50%, -60%); }
 .lw-tree{ filter:none; text-shadow:0 8px 0 rgba(0,0,0,0.18); }
 .lw-sign{
   position:absolute; padding:4px 10px; border-radius:8px; transform:translate(-50%, -50%);

@@ -220,7 +220,7 @@ const mythicSection = themes.map(theme => {
 
 // ---------- 진행 상황 · 지금 할 일 ----------
 // 받았지만 파일로 저장되지 않아 다시 첨부가 필요한 것 (새로 만들 필요 없음)
-const RESEND = ['U07', 'U10', 'U11', 'L01', 'L02'];
+const RESEND = [];
 // 받았지만 다시 만드는 것이 좋은 것: [경로, 이유]
 const REDO = [
   ['items/rusty_coin', '사진 같은 실사풍이라 다른 그림과 그림체가 다릅니다'],
@@ -254,9 +254,9 @@ const totalCount = allSheets.flatMap(sheetPaths).length + basics.length + MYTHIC
 const todoSection = [
   `## 지금 할 일 (완료 ${doneCount} / 전체 ${totalCount})`,
   '',
-  '### 1. 다시 첨부만 해 주십시오 (새로 만들 필요 없음)',
+  ...(RESEND.length ? ['### 1. 다시 첨부만 해 주십시오 (새로 만들 필요 없음)',
   '이미 보내 주셨지만 파일로 저장되지 않은 그림입니다. **작업 중에 보낸 그림은 저장되지 않으니, 제 답이 끝난 뒤 새 메시지로** 보내 주십시오.',
-  '',
+  ''] : ['### 1. 다시 첨부할 것: 없음', '']),
   ...RESEND.map(id => {
     const sheet = allSheets.find(s => s.id === id);
     return sheet ? `- \`${id}\` · ${sheet.note}` : `- \`${id}\` · ${(itemPromptByKey[id.replace('items/', '')] || {}).name || ''}`;
