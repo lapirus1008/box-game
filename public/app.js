@@ -1458,6 +1458,8 @@ async function toggleItemLock(itemKey, locked, btn){
 function renderItemEffects(effects){
   const box = document.getElementById('itemEffectsBox');
   if (!box) return;
+  const more = document.getElementById('effectsFoldMore');
+  if (more) more.textContent = effects && effects.length ? `효과 ${effects.length}개` : '효과 보기';
   if (!effects || effects.length === 0) {
     box.innerHTML = '<span class="item-effects-empty">✨ 신화(와 별의 파편·시간의 모래) 보유 시 효과 발동 · 수입·행운·할인·천장 등 9가지</span>';
     return;
@@ -1466,6 +1468,16 @@ function renderItemEffects(effects){
     .map(e => `<span class="item-effect-chip ${e.maxed ? 'maxed' : ''}" title="${escapeHtml(e.sources.join(', '))} · 최대 ${escapeHtml(e.maxText)}">${e.emoji} ${escapeHtml(e.text)}${e.maxed ? ' (최대)' : ''}</span>`)
     .join('');
 }
+
+// 효과 접기: 펼침 상태를 기억합니다 (기본은 접힘 → 아이템 칸이 바로 보임)
+(function initEffectsFold(){
+  const fold = document.getElementById('effectsFold');
+  if (!fold) return;
+  try { fold.open = localStorage.getItem('effectsFoldOpen') === '1'; } catch (e) { /* 무시 */ }
+  fold.addEventListener('toggle', () => {
+    try { localStorage.setItem('effectsFoldOpen', fold.open ? '1' : '0'); } catch (e) { /* 무시 */ }
+  });
+})();
 
 // 가방 / 시즌 도감 / 신화 도감 탭 전환 (기본은 가방)
 const COLLECTION_TABS = {

@@ -45,6 +45,7 @@ box-game/                    ← GitHub 저장소 루트
     ├── app.js                  화면 동작 스크립트
     ├── icons/items/            아이템 아이콘 (111종, 스크립트로 생성)
     ├── icons/app/              앱 아이콘
+    ├── fonts/pretendard/       한글 글꼴 Pretendard (OFL, 쓰인 글자 조각만 내려받는 분할 파일)
     ├── manifest.webmanifest, sw.js   앱 설치(PWA·TWA)용
     ├── privacy.html            개인정보처리방침
     └── delete-account.html     계정 삭제 요청 페이지
