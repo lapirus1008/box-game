@@ -220,7 +220,7 @@ const mythicSection = themes.map(theme => {
 
 // ---------- 진행 상황 · 지금 할 일 ----------
 // 받았지만 파일로 저장되지 않아 다시 첨부가 필요한 것 (새로 만들 필요 없음)
-const RESEND = ['U07', 'U10', 'U11', 'L01', 'L02', 'items/torn_map', 'items/fairy_wing', 'items/small_gem'];
+const RESEND = ['U07', 'U10', 'U11', 'L01', 'L02'];
 // 받았지만 다시 만드는 것이 좋은 것: [경로, 이유]
 const REDO = [
   ['items/rusty_coin', '사진 같은 실사풍이라 다른 그림과 그림체가 다릅니다'],
