@@ -4,9 +4,13 @@ window.ART = {
 "ui/anvil": "5528bb73",
 "ui/bag": "7c85eb7a",
 "ui/book": "858e4850",
+"ui/box": "21b63cb4",
 "ui/chat": "31bba6c4",
 "ui/gear": "191cd016",
+"ui/gold": "b8bacce2",
+"ui/golden": "ad25481c",
 "ui/home": "df5233c2",
 "ui/plaza": "1d222332",
+"ui/shard": "02d449cf",
 "ui/trophy": "f6ba481d"
 };

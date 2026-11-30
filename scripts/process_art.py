@@ -13,7 +13,7 @@
                       (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서)
   배경을 남길 때:     --keep-bg      배경 지우기 민감도: --tol 48 (기본, 크면 더 많이 지움)
   그림과 떨어진 작은 잡티는 자동으로 지웁니다. 남기려면 --keep-islands
-  (워터마크도 그림과 떨어져 있으면 함께 지워짐. 무료 그림은 임시용이고, 출시 전 유료 원본으로 교체 — docs/DEVLOG.md)
+  (워터마크도 그림과 떨어져 있으면 함께 지워짐. 문제가 생기면 유료 원본으로 교체 — docs/DEVLOG.md)
   목록만 다시 만들기: python3 scripts/process_art.py --manifest
 
 경로 이름은 docs/ART_PROMPTS.md 표의 "파일" 칸과 같아야 화면에 나옵니다. (ui/… · items/… · lobby/…)

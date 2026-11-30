@@ -131,10 +131,11 @@
     flush();
 
     if (!frag.childNodes.length) { parent.removeChild(node); return; }
-    if (broke) {
-      // 줄바꿈은 한 덩어리(span)로 감쌉니다. (flex 안에서 <br>이 따로 놀지 않게)
+    const mixed = frag.querySelector('img') && [...frag.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());
+    if (broke || mixed) {
+      // 한 덩어리(span)로 감쌉니다. flex 안에서도 그림·글자·<br>이 따로 떨어지지 않게
       const wrap = document.createElement('span');
-      wrap.className = 'sentences';
+      wrap.className = broke ? 'sentences' : 'ic-run';
       wrap.appendChild(frag);
       parent.replaceChild(wrap, node);
     } else {
