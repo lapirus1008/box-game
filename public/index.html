@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261130a">
+<link rel="stylesheet" href="style.css?v=20261130b">
 </head>
 <body>
 
@@ -541,7 +541,7 @@
       <h2 class="shop-heading" style="margin-top:0;">✨ 환생 상점</h2>
       <p class="prestige-info" id="prestigeInfo"></p>
       <p class="prestige-next" id="prestigeNext"></p>
-      <p class="prestige-rule">이번 판에 번 골드 5만G마다 환생 시 1포인트 · 같은 특성은 레벨이 오를수록 비싸짐 · 특성은 환생해도 남고 새 시즌에 초기화 · 시즌 종료 시 남은 포인트는 수집모드 💎신화 조각으로(1포인트 = 2조각)</p>
+      <p class="prestige-rule">이번 판에 번 골드 5만G마다 환생 시 1포인트<br>같은 특성은 레벨이 오를수록 비싸짐<br>특성은 환생해도 남고 새 시즌에 초기화<br>시즌 종료 시 남은 포인트는 수집모드 💎신화 조각으로 (1포인트 = 2조각)</p>
       <div class="shop-list" id="perkList" style="margin-top:10px;"></div>
     </div>
   </div>
@@ -626,7 +626,7 @@
     </div>
   </div>
 
-<!-- 배포할 때마다 ?v= 값을 바꾸면 브라우저·앱이 예전 파일을 쓰지 않습니다 -->
+<!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
 <!-- 앱처럼 화면 아래에 고정된 탭 바 (로그인 후에만 보임) -->
 <nav class="tab-bar" id="tabBar">
   <button class="tab-item active" data-tab="home"><span class="tab-icon">🏠</span><small>홈</small></button>
@@ -638,7 +638,9 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="app.js?v=20261130a"></script>
+<script src="art/manifest.js?v=20261130b"></script>
+<script src="icons.js?v=20261130b"></script>
+<script src="app.js?v=20261130b"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

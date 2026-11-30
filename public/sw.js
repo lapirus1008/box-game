@@ -3,9 +3,12 @@
 // - 게임 데이터(API)는 항상 서버에서 받아야 하므로 절대 캐시하지 않습니다. (다른 주소라 여기서 처리하지도 않음)
 // - 화면 파일(html/js/css)은 "네트워크 먼저": 새로 배포하면 바로 반영되고, 오프라인일 때만 저장본을 씁니다.
 // - 아이콘 이미지·글꼴은 잘 바뀌지 않으므로 "저장본 먼저"로 빠르게 보여줍니다.
-// 아이콘을 다시 만들었거나(같은 파일 이름) 화면 파일 구성을 크게 바꿨다면 CACHE_VERSION을 올려주세요.
-const CACHE_VERSION = 'v2';
+// CACHE_VERSION은 scripts/bump-version.js가 화면 버전과 같게 바꿉니다. AI 그림(art/)은 주소에 내용 해시가 붙어 저장본 먼저 써도 안전합니다.
+const CACHE_VERSION = '20261130b';
 const CACHE_NAME = `box-game-${CACHE_VERSION}`;
+// 그림·글꼴은 배포마다 다시 받지 않도록 따로 보관 (그림 주소엔 내용 해시가 있어 바뀌면 새 주소가 됨)
+// 예전 SVG 아이콘(icons/)을 같은 이름으로 다시 만들었다면 이 값을 올리십시오.
+const ASSET_CACHE = 'box-game-assets-v1';
 const CORE_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/app/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -15,7 +18,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME && key !== ASSET_CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -25,11 +28,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  if (url.pathname.includes('/icons/') || url.pathname.includes('/fonts/')) {
+  if (url.pathname.includes('/icons/') || url.pathname.includes('/fonts/') || (url.pathname.includes('/art/') && url.pathname.endsWith('.webp'))) {
     event.respondWith(
       caches.match(request).then(cached => cached || fetch(request).then(response => {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        if (response.ok) caches.open(ASSET_CACHE).then(cache => cache.put(request, copy));
         return response;
       }))
     );

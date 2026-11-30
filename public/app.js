@@ -1,5 +1,8 @@
 const API_BASE = 'https://box-game-6y1g.onrender.com';
 
+// 지금 화면 파일의 버전 (index.html이 붙인 app.js?v=…). 배포되면 public/version.json과 달라집니다.
+const APP_VERSION = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || 'dev';
+
 const DEFAULT_CHARGE_INTERVAL_MS = 15 * 1000; // 서버에서 실제 값(업그레이드 반영)을 받기 전까지 쓰는 기본값
 const MAX_BOX_CHARGES = 100;
 let REBIRTH_GOLD_REQUIRED = 300000; // 서버 상태 응답(rebirthGoldRequired)으로 갱신됩니다
@@ -124,7 +127,7 @@ function renderCollectorRank(rank){
   // 수집모드에서는 맨 위 도감 카드에 칭호를 보여주므로 닉네임 아래 칩은 쓰지 않습니다.
   main.classList.add('hidden');
   document.getElementById('heroRankText').textContent = rank.next
-    ? `${title} · ${rank.next.emoji}까지 ${rank.next.remaining}종`
+    ? `${title} · ${rank.next.emoji} ${rank.next.name}까지 ${rank.next.remaining}종`
     : `${title} · 최고 칭호!`;
 
   detail.innerHTML = '';
@@ -1454,6 +1457,19 @@ async function toggleItemLock(itemKey, locked, btn){
   }
 }
 
+// 효과 문구를 이름과 수치로 나눕니다: "보관 시간 +1시간 50분" → ["보관 시간", "+1시간 50분"]
+// 수치가 없으면 [문구, ''] (이름은 왼쪽, 수치는 오른쪽 끝에 맞춰 보여 주기 위해)
+function splitEffectText(text){
+  const m = String(text).match(/^(.*?)\s+([+\-−×][\d.,]+.*)$/);
+  return m ? [m[1], m[2]] : [String(text), ''];
+}
+
+// 좁은 칸(도감 카드)용: 이름 한 줄, 수치 한 줄 (아무 데서나 줄이 꺾이지 않게)
+function effectStackHtml(text){
+  const [label, value] = splitEffectText(text);
+  return `<span class="ef-label">${escapeHtml(label)}</span>${value ? `<span class="ef-value">${escapeHtml(value)}</span>` : ''}`;
+}
+
 // 가방·도감 화면 위쪽: 지금 적용 중인 아이템 효과 요약
 function renderItemEffects(effects){
   const box = document.getElementById('itemEffectsBox');
@@ -1464,9 +1480,12 @@ function renderItemEffects(effects){
     box.innerHTML = '<span class="item-effects-empty">✨ 신화(와 별의 파편·시간의 모래) 보유 시 효과 발동 · 수입·행운·할인·천장 등 9가지</span>';
     return;
   }
-  box.innerHTML = effects
-    .map(e => `<span class="item-effect-chip ${e.maxed ? 'maxed' : ''}" title="${escapeHtml(e.sources.join(', '))} · 최대 ${escapeHtml(e.maxText)}">${e.emoji} ${escapeHtml(e.text)}${e.maxed ? ' (최대)' : ''}</span>`)
-    .join('');
+  box.innerHTML = effects.map(e => {
+    const [label, value] = splitEffectText(e.text);
+    return `<div class="effect-row ${e.maxed ? 'maxed' : ''}" title="${escapeHtml(e.sources.join(', '))} · 최대 ${escapeHtml(e.maxText)}">
+      <span class="ef-label"><span class="ef-ic">${e.emoji}</span>${escapeHtml(label)}</span><span class="ef-value">${escapeHtml(value)}${e.maxed ? '<small>최대</small>' : ''}</span>
+    </div>`;
+  }).join('');
 }
 
 // 효과 접기: 펼침 상태를 기억합니다 (기본은 접힘 → 아이템 칸이 바로 보임)
@@ -2064,7 +2083,8 @@ function renderSeasonTabs(currentSeason, shownSeason){
 // 아이템 아이콘
 // -------------------------------
 const RARITY_ORDER_UI = ['mythic', 'legendary', 'epic', 'rare', 'common'];
-function iconSrc(key){ return `icons/items/${key}.svg`; }
+// 아이템 그림 경로: AI 그림(art/items)이 있으면 그것, 없으면 예전 SVG (public/icons.js)
+function iconSrc(key){ return window.GameIcons ? GameIcons.itemArtSrc(key) : `icons/items/${key}.svg`; }
 // unknown: 아직 발견하지 못한 아이템 → 실루엣으로 표시
 // loading: 목록은 'lazy'(화면에 보일 때 불러옴), 바로 보여줄 팝업은 'eager'
 function itemIconHtml(key, cls = 'item-icon', unknown = false, loading = 'lazy'){
@@ -2242,8 +2262,10 @@ async function loadCodex(){
     headEl.innerHTML = `
       <div class="codex-progress"><span>🌟 신화 도감 <strong>${data.obtained}</strong> / ${data.total}</span><span class="codex-bonus">${rank.emoji} ${escapeHtml(rank.name)}</span></div>
       <div class="goal-bar-wrap"><div class="goal-bar-fill codex-bar" style="width:${pct}%"></div></div>
-      <p class="codex-rule">${nextText} · 칭호는 랭킹에서 닉네임 옆에 표시<br>
-      매일 오전 9시 신화 10종 교체 · 놓치면 10일 뒤 재등장 · 천장은 아직 없는 신화부터 지급</p>`;
+      <p class="codex-rule">${nextText}<br>
+      칭호는 랭킹에서 닉네임 옆에 표시<br>
+      매일 오전 9시 신화 10종 교체 · 놓치면 10일 뒤 재등장<br>
+      천장은 아직 없는 신화부터 지급</p>`;
 
     lastCodex = data;
     renderShardBar();
@@ -2259,7 +2281,7 @@ async function loadCodex(){
           ${i.awaken ? `<span class="awaken-badge">★${i.awaken}</span>` : ''}
           ${itemIconHtml(i.key, 'codex-icon', !i.obtained)}
           <div class="codex-name">${i.obtained ? escapeHtml(i.name) : '???'}</div>
-          <div class="codex-effect">${escapeHtml(i.effect.per)}</div>
+          <div class="codex-effect">${effectStackHtml(i.effect.per)}</div>
         </div>`).join('');
       return `<section class="codex-group ${g.isCurrent ? 'current' : ''}">
         <div class="codex-group-head"><strong>${have}/${g.items.length}</strong>${when}</div>
@@ -2331,7 +2353,7 @@ function renderShardBar(){
       <button class="shard-btn" id="dismantleBtn" ${c.dismantle.count ? '' : 'disabled'}>🔨 중복 분해${c.dismantle.count ? ` (${c.dismantle.count}개 → 💎${c.dismantle.shards})` : ''}</button>
       <button class="shard-btn" id="shardShopBtn" ${c.shards >= c.choiceBoxPrice ? '' : 'disabled'}>🎁 선택 상자 (💎${c.choiceBoxPrice})</button>
     </div>
-    <p class="shard-hint">신화는 3개까지 효과가 겹칩니다. 넘는 중복은 분해해서 조각으로 · 조각은 미션 보상으로도 획득</p>`;
+    <p class="shard-hint">신화는 3개까지 효과가 겹칩니다.<br>넘는 중복은 분해해서 조각으로<br>조각은 미션 보상으로도 획득</p>`;
 }
 document.getElementById('shardBar').addEventListener('click', async (e) => {
   const btn = e.target.closest('#dismantleBtn, #shardShopBtn');
@@ -2362,9 +2384,9 @@ function renderSetPanel(data){
   const themeChips = sets.themes.map(t => `
     <div class="set-chip ${t.complete ? 'done' : ''}">
       <span class="set-chip-name">${t.emoji} ${escapeHtml(t.name)} <small>${t.have}/${t.total}</small></span>
-      <span class="set-chip-bonus">${escapeHtml(t.bonusText)}</span>
+      <span class="set-chip-bonus">${(([label, value]) => `<span class="ef-label">${escapeHtml(label)}</span><span class="ef-value">${escapeHtml(value)}</span>`)(splitEffectText(t.bonusText))}</span>
     </div>`).join('');
-  const motifChips = sets.motifs.map(m => `<span class="motif-chip ${m.complete ? 'done' : ''}" title="${escapeHtml(m.name)}">${m.emoji}<small>${m.have}/${m.total}</small></span>`).join('');
+  const motifChips = sets.motifs.map(m => `<span class="motif-chip ${m.complete ? 'done' : ''}">${m.emoji}<span class="motif-name">${escapeHtml(m.name)}</span><small>${m.have}/${m.total}</small></span>`).join('');
   const milestones = (data.milestones || []).map(m => `
     <div class="milestone ${m.reached ? 'done' : ''}">
       <span class="milestone-count">${m.count}종</span>
@@ -2443,7 +2465,7 @@ function applySkills(skills){
   };
   document.getElementById('skillRow').innerHTML = skills.list.map(s => `
     <button class="skill-btn ${s.unlocked ? '' : 'locked'}" data-skill="${s.type}" aria-label="${escapeHtml(s.name)}">
-      <span class="skill-emoji">${s.unlocked ? s.emoji : '🔒'}</span>
+      <span class="skill-emoji" data-fb="${s.unlocked ? escapeHtml(s.name) : '잠김'}">${s.unlocked ? s.emoji : '🔒'}</span>
       ${s.unlocked ? `<span class="skill-tier">${TIER_MARKS[s.tier - 1]}</span>` : ''}
       <span class="skill-cd" data-skill-cd="${s.type}"></span>
     </button>`).join('');
@@ -2521,7 +2543,7 @@ function renderGuestbookEntry(e){
   return `
     <div class="guestbook-entry${e.isMine ? ' mine' : ''}">
       <div class="guestbook-meta"><strong>${title}${escapeHtml(e.nickname)}${transcendBadgeHtml(e.title && e.title.transcend)}</strong><small>${formatTimeAgo(e.createdAt)}</small>${action}</div>
-      <p class="guestbook-text">${escapeHtml(e.message)}</p>
+      <p class="guestbook-text" data-user-text>${escapeHtml(e.message)}</p>
     </div>`;
 }
 async function loadGuestbook(more = false){
@@ -2620,7 +2642,7 @@ async function openChoiceBox(){
         <span class="tier-badge">${'Ⅰ Ⅱ Ⅲ Ⅳ'.split(' ')[i.tier - 1]}</span>
         ${i.isToday ? '<span class="choice-today">오늘</span>' : ''}
         ${itemIconHtml(i.key, 'codex-icon', true)}
-        <div class="codex-effect">${escapeHtml(i.effect.per)}</div>
+        <div class="codex-effect">${effectStackHtml(i.effect.per)}</div>
       </button>`).join('') || '<p class="guestbook-empty">도감을 모두 채웠습니다!</p>';
   } catch (err) {
     grid.innerHTML = '<p class="guestbook-empty">불러오지 못했습니다.</p>';
@@ -3434,7 +3456,7 @@ function addLobbyPlayer(p){
   el.dataset.uid = p.id;
   el.dataset.name = p.nickname;
   el.innerHTML = `
-    <div class="lp-bubble"></div>
+    <div class="lp-bubble" data-user-text></div>
     <div class="lp-body">
       <span class="lp-aura"></span>
       <img class="lp-chest" src="icons/app/chest-only.svg" alt="" draggable="false">
@@ -3629,7 +3651,7 @@ function appendLobbyChat(c, showBubble){
   line.className = `lobby-line${c.id === lobbyMe ? ' mine' : ''}`;
   line.dataset.uid = c.id;
   if (c.cid) line.dataset.cid = c.cid;
-  line.innerHTML = `<strong>${escapeHtml(c.nickname)}${transcendBadgeHtml(c.transcend)}</strong> <span class="lobby-text"></span>`;
+  line.innerHTML = `<strong>${escapeHtml(c.nickname)}${transcendBadgeHtml(c.transcend)}</strong> <span class="lobby-text" data-user-text></span>`;
   line.querySelector('.lobby-text').textContent = c.text;
   lobbyLogEl.appendChild(line);
   while (lobbyLogEl.children.length > 30) lobbyLogEl.firstChild.remove();
@@ -3679,8 +3701,11 @@ function renderEnhancePanel(){
       </div>
       <div class="enhance-bar"><div style="width:${e.level / e.max * 100}%"></div></div>
       ${action}
-      <p class="enhance-hint">강화마다 수입 +${e.perLevel.income}% · 등장률 +${e.perLevel.luck}% · +${e.dropFrom}부터 실패 시 하락<br>
-      +${e.max} 달성 시 초월: 골드·아이템·강화·연구·조각을 처음부터, 신화 도감·각성은 유지 · 초월 1회마다 영구 수입 +${tr.perTranscend}%와 이름 옆 ✦ 표시</p>
+      <p class="enhance-hint">강화마다 수입 +${e.perLevel.income}% · 등장률 +${e.perLevel.luck}%<br>
+      +${e.dropFrom}부터 실패 시 한 단계 하락<br>
+      +${e.max} 달성 시 초월: 골드·아이템·강화·연구·조각은 처음부터<br>
+      신화 도감·각성은 유지<br>
+      초월 1회마다 영구 수입 +${tr.perTranscend}%와 이름 옆 ✦ 표시</p>
     </div>`;
 }
 
@@ -3905,7 +3930,7 @@ function updateLobbyRaidHud(){
   hud.querySelector('.lrh-hp').textContent = `${lobbyRaid.hp} / ${lobbyRaid.maxHp}`;
   hud.querySelector('.lrh-time').textContent = `⏱ ${left}초`;
   hud.classList.toggle('hurry', left <= 15);
-  hud.querySelector('.lrh-party').textContent = `👥${lobbyRaid.party}`;
+  hud.querySelector(".lrh-party").textContent = `${lobbyRaid.party}명`;
   hud.querySelector('.lrh-mine').textContent = lobbyRaid.myDmg ? `내 피해 ${lobbyRaid.myDmg}` : '가서 연타!';
 }
 // 피해 숫자를 상자 위에 띄움 (내 것은 크게, 치명타는 노랗게)
@@ -4134,3 +4159,34 @@ document.getElementById('emailResendBtn').addEventListener('click', async functi
 document.getElementById('emailCodeInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.getElementById('emailSubmitBtn').click(); }
 });
+
+// -------------------------------
+// 새 버전 안내: 앱(플레이스토어 TWA 포함)을 켜 둔 채로 배포되면 예전 화면이 계속 돌아갑니다.
+// 앱으로 돌아올 때와 15분마다 version.json을 확인해서 버전이 바뀌었으면 위쪽에 "새로고침" 안내를 띄웁니다.
+// (version.json은 scripts/bump-version.js가 만듭니다)
+// -------------------------------
+const VERSION_CHECK_MS = 15 * 60 * 1000;
+let versionBannerShown = false;
+let lastVersionCheck = 0;
+async function checkAppVersion(){
+  if (APP_VERSION === 'dev' || versionBannerShown) return;
+  if (Date.now() - lastVersionCheck < 60 * 1000) return; // 너무 자주 확인하지 않기
+  lastVersionCheck = Date.now();
+  try {
+    const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const { version } = await res.json();
+    if (version && version !== APP_VERSION) showUpdateBanner();
+  } catch (e) { /* 오프라인 등: 다음에 다시 */ }
+}
+function showUpdateBanner(){
+  versionBannerShown = true;
+  const bar = document.createElement('button');
+  bar.className = 'update-banner';
+  bar.innerHTML = '새 버전이 있습니다 <strong>눌러서 새로고침</strong>';
+  bar.addEventListener('click', () => location.reload());
+  document.body.appendChild(bar);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAppVersion(); });
+setInterval(checkAppVersion, VERSION_CHECK_MS);
+setTimeout(checkAppVersion, 30 * 1000);
