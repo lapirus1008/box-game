@@ -2472,3 +2472,7 @@ body button.update-banner{
   background:var(--gold); color:#1A1405; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,0.45);
 }
 body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
+/* 탭 아이콘이 그림일 때: 조금 크게, 꺼진 탭은 살짝만 흐리게, 알림 숫자는 그림 오른쪽 위 바깥 */
+.tab-item .tab-icon{ font-size:22px; filter:saturate(0.45) brightness(0.85); opacity:0.85; }
+.tab-item.active .tab-icon{ filter:none; opacity:1; }
+.tab-item .nav-badge{ top:0; right:calc(50% - 30px); }

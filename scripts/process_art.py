@@ -12,6 +12,7 @@
   한 장에 4종(2x2):   python3 scripts/process_art.py 받은파일.png --sheet ui/gold,ui/shard,ui/box,ui/golden
                       (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서)
   배경을 남길 때:     --keep-bg      배경 지우기 민감도: --tol 48 (기본, 크면 더 많이 지움)
+  워터마크·"AI" 표시처럼 그림과 떨어진 작은 조각은 자동으로 지웁니다. 남기려면 --keep-islands
   목록만 다시 만들기: python3 scripts/process_art.py --manifest
 
 경로 이름은 docs/ART_PROMPTS.md 표의 "파일" 칸과 같아야 화면에 나옵니다. (ui/… · items/… · lobby/…)
@@ -43,7 +44,8 @@ def remove_background(img, tol):
     dist = np.sqrt(((arr[:, :, :3] - bg) ** 2).sum(axis=2))
 
     # 배경과 비슷한 픽셀 중 "테두리에서 이어진" 것만 배경으로 봅니다 (그림 안쪽의 같은 색은 남김)
-    near = Image.fromarray(np.where(dist < tol, 255, 0).astype(np.uint8), 'L')
+    # .copy(): 배열에서 바로 만든 이미지는 floodfill이 반영되지 않는 경우가 있어 복사본에 칠합니다
+    near = Image.fromarray(np.where(dist < tol, 255, 0).astype(np.uint8), 'L').copy()
     h, w = dist.shape
     for x in range(0, w, 4):
         for y in (0, h - 1):
@@ -70,6 +72,38 @@ def remove_background(img, tol):
     return Image.fromarray(out, 'RGBA')
 
 
+def remove_islands(img, keep_ratio=0.04):
+    """그림과 떨어진 작은 조각(워터마크 글자 · "AI" 표시 · 잡티)을 지웁니다.
+    가장 큰 덩어리의 keep_ratio(기본 4%)보다 작은 덩어리는 버립니다."""
+    alpha = np.asarray(img.getchannel('A'))
+    mask = Image.fromarray(np.where(alpha > 24, 255, 0).astype(np.uint8), 'L')
+    # 이웃 1px 틈은 같은 덩어리로 보도록 살짝 넓혀서 덩어리를 셉니다
+    grown = mask.filter(ImageFilter.MaxFilter(3))
+    labels = np.asarray(grown).copy()
+    areas = {}
+    label = 1
+    while label < 255:
+        ys, xs = np.nonzero(labels == 255)
+        if len(ys) == 0:
+            break
+        work = Image.fromarray(labels, 'L').copy()
+        ImageDraw.floodfill(work, (int(xs[0]), int(ys[0])), label)
+        labels = np.asarray(work).copy()
+        areas[label] = int((labels == label).sum())
+        label += 1
+    if not areas:
+        return img
+    biggest = max(areas.values())
+    keep = [k for k, a in areas.items() if a >= biggest * keep_ratio]
+    keep_mask = np.isin(labels, keep)
+    arr = np.asarray(img).copy()
+    arr[:, :, 3] = np.where(keep_mask, arr[:, :, 3], 0)
+    removed = len(areas) - len(keep)
+    if removed:
+        print(f'  떨어진 작은 조각 {removed}개 지움')
+    return Image.fromarray(arr, 'RGBA')
+
+
 def fit_square(img, size):
     box = img.getchannel('A').point(lambda v: 255 if v > 12 else 0).getbbox() or (0, 0, img.width, img.height)
     img = img.crop(box)
@@ -79,12 +113,14 @@ def fit_square(img, size):
     return canvas.resize((size, size), Image.LANCZOS)
 
 
-def save(img, rel, keep_bg, tol):
+def save(img, rel, keep_bg, tol, keep_islands=False):
     group = rel.split('/')[0]
     if group not in SIZES:
         sys.exit(f'경로는 ui/ · items/ · lobby/ 로 시작해야 합니다: {rel}')
     if not keep_bg:
         img = remove_background(img, tol)
+        if not keep_islands:
+            img = remove_islands(img)
     img = fit_square(img.convert('RGBA'), SIZES[group])
     out = os.path.join(ART_DIR, rel + '.webp')
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -122,6 +158,7 @@ def main():
     p.add_argument('--sheet', help='2x2 한 장에 4종: 경로 4개를 쉼표로')
     p.add_argument('--keep-bg', action='store_true')
     p.add_argument('--tol', type=float, default=48)
+    p.add_argument('--keep-islands', action='store_true', help='떨어진 작은 조각(반짝이 등)도 남기기')
     p.add_argument('--manifest', action='store_true')
     args = p.parse_args()
 
@@ -135,9 +172,9 @@ def main():
                 p.error('--sheet 에는 경로 4개가 필요합니다 (비워 둘 칸은 -)')
             for part, rel in zip(split_sheet(img), names):
                 if rel != '-':
-                    save(part, rel, args.keep_bg, args.tol)
+                    save(part, rel, args.keep_bg, args.tol, args.keep_islands)
         else:
-            save(img, args.name, args.keep_bg, args.tol)
+            save(img, args.name, args.keep_bg, args.tol, args.keep_islands)
     write_manifest()
 
 
