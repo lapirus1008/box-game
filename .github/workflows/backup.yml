@@ -1,0 +1,81 @@
+# 주간 DB 자동 백업 (Neon PostgreSQL)
+# - 매주 일요일 새벽 3시 17분(한국 시간)에 실행 + Actions 화면에서 "Run workflow"로 언제든 실행
+# - 결과물 2가지 (Actions → 이 워크플로 → 실행 기록 → Artifacts, 90일 보관)
+#   1) db-backup-날짜: 전체 데이터. 저장소가 공개라 누구나 내려받을 수 있으므로 반드시 암호화(AES256)해서 올립니다.
+#      BACKUP_PASSPHRASE를 잃어버리면 복구할 수 없습니다.
+#   2) db-schema-날짜: 표 구조만 (데이터 없음, 암호화 안 함) — 저장소의 기본 표 SQL을 맞추는 데 씁니다.
+# - 필요한 GitHub Secrets (저장소 Settings → Secrets and variables → Actions)
+#     BACKUP_DATABASE_URL : Neon 연결 주소 ("Connection pooling" 끈 직접 연결 주소, -pooler 없는 것)
+#     BACKUP_PASSPHRASE   : 백업 암호 (길고 무작위로, 따로 안전하게 보관)
+# - 복구 방법: docs/PLAY_STORE.md "DB 백업·복구"
+name: DB backup
+
+on:
+  schedule:
+    - cron: '17 18 * * 6' # UTC 토요일 18:17 = 한국 일요일 03:17
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 설정 확인
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::BACKUP_DATABASE_URL 또는 BACKUP_PASSPHRASE Secret이 없습니다. docs/PLAY_STORE.md 'DB 백업·복구'를 보십시오."
+            exit 1
+          fi
+
+      - name: PostgreSQL 17 도구 설치
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: 백업 · 암호화
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          STAMP=$(TZ=Asia/Seoul date +%Y%m%d-%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          mkdir -p out
+          PG=/usr/lib/postgresql/17/bin
+          # 전체 데이터 (custom 형식: pg_restore로 표 단위 복구 가능) → 바로 암호화, 평문 파일은 남기지 않음
+          $PG/pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$PASSPHRASE" \
+                  -o "out/boxgame-$STAMP.dump.gpg"
+          # 표 구조만 (데이터 없음)
+          $PG/pg_dump --schema-only --no-owner --no-privileges "$DATABASE_URL" > "out/boxgame-schema-$STAMP.sql"
+          # 표별 행 수 (백업이 비어 있지 않은지 기록용, 개인정보 없음)
+          $PG/psql "$DATABASE_URL" -At -c "SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" > "out/row-counts-$STAMP.txt"
+          ls -la out
+          test -s "out/boxgame-$STAMP.dump.gpg"
+
+      - name: 암호화한 백업 올리기
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ env.STAMP }}
+          path: out/boxgame-${{ env.STAMP }}.dump.gpg
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: 표 구조 올리기
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-schema-${{ env.STAMP }}
+          path: |
+            out/boxgame-schema-${{ env.STAMP }}.sql
+            out/row-counts-${{ env.STAMP }}.txt
+          retention-days: 90
