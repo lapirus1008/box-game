@@ -4,7 +4,7 @@
 // - 화면 파일(html/js/css)은 "네트워크 먼저": 새로 배포하면 바로 반영되고, 오프라인일 때만 저장본을 씁니다.
 // - 아이콘 이미지·글꼴은 잘 바뀌지 않으므로 "저장본 먼저"로 빠르게 보여줍니다.
 // CACHE_VERSION은 scripts/bump-version.js가 화면 버전과 같게 바꿉니다. AI 그림(art/)은 주소에 내용 해시가 붙어 저장본 먼저 써도 안전합니다.
-const CACHE_VERSION = '20261201m';
+const CACHE_VERSION = '20261201n';
 const CACHE_NAME = `box-game-${CACHE_VERSION}`;
 // 그림·글꼴은 배포마다 다시 받지 않도록 따로 보관 (그림 주소엔 내용 해시가 있어 바뀌면 새 주소가 됨)
 // 예전 SVG 아이콘(icons/)을 같은 이름으로 다시 만들었다면 이 값을 올리십시오.
@@ -48,5 +48,33 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => caches.match(request).then(cached => cached || caches.match('index.html')))
+  );
+});
+
+// 푸시 알림 (lib/push.js가 보냄): 창고 가득 · 상자 가득 · 레이드
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: '시간의 상자', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(data.title || '시간의 상자', {
+    body: data.body || '',
+    tag: data.tag || 'box-game',
+    renotify: false,
+    icon: 'icons/app/icon-192.png',
+    badge: 'icons/app/icon-192.png',
+    data: { url: data.url || './' },
+  }));
+});
+
+// 알림을 누르면 열려 있는 게임 창으로, 없으면 새로 엽니다
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) {
+        if (c.url.startsWith(self.registration.scope) && 'focus' in c) { if ('navigate' in c) c.navigate(url).catch(() => {}); return c.focus(); }
+      }
+      return self.clients.openWindow(url);
+    })
   );
 });

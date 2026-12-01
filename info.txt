@@ -21,8 +21,10 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── migrate.js             서버 시작 시 migrations/의 SQL을 자동 적용
 │   ├── rateLimit.js           요청 횟수 제한(limiter) 생성
 │   ├── token.js               JWT 발급/검증
+│   ├── push.js                푸시 알림 보내기 (창고·상자 가득 예약 · 레이드), VAPID 키 관리
 │   ├── moderation.js          욕설 감지 기록 · 제재 추천 · 운영자 메일 · 채팅 제한
 │   └── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
+├── routes/push.js             푸시 알림 구독 API
 ├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)
 ├── migrations/
 │   ├── 001_idle_progression.sql  업그레이드·자동화·환생 포인트 컬럼 추가
