@@ -1,0 +1,36 @@
+# PR을 올리거나 main에 반영될 때 자동으로 검사합니다. (main 반영 = 배포라서, 합치기 전에 빨간불이면 고친 뒤 합칩니다)
+# - 모든 JS 파일 문법 검사 (서버 · 화면)
+# - 이모지 검사: 화면에 나갈 이모지가 모두 public/icons.js에 등록됐는지
+# - 화면 버전 검사: index.html · version.json · sw.js의 버전이 같은지 (scripts/bump-version.js)
+# - 마이그레이션 번호가 겹치지 않는지
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JS 문법 검사
+        run: |
+          for f in server.js db.js $(ls routes/*.js lib/*.js game/*.js middleware/*.js scripts/*.js public/*.js public/art/*.js); do
+            node --check "$f" || exit 1
+          done
+          echo "문법 검사 통과"
+      - name: 이모지 검사
+        run: node scripts/check-emoji.js
+      - name: 화면 버전 검사
+        run: node scripts/bump-version.js --check
+      - name: 마이그레이션 번호 검사
+        run: |
+          dup=$(ls migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
+          if [ -n "$dup" ]; then echo "겹치는 마이그레이션 번호: $dup"; exit 1; fi
+          echo "마이그레이션 번호 겹침 없음"

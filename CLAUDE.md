@@ -20,9 +20,15 @@ Claude Code가 이 저장소에서 작업을 시작할 때 읽는 안내입니�
 
 ## 작업 방식
 - 브랜치에서 작업 → 푸시 → PR → main에 merge (main 반영 = 배포). 강제 푸시는 쓰지 않습니다.
-- 화면 파일을 바꾸면 `public/index.html`의 `style.css?v=…`, `app.js?v=…` 버전을 올립니다(캐시 갱신).
+- 화면 파일을 바꾸면 커밋 전에 `node scripts/bump-version.js`를 실행합니다. `?v=` · `version.json` · 서비스 워커 버전이 함께 바뀌고, 켜 둔 앱에 새 버전 안내가 뜹니다.
+  PR마다 GitHub Actions **Check**(문법·이모지·버전·마이그레이션)가 돌고, 통과해야 합칩니다. 배포 운영은 `docs/PLAY_STORE.md` 7번을 봅니다.
 - 확인은 로컬 PostgreSQL + Playwright(휴대폰 크기 360~390px)로 실제 흐름까지 돌려 봅니다.
   로컬 시험용 환경변수: `LOBBY_GOLDEN_GAP_MS`, `LOBBY_RAID_GAP_MS`, `LOBBY_RAID_LIFE_MS`, `LOBBY_ROOM_CAPACITY`, `MAIL_DEV_LOG=1`
 - 사용자에게 보이는 문구는 **합쇼체(~습니다/~십시오)**. "~요"로 끝내지 않습니다. 짧은 버튼·표시는 명사형(예: "두드리기").
+- **화면에 이모지를 쓰지 않습니다.** 코드의 이모지는 아이콘 자리표시입니다. `public/icons.js`가 AI 그림(`public/art/`)으로 바꾸고, 그림이 없으면 지웁니다.
+  새 이모지를 쓰면 `ICON_MAP`에 등록합니다(`node scripts/check-emoji.js`). 그림이 필요하면 `scripts/art-prompts.js`에 추가하고 사용자에게 요청합니다.
+  받은 그림은 `python3 scripts/process_art.py`로 넣습니다. 요청서는 `docs/ART_PROMPTS.md`입니다.
+- 여러 문장으로 된 설명은 문장마다 새 줄에서 시작합니다. 화면에서는 `icons.js`가 ". " 뒤를 자동으로 줄바꿈합니다.
+  "·"로 이은 긴 설명이 두 줄을 넘으면 직접 `<br>`로 나눕니다. 효과 수치는 `splitEffectText`로 이름(왼쪽)·수치(오른쪽)를 나눠 맞춥니다.
 - 코드 주석은 한국어, 주변 코드의 말투·밀도에 맞춥니다.
 - 비밀값(API 키 등)은 채팅·저장소에 넣지 않고 Render Environment에만 둡니다.

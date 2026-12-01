@@ -16,6 +16,8 @@
   --rarity-epic:#B15CF0;
   --rarity-legendary:#E3B23C;
   --rarity-mythic:#F06292;
+  /* 글꼴: 한글·숫자 모두 Pretendard 하나로 (기기마다 다른 기본 글꼴이 섞이지 않게) */
+  --font:'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
 }
 *{ box-sizing:border-box; }
 /* 화면을 아래로 당겨도 새로고침되지 않게 (앱처럼). 위아래 끝에서 튕기는 효과도 막습니다. */
@@ -31,7 +33,9 @@ body{
   min-height:100vh;
   background:var(--bg);
   color:var(--ink);
-  font-family:'Inter', sans-serif;
+  font-family:var(--font);
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -46,7 +50,7 @@ body{
   border:1px solid #22335C;
 }
 h1{
-  font-family:'Fraunces', serif;
+  font-family:var(--font); font-weight:800;
   font-weight:600;
   font-size:28px;
   margin:0 0 6px;
@@ -479,7 +483,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
   50%{ transform:translateY(-8px) rotate(-4deg); }
 }
 .mythic-name{
-  font-family:'Fraunces', serif;
+  font-family:var(--font); font-weight:800;
   font-size:24px;
   color:#fff;
   margin-bottom:6px;
@@ -519,7 +523,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
 }
 .status-text.ready{ color:var(--teal); }
 .timer{
-  font-family:'Fraunces', serif;
+  font-family:var(--font); font-weight:800;
   font-size:20px;
   color:var(--gold);
 }
@@ -580,7 +584,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
   display:none;
 }
 .result-box .treasure-name{
-  font-family:'Fraunces', serif;
+  font-family:var(--font); font-weight:800;
   font-size:20px;
   color:var(--gold);
   margin-bottom:2px;
@@ -608,7 +612,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
 }
 .stats-row .label{ color:var(--ink-dim); }
 .stats-row .value{
-  font-family:'Fraunces', serif;
+  font-family:var(--font); font-weight:800;
   color:var(--gold);
   font-size:18px;
 }
@@ -756,7 +760,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
   padding:8px 12px;
 }
 .summary-cell .label{ display:block; font-size:11px; color:var(--ink-dim); margin-bottom:2px; }
-.summary-cell .value{ font-family:'Fraunces', serif; color:var(--gold); font-size:16px; }
+.summary-cell .value{ font-family:var(--font); font-weight:800; color:var(--gold); font-size:16px; }
 
 /* 하단 메뉴 타일 */
 .nav-grid{
@@ -894,7 +898,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
 .rank-row.empty{ background:transparent; opacity:0.25; }
 .rank-row .rank-num{ font-weight:700; color:var(--gold); }
 .rank-row .rank-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-right:8px; }
-.rank-row .rank-time{ font-family:'Fraunces', serif; color:var(--ink); text-align:right; }
+.rank-row .rank-time{ font-family:var(--font); font-weight:800; color:var(--ink); text-align:right; }
 .rank-pagination{
   display:flex;
   align-items:center;
@@ -1018,7 +1022,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
 }
 .away-eyebrow{ font-size:13px; color:var(--ink-dim); margin:0 0 4px; }
 .away-time{ font-size:14px; color:var(--ink); margin:0 0 10px; }
-.away-gold{ font-family:'Fraunces', serif; font-size:30px; color:var(--gold); margin-bottom:12px; }
+.away-gold{ font-family:var(--font); font-weight:800; font-size:30px; color:var(--gold); margin-bottom:12px; }
 .away-details{ list-style:none; padding:0; margin:0 0 16px; font-size:13px; color:var(--ink); text-align:left; }
 .away-details li{ padding:6px 0; border-top:1px solid #22335C; }
 #awayCloseBtn{ background:var(--gold); color:#1A1305; }
@@ -1206,6 +1210,23 @@ body.mode-collection .collection-mode-notice{ display:block; }
 
 /* 아이템 효과 요약 (가방·도감 화면) */
 .item-effects-box{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
+
+/* 가방·도감 위쪽: 수입 한 줄 + 펼치면 칭호·효과·수입 내역 */
+.effects-fold{ margin:0 0 12px; background:var(--surface-2); border-radius:12px; }
+.effects-fold summary{
+  list-style:none; cursor:pointer; user-select:none;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:10px 12px;
+}
+.effects-fold summary::-webkit-details-marker{ display:none; }
+.effects-fold summary .income-pending{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fold-more{ flex-shrink:0; font-size:12px; font-weight:600; color:var(--ink-dim); }
+.fold-more::after{ content:' ▾'; font-size:10px; }
+.effects-fold[open] .fold-more::after{ content:' ▴'; }
+.fold-body{ padding:0 12px 12px; }
+.fold-body .rank-badge{ margin:0 0 10px; }
+.fold-body .item-effects-box{ margin:0 0 8px; }
+.fold-body .income-rate{ display:block; line-height:1.5; }
 .item-effect-chip{
   font-size:11px;
   padding:4px 8px;
@@ -1325,7 +1346,7 @@ img.unknown{ filter:grayscale(1) brightness(0.55) contrast(1.1); opacity:0.6; }
 .season-icon{ width:100%; height:100%; display:block; }
 .season-banner-sub{ font-size:11px; color:var(--ink-dim); }
 .season-card{ border-color:rgba(240,98,146,0.6); max-width:360px; }
-.season-title{ font-family:'Fraunces', serif; font-size:24px; color:var(--rarity-mythic); margin:0 0 6px; }
+.season-title{ font-family:var(--font); font-weight:800; font-size:24px; color:var(--rarity-mythic); margin:0 0 6px; }
 .season-sub-title{ font-size:12px; color:var(--gold); margin:0 0 8px; font-weight:600; }
 .season-icon-grid{ display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:16px; }
 .season-overlay-item{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 2px; border-radius:10px; background:var(--surface-2); }
@@ -1441,7 +1462,7 @@ body:not(.mode-collection) .collection-only{ display:none !important; }
 .gold-row .gold-amount{ grid-column:1; grid-row:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .gold-row .gold-rate{ grid-column:1; grid-row:2; text-align:left; }
 .gold-row .help-btn{ grid-column:2; grid-row:1 / span 2; }
-.gold-amount{ font-family:'Fraunces', serif; font-size:22px; color:var(--gold); white-space:nowrap; }
+.gold-amount{ font-family:var(--font); font-weight:800; font-size:22px; color:var(--gold); white-space:nowrap; }
 .gold-amount strong{ font-weight:700; }
 .gold-amount.long{ font-size:19px; }
 .gold-amount.xlong{ font-size:16px; }
@@ -1497,7 +1518,13 @@ body.mode-collection .mode-chip{ color:var(--teal); border-color:var(--teal); ba
 
 /* 하단 탭 바 (앱처럼 고정 푸터) */
 .tab-bar{ display:none; }
-body.in-game{ align-items:flex-start; padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+body.in-game{ align-items:flex-start; padding:0 0 calc(84px + env(safe-area-inset-bottom)); }
+/* 게임 화면은 바깥 테두리 상자 없이 화면 폭을 그대로 씁니다. (카드는 안쪽 내용에만 한 겹)
+   로그인 화면(#authScreen)은 게임 밖이라 그대로 카드 모양 */
+body.in-game .card{
+  background:transparent; border:none; border-radius:0;
+  padding:calc(14px + env(safe-area-inset-top)) 14px 8px;
+}
 body.in-game .tab-bar{
   display:flex;
   position:fixed;
@@ -1629,7 +1656,7 @@ body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum)
 .hero-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin-bottom:8px; }
 .hero-title{ flex:1; min-width:0; display:flex; flex-direction:column; font-size:15px; font-weight:800; color:var(--hero); white-space:nowrap; }
 .hero-title small{ font-size:11px; font-weight:500; color:var(--ink-dim); margin-top:2px; white-space:normal; }
-.hero-big{ flex-shrink:0; font-family:'Fraunces', serif; font-size:24px; font-weight:700; color:var(--ink); line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.hero-big{ flex-shrink:0; font-family:var(--font); font-weight:800; font-size:24px; font-weight:700; color:var(--ink); line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .hero-big small{ font-size:14px; color:var(--ink-dim); }
 .mode-hero .goal-bar-wrap{ height:8px; }
 .mode-hero .goal-bar-fill{ background:var(--hero); }
@@ -1987,7 +2014,7 @@ body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum)
   box-shadow:0 0 0 6px #c9b27a;
 }
 .lw-deco{ position:absolute; line-height:1; transform:translate(-50%, -80%); pointer-events:none; }
-.lw-fountain{ font-size:72px; transform:translate(-50%, -60%); }
+.lw-fountain{ font-size:96px; transform:translate(-50%, -60%); }
 .lw-tree{ filter:none; text-shadow:0 8px 0 rgba(0,0,0,0.18); }
 .lw-sign{
   position:absolute; padding:4px 10px; border-radius:8px; transform:translate(-50%, -50%);
@@ -2399,3 +2426,53 @@ body[data-tab="lobby"]{ overflow:hidden; }
 .email-nudge-main{ flex:1; margin:0; padding:9px 12px; background:none; border:0; color:var(--ink); font-size:12px; text-align:left; line-height:1.45; }
 .email-nudge-main strong{ color:#9be7ff; }
 .email-nudge-close{ flex-shrink:0; width:36px; margin:0; padding:0; background:none; border:0; color:var(--ink-dim); font-size:13px; }
+
+
+/* ===== 그림 아이콘 (public/icons.js) =====
+   이모지 대신 AI로 만든 그림. 글자 크기에 맞춰 커지고 줄어듭니다. */
+.ui-ic{ display:inline-block; width:1.2em; height:1.2em; object-fit:contain; vertical-align:-0.25em; }
+/* 그림이 아직 없어서 비어 버린 아이콘 자리: 숨기거나 글자로 대신 */
+.tab-icon:empty, .achievement-emoji:empty, .rank-title:empty, .sealed-icon:empty, .exit-icon:empty,
+.auto-login-chest:empty, .lp-crown:empty, .lw-deco:empty{ display:none; }
+.settings-btn:empty::before{ content:'설정'; font-size:12px; font-weight:700; }
+.skill-emoji:empty::before{ content:attr(data-fb); display:block; color:var(--ink); font-size:9px; font-weight:700; line-height:1.15; padding:0 3px; word-break:keep-all; }
+.golden-box-emoji:empty::before{ content:'황금 상자'; font-size:11px; font-weight:800; white-space:nowrap; }
+.inv-lock:empty::before{ content:'잠금'; font-size:9px; font-weight:700; padding:0 3px; border-radius:4px; background:rgba(0,0,0,0.6); }
+.motif-name{ font-size:11px; margin-right:2px; }
+
+/* 효과(옵션) 표시: 같은 크기 칸에 이름은 왼쪽, 수치는 오른쪽 끝 (줄마다 시작·끝이 맞도록) */
+.item-effects-box{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.effect-row{
+  display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0;
+  padding:7px 9px; border-radius:8px; background:var(--bg); border:1px solid #22335C; font-size:12px;
+}
+.effect-row.maxed{ border-color:var(--gold-dim); }
+.ef-label{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+.ef-value{ flex-shrink:0; text-align:right; font-weight:700; color:var(--teal); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.effect-row.maxed .ef-value{ color:var(--gold); }
+.ef-value small{ margin-left:4px; font-size:9px; font-weight:700; color:var(--gold); }
+.set-chip-bonus{ display:flex; justify-content:space-between; gap:6px; }
+.set-chip-bonus .ef-label{ color:var(--ink-dim); }
+.set-chip-bonus .ef-value{ color:var(--ink-dim); font-weight:600; }
+.set-chip.done .set-chip-bonus .ef-label, .set-chip.done .set-chip-bonus .ef-value{ color:var(--gold); }
+.codex-effect{ display:flex; flex-direction:column; align-items:center; }
+.codex-effect .ef-label{ max-width:100%; color:var(--rarity-rare); font-size:8.5px; white-space:normal; word-break:keep-all; overflow:visible; }
+.codex-effect .ef-value{ color:var(--rarity-rare); font-size:9px; }
+/* 효과 아이콘 자리: 하나라도 그림이 있으면 모든 줄에 같은 폭을 비워 둬서 글자 시작을 맞춤 */
+.ef-ic{ display:inline-block; width:0; vertical-align:middle; }
+.item-effects-box:has(.ui-ic) .ef-ic{ width:1.45em; }
+.ef-ic .ui-ic{ vertical-align:-0.3em; }
+/* 탭 아이콘 그림이 아직 없을 때: 글자만, 알림 숫자는 글자 오른쪽 위 */
+.tab-item:has(.tab-icon:empty){ padding:12px 0; }
+.tab-item:has(.tab-icon:empty) .nav-badge{ top:-2px; right:calc(50% - 26px); }
+/* 새 버전 안내: 탭 바 바로 위 (위쪽 알림창과 겹치지 않게) */
+body button.update-banner{
+  position:fixed; z-index:3000; left:50%; bottom:calc(var(--tabbar-h, 76px) + 12px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  width:auto; max-width:calc(100% - 24px); margin:0; padding:10px 18px; border-radius:999px; white-space:nowrap;
+  background:var(--gold); color:#1A1405; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,0.45);
+}
+body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
+/* 탭 아이콘이 그림일 때: 조금 크게, 꺼진 탭은 살짝만 흐리게, 알림 숫자는 그림 오른쪽 위 바깥 */
+.tab-item .tab-icon{ font-size:22px; filter:saturate(0.45) brightness(0.85); opacity:0.85; }
+.tab-item.active .tab-icon{ filter:none; opacity:1; }
+.tab-item .nav-badge{ top:0; right:calc(50% - 30px); }
