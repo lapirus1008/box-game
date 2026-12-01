@@ -33,7 +33,9 @@ async function waitForServer() {
 }
 
 test.before(async () => {
-  await pool.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'base_schema.sql'), 'utf8'));
+  // 빈 시험 DB면 운영과 같은 기본 표를 먼저 만듭니다 (나머지는 서버가 migrations/로 적용)
+  const exists = await pool.query("SELECT to_regclass('public.users') AS t");
+  if (!exists.rows[0].t) await pool.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'base_schema.sql'), 'utf8'));
   server = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test' },
@@ -127,8 +129,8 @@ test('초월: 골드·아이템·강화·조각은 초기화, 도감·각성은 
 
   await setClaim(u.id, 'collection', `box_enhance = 20, total_treasure = 999999999, mythic_shards = 500,
     upgrade_income = 10, mythic_awaken = '{"frost_crown": 3}'::jsonb`);
-  await pool.query("INSERT INTO user_items VALUES ($1, 'collection', 'frost_crown', 2, NOW()), ($1, 'collection', 'rusty_coin', 50, NOW())", [u.id]);
-  await pool.query("INSERT INTO user_discoveries VALUES ($1, 'collection', 'frost_crown', NOW()) ON CONFLICT DO NOTHING", [u.id]);
+  await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'collection', 'frost_crown', 2), ($1, 'collection', 'rusty_coin', 50)", [u.id]);
+  await pool.query("INSERT INTO user_discoveries (user_id, mode, item_key) VALUES ($1, 'collection', 'frost_crown') ON CONFLICT DO NOTHING", [u.id]);
 
   const { status, data } = await api('POST', '/box/transcend', u.token);
   assert.equal(status, 200, JSON.stringify(data));
@@ -176,4 +178,27 @@ test('보상 지급: 신화 선택 상자는 고른 신화를 도감에 넣고 �
   assert.equal(codex.rowCount, 1);
   assert.equal((await claim(u.id, 'collection')).mythic_choice_boxes, 0);
   assert.equal((await api('POST', '/box/choose-mythic', u.token, { key: 'frost_crown' })).status, 400, '상자가 없으면 불가');
+});
+
+test('랭킹: 기록·수집 랭킹을 불러올 수 있음 (운영 DB의 text/숫자 칸 섞임 확인)', async () => {
+  const u = await newUser();
+  await pool.query("INSERT INTO rebirth_history (user_id, mode, rebirth_number, duration_ms, season) VALUES ($1, 'record', 1, 123456, $2)", [u.id, require('../../game/season').getSeason()]);
+  await pool.query("INSERT INTO user_discoveries (user_id, mode, item_key) VALUES ($1, 'collection', 'frost_crown') ON CONFLICT DO NOTHING", [u.id]);
+  for (const type of ['record', 'collection']) {
+    const { status, data } = await api('GET', `/box/leaderboard?type=${type}`, u.token);
+    assert.equal(status, 200, `${type}: ${JSON.stringify(data)}`);
+  }
+});
+
+test('계정 삭제: 비밀번호가 맞으면 세이브·아이템·기록까지 모두 지워짐', async () => {
+  const u = await newUser();
+  const me = await pool.query('SELECT email FROM users WHERE id = $1', [u.id]);
+  await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'record', 'rusty_coin', 3)", [u.id]);
+  assert.notEqual((await api('POST', '/auth/delete-account', u.token, { email: me.rows[0].email, password: 'wrong-pass' })).status, 200);
+  const { status, data } = await api('POST', '/auth/delete-account', u.token, { email: me.rows[0].email, password: 'test1234' });
+  assert.equal(status, 200, JSON.stringify(data));
+  for (const [table, col] of [['users', 'id'], ['box_claims', 'user_id'], ['user_items', 'user_id']]) {
+    const r = await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${col}::text = $1::text`, [String(u.id)]);
+    assert.equal(r.rows[0].n, 0, `${table}에 남음`);
+  }
 });
