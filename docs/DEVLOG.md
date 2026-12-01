@@ -50,16 +50,15 @@
   - 나중에 점검: 기록모드 랭킹(30만G 레이스)에 출석 골드가 유리하게 작용하는지 — 문제면 기록모드는 자동 개봉만 주도록
 - [x] **배포 운영 정비** (2026-11-30): `scripts/bump-version.js`(버전 한 번에), 켜 둔 앱에 새 버전 안내, 그림·글꼴 별도 캐시,
   GitHub Actions `Check`(PR마다 문법·이모지·버전·마이그레이션 검사). 절차: `docs/PLAY_STORE.md` 7번
-- [ ] **기본 DB 구조 파일 없음**: `users`·`box_claims`·`user_items`·`user_discoveries`·`rebirth_history`는 마이그레이션 이전에 만든 표라
-  저장소에 만드는 SQL이 없음 → DB를 새로 만들 수 없고 CI에서 서버를 띄워 시험할 수 없음. 주간 백업 작업 때 Neon에서 구조(스키마)를 내려받아 `migrations/000_base.sql`로 저장할 것
+- [x] **기본 DB 구조 파일** (2026-12-01): 운영 구조를 백업 실행 기록에서 옮겨 test/fixtures/base_schema.sql로 (시험 DB가 운영과 같은 구조·제약으로 돎)
 - [x] **핵심 자동 테스트** (2026-12-01): `npm test` = 계산 시험(test/unit, DB 없이) + API 시험(test/api, 서버를 띄워 시험용 DB에서).
   다루는 것: 뽑기·천장, 강화 확률(실측)·하락, 출석 순환, 날짜 경계, 가격 / 가입, 정산(10분 수입), 상자 열기, 강화, 초월 초기화(도감·각성 유지), 출석·선택 상자 지급.
   PR마다 GitHub Actions `Check`의 test 작업이 PostgreSQL을 띄워 자동 실행. 시험용 기본 표는 test/fixtures/base_schema.sql(코드 보고 다시 만든 것)
   - 이어서 늘릴 것: 환생·시즌 초기화, 합성, 골드 상자 구매, 미션 보상, 광장(WebSocket) 레이드 보상
-- [ ] **주간 DB 자동 백업** (2026-12-01 워크플로 완성, **사용자가 GitHub Secrets 2개 넣기 대기**): `.github/workflows/backup.yml`, 매주 일 03:17 KST.
-  저장소가 공개라 Artifact를 누구나 받을 수 있음 → 전체 데이터는 AES256 암호화(BACKUP_PASSPHRASE), 표 구조만 평문. 90일 보관. 절차: `docs/PLAY_STORE.md` "DB 백업·복구"
-  - [ ] 사용자: Secrets `BACKUP_DATABASE_URL`(pooler 아닌 주소)·`BACKUP_PASSPHRASE` 넣고 Run workflow 한 번
-  - [ ] 첫 실행 후: `db-schema` Artifact로 test/fixtures/base_schema.sql을 실제 구조로 교체 (+ "기본 DB 구조 파일 없음" 항목 해결)
+- [x] **주간 DB 자동 백업** (2026-12-01 완료·첫 실행 성공): `.github/workflows/backup.yml`, 매주 일 03:17 KST + 수동 실행. Secrets는 사용자가 입력함.
+  저장소가 공개라 Artifact를 누구나 받을 수 있음 → 전체 데이터는 AES256 암호화(BACKUP_PASSPHRASE), 표 구조·행 수만 평문. 90일 보관. 절차: `docs/PLAY_STORE.md` "DB 백업·복구"
+  - Neon은 PostgreSQL 18 → pg_dump 18 사용 (Neon이 올라가면 같이 올릴 것). 실행 기록에 표별 행 수·기본 표 구조도 출력
+  - 첫 백업 기준 행 수: users 15 · box_claims 30 · user_items 136 · user_discoveries 216 · rebirth_history 34
 - [ ] 경제 밸런스 점검 SQL (고참 유저 분당 수입 vs 연구 가격·레이드·황금 상자 보상)
 - [ ] (후보) 닉네임 변경 기능 / 신고 처리용 관리자 페이지
 - [ ] (후보) 광장 채팅 욕설 자동 필터 → 생기면 콘텐츠 등급 설문 "채팅 조정"을 "예"로 변경
@@ -67,6 +66,9 @@
 - [ ] 스토어 설명(`store/listing.md`)은 아직 "~요"체 — 사용자 요청 시 합쇼체로 변경
 
 ## 나중에 점검할 것
+- **운영 DB 칸 형식이 섞여 있음** (2026-12-01 백업으로 확인): `box_claims.user_id`·`last_opened_at`, `users.created_at`이 text.
+  지금 코드는 문제없이 동작(시험으로 확인: 랭킹·계정 삭제 포함). 새 SQL에서 users.id와 box_claims.user_id를 JOIN할 때는 형식 변환(::text 등)이 필요할 수 있음.
+  손님이 늘기 전에 정리할지는 나중에 결정(바꾸려면 마이그레이션으로 ALTER COLUMN ... TYPE integer USING user_id::integer)
 - **비밀번호 찾기 메일 보내는 주소 = 개인 Gmail** (2026-11-10 결정)
   - 바꿀 신호: "코드 메일이 안 온다/스팸함" 문의 반복, Render Logs `[MAIL]` 실패 잦음, 개인 메일함에 유저 답장 혼재, 하루 발송이 무료 한도(300통) 근접
   - 방법: 도메인 구입 → Brevo Domains 인증 → Render `MAIL_FROM`=`noreply@도메인` (코드 수정 없음). 자세히: `docs/PLAY_STORE.md`
