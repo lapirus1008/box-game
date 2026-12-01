@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261201f">
+<link rel="stylesheet" href="style.css?v=20261201g">
 </head>
 <body>
 
@@ -24,6 +24,17 @@
 </button>
 
 <!-- 황금 상자 안내 팝업 -->
+<div id="attendOverlay" class="info-overlay">
+  <div class="away-card attend-card">
+    <p class="away-eyebrow">📅 출석 보상</p>
+    <p class="attend-streak" id="attendStreak"></p>
+    <div class="attend-grid" id="attendGrid"></div>
+    <p class="golden-info-note">매일 오전 9시에 새로 받을 수 있습니다.<br>하루라도 빠지면 1일차부터 다시 시작합니다.</p>
+    <button class="btn-primary" id="attendClaimBtn">출석 보상 받기</button>
+    <button id="attendCloseBtn">닫기</button>
+  </div>
+</div>
+
 <div id="goldenInfoOverlay" class="info-overlay">
   <div class="away-card">
     <p class="away-eyebrow">🎁 황금 상자란?</p>
@@ -388,6 +399,13 @@
     </div>
 
     <!-- 이메일 미인증 안내 (인증하면 사라짐, 닫으면 7일 동안 숨김) -->
+    <!-- 출석 보상: 오늘 받을 게 있으면 강조, 받았으면 내일 보상 안내. 누르면 7일 출석판 -->
+    <button class="attend-banner hidden" id="attendBanner">
+      <span class="attend-banner-icon">📅</span>
+      <span class="attend-banner-text"><strong id="attendBannerTitle"></strong><small id="attendBannerSub"></small></span>
+      <span class="attend-banner-cta" id="attendBannerCta"></span>
+    </button>
+
     <div class="email-nudge hidden" id="emailNudge">
       <button class="email-nudge-main" id="emailNudgeOpen">📧 이메일을 인증하면 비밀번호를 잊어도 찾을 수 있습니다 <strong>· 첫 인증 💎20</strong></button>
       <button class="email-nudge-close" id="emailNudgeClose" aria-label="닫기">✕</button>
@@ -640,10 +658,10 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261201f"></script>
-<script src="fx.js?v=20261201f"></script>
-<script src="icons.js?v=20261201f"></script>
-<script src="app.js?v=20261201f"></script>
+<script src="art/manifest.js?v=20261201g"></script>
+<script src="fx.js?v=20261201g"></script>
+<script src="icons.js?v=20261201g"></script>
+<script src="app.js?v=20261201g"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

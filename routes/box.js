@@ -98,6 +98,7 @@ const { MYTHICS } = require('../game/mythics');
 const collection = require('../game/collection');
 const skills = require('../game/skills');
 const transcend = require('../game/transcend');
+const attendance = require('../game/attendance');
 const lobby = require('../lib/lobby');
 const { getSeason, getSeasonStart, getSeasonEnd, getDay, getDayStart, getDayEnd, getNextDayForRotation } = require('../game/season');
 
@@ -1001,6 +1002,81 @@ router.post('/buy-boxes', handle('서버 오류로 구매에 실패했습니다.
 // -------------------------------
 // 상태 조회: GET /api/box/status
 // -------------------------------
+// -------------------------------
+// 출석 보상 (하루 한 번, 연속 출석 1~7일차) — game/attendance.js
+// -------------------------------
+function attendanceRewardText(reward, mode) {
+  const isCollection = mode === MODES.COLLECTION;
+  if (reward.type === 'gold') return `골드 ${reward.minutes >= 60 ? `${reward.minutes / 60}시간` : `${reward.minutes}분`} 수입`;
+  if (reward.type === 'autoOpen') return `자동 개봉 ${reward.hours}시간`;
+  return isCollection
+    ? `신화 선택 상자 1개 + 신화 조각 ${reward.shards}`
+    : `골드 ${reward.minutes / 60}시간 수입 + 자동 개봉 ${reward.hours}시간`;
+}
+function attendanceResponse(mode, raw, day) {
+  const state = attendance.attendanceState(raw, day);
+  return {
+    ...state,
+    rewards: attendance.ATTENDANCE_REWARDS.map(r => ({ day: r.day, grand: r.type === 'grand', text: attendanceRewardText(r, mode) })),
+  };
+}
+
+router.post('/attendance', handle('출석 보상을 받지 못했습니다.', async (req) => {
+  const userId = req.user.userId;
+  return withSave(userId, async (client, mode, save) => {
+    const row = await client.query('SELECT attendance FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const raw = row.rows[0] && row.rows[0].attendance;
+    const state = attendance.attendanceState(raw, save.day);
+    if (state.claimedToday) throw new HttpError(400, '오늘 출석 보상은 이미 받았습니다. 내일 오전 9시부터 다시 받을 수 있습니다.');
+
+    const reward = attendance.ATTENDANCE_REWARDS[state.cycleDay - 1];
+    const { claim } = save;
+    const fields = {};
+    const parts = [];
+    let gold = Number(claim.total_treasure);
+    let runGold = Number(claim.run_gold_earned);
+    const giveGold = (minutes, min) => {
+      const amount = Math.max(min, Math.floor(save.income.perMinuteIncome * minutes));
+      gold += amount;
+      runGold += amount;
+      fields.total_treasure = gold;
+      fields.run_gold_earned = runGold;
+      parts.push(`골드 +${amount.toLocaleString()}G`);
+    };
+    // 자동 개봉은 보관 시간까지만. 꽉 차 있으면 같은 시간만큼의 골드로 대신 줍니다
+    const giveAutoOpen = (hours) => {
+      const remaining = Number(claim.auto_open_remaining_ms);
+      const add = Math.min(hours * HOUR_MS, save.stats.storageMs - remaining);
+      if (add <= 0) { giveGold(hours * 60, 1000 * hours); return; }
+      fields.auto_open_remaining_ms = remaining + add;
+      fields.auto_open_enabled = true;
+      parts.push(`자동 개봉 +${formatHours(add)}`);
+    };
+
+    if (reward.type === 'gold') giveGold(reward.minutes, reward.min);
+    else if (reward.type === 'autoOpen') giveAutoOpen(reward.hours);
+    else if (mode === MODES.COLLECTION) {
+      fields.mythic_choice_boxes = (claim.mythic_choice_boxes || 0) + 1;
+      fields.mythic_shards = (Number(claim.mythic_shards) || 0) + reward.shards;
+      parts.push('신화 선택 상자 +1', `신화 조각 +${reward.shards}`);
+    } else {
+      giveGold(reward.minutes, reward.min);
+      giveAutoOpen(reward.hours);
+    }
+
+    await store.updateClaim(client, userId, mode, fields);
+    const record = attendance.nextRecord(raw, save.day);
+    await client.query('UPDATE users SET attendance = $2 WHERE id = $1', [userId, JSON.stringify(record)]);
+    return {
+      mode,
+      message: `📅 출석 ${state.cycleDay}일차! ${parts.join(' · ')}`,
+      cycleDay: state.cycleDay,
+      totalTreasure: gold,
+      attendance: attendanceResponse(mode, record, save.day),
+    };
+  });
+}));
+
 router.get('/status', handle('서버 오류가 발생했습니다.', async (req) => {
   const userId = req.user.userId;
 
@@ -1021,6 +1097,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
     }
     const goldenBox = await syncGoldenBox(client, userId, mode, save);
     const rankReward = await grantCollectorRankRewards(client, userId, mode, save);
+    const attendanceRow = await client.query('SELECT attendance FROM users WHERE id = $1', [userId]);
 
     return {
       mode,
@@ -1031,6 +1108,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       collection: collectionResponse(mode, save),
       skills: skillsResponse(mode, save),
       dailyGrant: save.dailyGrant || null,
+      attendance: attendanceResponse(mode, attendanceRow.rows[0] && attendanceRow.rows[0].attendance, save.day),
       ...achievementsResponse(mode, claim),
       season: seasonResponse(mode, save),
       seasonChange: save.seasonChange,
