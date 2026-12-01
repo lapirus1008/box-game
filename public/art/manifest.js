@@ -1,6 +1,9 @@
 // public/art/manifest.js — scripts/process_art.py가 자동으로 만듭니다. 직접 고치지 마십시오.
 // 들어 있는 그림 목록: "경로": "내용 해시"(그림이 바뀌면 해시가 바뀌어 캐시가 새로 받아짐)
 window.ART = {
+"chest/ajar": "100f95a3",
+"chest/closed": "aa90bdb7",
+"chest/open": "12ef9a25",
 "items/abyss_coin": "e644c76d",
 "items/abyss_crown": "348f9a27",
 "items/abyss_dice": "8d8409d1",

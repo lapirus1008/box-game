@@ -146,6 +146,10 @@ def save(img, rel, keep_bg, tol, keep_islands=False, shade_key=True, holes=False
         # 홈 상자는 닫힘·열림 그림을 번갈아 보여 주므로 칸마다 따로 자르지 않고 칸 전체를 같은 비율로 줄입니다
         # (따로 자르면 열린 상자의 빛 때문에 상자 크기·위치가 달라짐)
         img = img.convert('RGBA').resize((SIZES[group], SIZES[group]), Image.LANCZOS)
+        # 금색·나무색 상자라 초록이 있을 수 없음: 초록 배경이 비친 연두빛(반짝이 등)을 금빛으로
+        a = np.asarray(img).astype(np.float32)
+        a[:, :, 1] = np.minimum(a[:, :, 1], np.maximum(a[:, :, 0] * 0.93, a[:, :, 2]))
+        img = Image.fromarray(a.astype(np.uint8), 'RGBA')
     else:
         img = fit_square(img.convert('RGBA'), SIZES[group])
     out = os.path.join(ART_DIR, rel + '.webp')
