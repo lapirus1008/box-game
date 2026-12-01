@@ -37,6 +37,7 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
 │   ├── process_art.py         받은 AI 그림 → 배경 지우기·크기 맞추기·WebP → public/art/ + manifest.js
 │   ├── check-emoji.js         화면에 나갈 이모지가 icons.js에 모두 등록됐는지 검사
+│   ├── economy-report.js      경제 밸런스 표 (분당 수입 대비 가격·보상, 주간 백업 때 자동 출력)
 │   ├── bump-version.js        화면 버전 올리기 (index.html ?v= · version.json · sw.js)
 │   └── render-store-assets.js 앱 아이콘 PNG · 스토어 그래픽 생성 (Playwright 필요)
 ├── store/                     플레이스토어 등록 자료 (아이콘·그래픽·스크린샷·설명 문구)

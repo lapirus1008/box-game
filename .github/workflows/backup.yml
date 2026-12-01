@@ -68,6 +68,20 @@ jobs:
           $PG/pg_dump --schema-only --no-owner --no-privileges -t users -t box_claims -t user_items -t user_discoveries -t rebirth_history "$DATABASE_URL" | grep -v '^--' | grep -v '^SET \|^SELECT pg_catalog' | sed '/^$/N;/^\n$/D' || true
           echo "::endgroup::"
 
+      - uses: actions/checkout@v4
+        with:
+          clean: false   # 위에서 만든 out/ 백업 파일을 지우지 않게
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: 경제 밸런스 표 (개인정보 없음, 사용자 번호만)
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          npm ci --omit=dev --silent
+          node scripts/economy-report.js || echo "::warning::경제 표를 만들지 못했습니다 (백업은 정상)"
+
       - name: 암호화한 백업 올리기
         uses: actions/upload-artifact@v4
         with:
