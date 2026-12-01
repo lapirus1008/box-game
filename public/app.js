@@ -3490,9 +3490,17 @@ function handleLobbyMessage(msg){
   } else if (msg.t === 'rreward') {
     onLobbyRaidReward(msg);
   } else if (msg.t === 'greward') {
-    showToast(`🎁 황금 상자 보상! +${formatGold(msg.gold)}G${msg.shards ? ` · 💎 +${msg.shards}` : ''}`);
+    showToast(`🎁 황금 상자 보상! ${lobbyRewardText(msg)}`);
     if (typeof msg.totalTreasure === 'number') setGold(msg.totalTreasure);
   }
+}
+
+// 광장 보상 문구: 수집모드는 골드(+조각), 기록모드는 골드 대신 자동 개봉 시간
+function lobbyRewardText(msg){
+  if (msg.mode === 'record') {
+    return msg.autoOpenMs > 0 ? `⏳ 자동 개봉 +${Math.round(msg.autoOpenMs / 60000)}분` : '자동 개봉 보관 시간이 가득 차 있습니다';
+  }
+  return `+${formatGold(msg.gold)}G${msg.shards ? ` · 💎 +${msg.shards}` : ''}`;
 }
 
 function lobbyNameHtml(p){
@@ -4057,7 +4065,7 @@ function onLobbyRaidEnd(msg){
   result.hideTimer = setTimeout(() => result.classList.add('hidden'), 9000);
 }
 function onLobbyRaidReward(msg){
-  const text = `+${formatGold(msg.gold)}G${msg.shards ? ` · 💎 +${msg.shards}` : ''}`;
+  const text = lobbyRewardText(msg);
   const mineEl = document.getElementById('lobbyRaidMine');
   if (mineEl) mineEl.innerHTML = `${msg.mvp ? '👑 MVP! ' : ''}기여 ${msg.share}% · <strong>${text}</strong>`;
   showToast(`🐉 레이드 보상 ${text}${msg.mvp ? ' (MVP 보너스 포함)' : ''}`);

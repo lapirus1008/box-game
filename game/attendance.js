@@ -6,7 +6,7 @@
 const ATTENDANCE_CYCLE = 7;
 
 // type: gold = 분당 수입 × minutes (최소 min) / autoOpen = 자동 개봉 hours시간 (보관 시간까지, 넘치면 골드)
-// grand = 7일차 큰 보상: 수집모드 신화 선택 상자 1개 + 신화 조각 shards / 기록모드 골드 minutes분 + 자동 개봉 hours시간
+// grand = 7일차 큰 보상: 수집모드 신화 선택 상자 1개 + 신화 조각 shards (기록모드는 아래 RECORD_AUTO_OPEN_HOURS)
 const ATTENDANCE_REWARDS = [
   { day: 1, type: 'gold', minutes: 30, min: 3000 },
   { day: 2, type: 'autoOpen', hours: 1 },
@@ -16,6 +16,9 @@ const ATTENDANCE_REWARDS = [
   { day: 6, type: 'autoOpen', hours: 3 },
   { day: 7, type: 'grand', minutes: 240, min: 24000, hours: 3, shards: 30 },
 ];
+
+// 기록모드(30만G 레이스)는 랭킹 공정성을 위해 골드 없이 자동 개봉 시간만 (일차별 시간)
+const RECORD_AUTO_OPEN_HOURS = [1, 1, 2, 2, 3, 3, 5];
 
 function normalize(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -42,4 +45,4 @@ function nextRecord(raw, today) {
   return { lastDay: today, streak: s.streak, total: normalize(raw).total + 1 };
 }
 
-module.exports = { ATTENDANCE_CYCLE, ATTENDANCE_REWARDS, attendanceState, nextRecord };
+module.exports = { ATTENDANCE_CYCLE, ATTENDANCE_REWARDS, RECORD_AUTO_OPEN_HOURS, attendanceState, nextRecord };

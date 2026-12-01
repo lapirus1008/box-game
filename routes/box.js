@@ -397,10 +397,10 @@ async function syncGoldenBox(client, userId, mode, save) {
 
 // 황금 상자 규칙 (화면의 안내 팝업에 그대로 보여줍니다)
 const GOLDEN_REWARD_TEXT = {
-  gold: `💰 골드 (분당 수입 × ${GOLDEN_GOLD_MINUTES}분, 최소 ${GOLDEN_GOLD_MIN.toLocaleString()}G)`,
+  gold: `💰 골드 (분당 수입 × ${GOLDEN_GOLD_MINUTES}분, 최소 ${GOLDEN_GOLD_MIN.toLocaleString()}G · 기록모드는 골드 대신 상자)`,
   boxes: `📦 상자 ${GOLDEN_BOXES}개 즉시 개봉`,
   boost: `⚡ ${INCOME_BOOST_MS / 60000}분간 수입 ${INCOME_BOOST_MULTIPLIER}배 (중복 시 시간 연장)`,
-  autoOpen: '⏳ 자동 개봉 +1시간 (보관 시간이 꽉 찼으면 골드로)',
+  autoOpen: '⏳ 자동 개봉 +1시간 (보관 시간이 꽉 찼으면 골드, 기록모드는 상자)',
 };
 const GOLDEN_BOX_INFO = (() => {
   const total = GOLDEN_BOX_REWARDS.reduce((sum, r) => sum + r.weight, 0);
@@ -501,6 +501,18 @@ function collectionResponse(mode, save) {
     enhance: transcend.enhanceResponse(save.claim, save.claim.transcend_count || 0),
   };
 }
+// 기록모드(30만G 레이스)는 랭킹 공정성을 위해 골드를 직접 주는 보상이 없습니다. (2026-12-01 결정, docs/DEVLOG.md)
+// 골드 대신 자동 개봉 시간을 보관 시간까지 채워 줍니다. 반환: 실제로 더한 ms
+function addAutoOpenMs(claim, stats, fields, ms) {
+  const remaining = Number(fields.auto_open_remaining_ms ?? claim.auto_open_remaining_ms);
+  const add = Math.max(0, Math.min(ms, stats.storageMs - remaining));
+  if (add > 0) {
+    fields.auto_open_remaining_ms = remaining + add;
+    fields.auto_open_enabled = true;
+  }
+  return add;
+}
+
 function requireCollection(mode) {
   if (mode !== MODES.COLLECTION) throw new HttpError(400, '수집모드 전용 기능입니다.');
 }
@@ -530,7 +542,8 @@ function skillStatesOf(mode, save) {
     cooldowns: save.claim.skill_cooldowns || {},
     cooldownBonus: save.milestones ? save.milestones.skillCooldownBonus : 0,
     now: save.now,
-  });
+  }).map(s => (mode === MODES.RECORD && s.type === 'storageMinutes'
+    ? { ...s, desc: `자동 개봉 +${15 * Math.max(1, s.tier)}분` } : s));
 }
 function skillsResponse(mode, save) {
   const buffs = skills.activeSkillBuffs(save.claim.skill_buffs || {}, save.now);
@@ -595,6 +608,11 @@ router.post('/skill', handle('서버 오류로 스킬을 쓰지 못했습니다.
         fields.auto_open_enabled = true;
         break;
       case 'storageMinutes': {
+        if (mode === MODES.RECORD) { // 기록모드: 골드 대신 자동 개봉
+          const add = addAutoOpenMs(claim, save.stats, fields, 15 * t * 60000);
+          extra = add > 0 ? ` (자동 개봉 +${formatHours(add)})` : ' (자동 개봉 보관 시간이 가득 참)';
+          break;
+        }
         const earned = Math.floor(save.income.perMinuteIncome * 15 * t);
         gold += earned;
         fields.total_treasure = gold;
@@ -1007,6 +1025,7 @@ router.post('/buy-boxes', handle('서버 오류로 구매에 실패했습니다.
 // -------------------------------
 function attendanceRewardText(reward, mode) {
   const isCollection = mode === MODES.COLLECTION;
+  if (!isCollection) return `자동 개봉 ${attendance.RECORD_AUTO_OPEN_HOURS[reward.day - 1]}시간`;
   if (reward.type === 'gold') return `골드 ${reward.minutes >= 60 ? `${reward.minutes / 60}시간` : `${reward.minutes}분`} 수입`;
   if (reward.type === 'autoOpen') return `자동 개봉 ${reward.hours}시간`;
   return isCollection
@@ -1053,7 +1072,12 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
       parts.push(`자동 개봉 +${formatHours(add)}`);
     };
 
-    if (reward.type === 'gold') giveGold(reward.minutes, reward.min);
+    if (mode === MODES.RECORD) {
+      // 기록모드: 골드 없이 자동 개봉만 (game/attendance.js RECORD_AUTO_OPEN_HOURS)
+      const hours = attendance.RECORD_AUTO_OPEN_HOURS[state.cycleDay - 1];
+      const add = addAutoOpenMs(claim, save.stats, fields, hours * HOUR_MS);
+      parts.push(add > 0 ? `자동 개봉 +${formatHours(add)}` : '자동 개봉 보관 시간이 가득 차 있습니다');
+    } else if (reward.type === 'gold') giveGold(reward.minutes, reward.min);
     else if (reward.type === 'autoOpen') giveAutoOpen(reward.hours);
     else if (mode === MODES.COLLECTION) {
       fields.mythic_choice_boxes = (claim.mythic_choice_boxes || 0) + 1;
@@ -1324,6 +1348,7 @@ router.post('/golden-box', handle('서버 오류로 황금 상자를 열지 못�
     const { claim, now } = save;
     const fields = { golden_box_next_at: new Date(now.getTime() + randomGoldenGap(save)) };
     const result = { reward: pickGoldenReward() };
+    if (mode === MODES.RECORD && result.reward === 'gold') result.reward = 'boxes'; // 기록모드는 골드 대신 상자
     let gold = claim.total_treasure;
     const statDeltas = { golden: 1 };
 
@@ -1340,14 +1365,19 @@ router.post('/golden-box', handle('서버 오류로 황금 상자를 열지 못�
       result.message = `💰 황금 상자! +${amount.toLocaleString()}G`;
     };
 
-    if (result.reward === 'boxes') {
+    const giveBoxes = async () => {
       const { counts, pity, pityTriggered } = rollBoxes(claim.mythic_pity, goldenBoxes, store.rollContextOf(save));
       await store.addItems(client, userId, mode, counts);
       fields.mythic_pity = pity;
       Object.assign(statDeltas, store.boxStatDeltas(goldenBoxes, counts));
       result.obtained = toObtainedList(counts);
       result.mythicPityTriggered = pityTriggered;
+      result.reward = 'boxes';
       result.message = `📦 황금 상자! 상자 ${goldenBoxes}개 개봉`;
+    };
+
+    if (result.reward === 'boxes') {
+      await giveBoxes();
     } else if (result.reward === 'boost') {
       const current = claim.income_boost_until ? new Date(claim.income_boost_until) : now;
       const boostMs = bonus(INCOME_BOOST_MS);
@@ -1359,7 +1389,8 @@ router.post('/golden-box', handle('서버 오류로 황금 상자를 열지 못�
       const remaining = Number(claim.auto_open_remaining_ms);
       const add = Math.min(HOUR_MS, save.stats.storageMs - remaining);
       if (add <= 0) {
-        giveGold(); // 보관 시간이 꽉 찼으면 골드로 대신 줍니다
+        // 보관 시간이 꽉 찼으면 대신: 수집모드 골드 / 기록모드 상자
+        if (mode === MODES.RECORD) await giveBoxes(); else giveGold();
       } else {
         fields.auto_open_remaining_ms = remaining + add;
         fields.auto_open_enabled = true;

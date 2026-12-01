@@ -202,3 +202,24 @@ test('계정 삭제: 비밀번호가 맞으면 세이브·아이템·기록까�
     assert.equal(r.rows[0].n, 0, `${table}에 남음`);
   }
 });
+
+test('기록모드는 골드를 직접 주지 않음: 출석은 자동 개봉, 황금 상자 골드는 상자로', async () => {
+  const u = await newUser(); // 기록모드로 시작
+  const before = await claim(u.id, 'record');
+  const r = await api('POST', '/box/attendance', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const after = await claim(u.id, 'record');
+  assert.ok(Number(after.total_treasure) - Number(before.total_treasure) < 100, '출석으로 골드가 늘면 안 됨 (정산 몇 초분만 허용)');
+  assert.ok(Number(after.auto_open_remaining_ms) > Number(before.auto_open_remaining_ms), '자동 개봉이 늘어야 함');
+  assert.match(r.data.attendance.rewards[0].text, /자동 개봉/);
+
+  // 황금 상자를 여러 번 열어도 보상 종류에 gold가 없어야 함
+  const seen = new Set();
+  for (let i = 0; i < 25; i++) {
+    await setClaim(u.id, 'record', "golden_box_next_at = NOW() - INTERVAL '5 seconds'");
+    const g = await api('POST', '/box/golden-box', u.token);
+    assert.equal(g.status, 200, JSON.stringify(g.data));
+    seen.add(g.data.reward);
+  }
+  assert.ok(!seen.has('gold'), `기록모드 황금 상자에서 골드: ${[...seen]}`);
+});
