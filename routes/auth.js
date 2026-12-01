@@ -32,6 +32,8 @@ const signupLimiter = createLimiter({
   windowMs: 60 * 60 * 1000, // 1시간
   max: 5,                   // 같은 IP에서 1시간에 5번까지만 회원가입 시도 가능
   message: '회원가입 시도가 너무 많습니다. 1시간 후 다시 시도해 주십시오.',
+  // 자동 시험(test/api, NODE_ENV=test)은 계정을 여러 개 만들므로 이 한도만 건너뜁니다. 운영 Render에는 NODE_ENV=test를 넣지 않습니다
+  skip: () => process.env.NODE_ENV === 'test',
 });
 
 const loginLimiter = createLimiter({

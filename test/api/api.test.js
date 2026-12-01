@@ -1,0 +1,179 @@
+// 서버 API 시험: 진짜 서버를 띄우고 시험용 DB에 붙여서 핵심 흐름을 확인합니다.
+// 실행: npm run test:api  (TEST_DATABASE_URL 필요 — 시험용 빈 DB. 운영 DB 주소를 넣지 마십시오!)
+//   예) TEST_DATABASE_URL=postgresql://postgres:pg@localhost:5432/boxgame_test DB_SSL=0 npm run test:api
+// 다루는 것: 회원가입 · 정산(시간당 골드) · 상자 열기 · 상자 강화 · 초월 초기화 · 출석/선택 상자 보상 지급
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+const { Pool } = require('pg');
+
+const DB_URL = process.env.TEST_DATABASE_URL;
+const PORT = 3990 + Math.floor(Math.random() * 9);
+const BASE = `http://127.0.0.1:${PORT}`;
+const ROOT = path.join(__dirname, '..', '..');
+
+if (!DB_URL) {
+  test('API 시험 (TEST_DATABASE_URL 없음 → 건너뜀)', { skip: true }, () => {});
+  return;
+}
+if (/neon\.tech|render\.com/.test(DB_URL)) throw new Error('운영 DB로 보이는 주소입니다. 시험용 DB를 쓰십시오.');
+
+const pool = new Pool({ connectionString: DB_URL, ssl: process.env.DB_SSL === '0' ? false : { rejectUnauthorized: false } });
+let server;
+let serverLog = '';
+
+async function waitForServer() {
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(`${BASE}/ping`)).ok) return; } catch (e) { /* 아직 */ }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  throw new Error(`서버가 뜨지 않았습니다\n${serverLog}`);
+}
+
+test.before(async () => {
+  await pool.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'base_schema.sql'), 'utf8'));
+  server = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test' },
+  });
+  server.stdout.on('data', d => { serverLog += d; });
+  server.stderr.on('data', d => { serverLog += d; });
+  await waitForServer();
+});
+
+test.after(async () => {
+  if (server) server.kill();
+  await pool.end();
+});
+
+async function api(method, url, token, body) {
+  const res = await fetch(`${BASE}/api${url}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+let seq = 0;
+async function newUser() {
+  seq += 1;
+  const email = `t${Date.now()}_${seq}@test.invalid`;
+  const { status, data } = await api('POST', '/auth/signup', null, { email, password: 'test1234', nickname: `시험${seq}` });
+  assert.ok(status === 200 || status === 201, JSON.stringify(data));
+  assert.ok(data.token, `가입 실패: ${JSON.stringify(data)}`);
+  return { token: data.token, id: data.user.id };
+}
+const claim = async (id, mode) => (await pool.query('SELECT * FROM box_claims WHERE user_id = $1 AND mode = $2', [id, mode])).rows[0];
+const setClaim = (id, mode, sql, params = []) => pool.query(`UPDATE box_claims SET ${sql} WHERE user_id = $1 AND mode = $2`, [id, mode, ...params]);
+
+test('가입하면 두 모드 세이브가 생기고 상태를 받을 수 있음', async () => {
+  const u = await newUser();
+  const { status, data } = await api('GET', '/box/status', u.token);
+  assert.equal(status, 200);
+  assert.equal(data.mode, 'record');
+  assert.ok(await claim(u.id, 'record'));
+  assert.ok(await claim(u.id, 'collection'));
+});
+
+test('정산: 10분 지나면 분당 수입 × 10만큼 골드가 늘어남', async () => {
+  const u = await newUser();
+  const first = (await api('GET', '/box/status', u.token)).data;
+  const perMin = first.income.perMinuteIncome;
+  assert.ok(perMin > 0);
+  const before = Number((await claim(u.id, 'record')).total_treasure);
+  await setClaim(u.id, 'record', "last_income_collected_at = NOW() - INTERVAL '10 minutes'");
+  const after = Number((await api('GET', '/box/status', u.token)).data.totalTreasure);
+  const gained = after - before;
+  assert.ok(Math.abs(gained - perMin * 10) <= perMin * 0.05 + 1, `늘어난 골드 ${gained}, 예상 ${perMin * 10}`);
+});
+
+test('상자 열기: 충전된 만큼 열리고, 연 개수만큼 아이템이 들어옴', async () => {
+  const u = await newUser();
+  await setClaim(u.id, 'record', 'box_charges = 12, last_charge_calculated_at = NOW(), auto_open_enabled = FALSE');
+  const { status, data } = await api('POST', '/box/open-all', u.token);
+  assert.equal(status, 200, JSON.stringify(data));
+  assert.equal(data.quantity, 12);
+  const items = await pool.query("SELECT COALESCE(SUM(count), 0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'record'", [u.id]);
+  assert.equal(items.rows[0].n, 12);
+  assert.equal((await claim(u.id, 'record')).box_charges, 0);
+  const again = await api('POST', '/box/open-all', u.token);
+  assert.notEqual(again.status, 200, '충전이 없으면 열 수 없음');
+});
+
+test('상자 강화: 조각을 쓰고 단계가 +1 또는 유지 (+10 이상 실패는 -1)', async () => {
+  const u = await newUser();
+  await api('POST', '/box/mode', u.token, { mode: 'collection' });
+  for (const start of [0, 12]) {
+    await setClaim(u.id, 'collection', 'mythic_shards = 1000, box_enhance = $3', [start]);
+    const { status, data } = await api('POST', '/box/enhance', u.token);
+    assert.equal(status, 200, JSON.stringify(data));
+    const c = await claim(u.id, 'collection');
+    assert.equal(Number(c.mythic_shards), 1000 - require('../../game/transcend').ENHANCE_COSTS[start]);
+    const allowed = start >= require('../../game/transcend').ENHANCE_DROP_FROM ? [start + 1, start - 1] : [start + 1, start];
+    assert.ok(allowed.includes(Number(c.box_enhance)), `+${start} → +${c.box_enhance}`);
+  }
+  await setClaim(u.id, 'collection', 'mythic_shards = 0, box_enhance = 3');
+  assert.equal((await api('POST', '/box/enhance', u.token)).status, 400, '조각이 없으면 강화 불가');
+});
+
+test('초월: 골드·아이템·강화·조각은 초기화, 도감·각성은 유지, 초월 횟수 +1', async () => {
+  const u = await newUser();
+  await api('POST', '/box/mode', u.token, { mode: 'collection' });
+  assert.equal((await api('POST', '/box/transcend', u.token)).status, 400, '+20 전에는 초월 불가');
+
+  await setClaim(u.id, 'collection', `box_enhance = 20, total_treasure = 999999999, mythic_shards = 500,
+    upgrade_income = 10, mythic_awaken = '{"frost_crown": 3}'::jsonb`);
+  await pool.query("INSERT INTO user_items VALUES ($1, 'collection', 'frost_crown', 2, NOW()), ($1, 'collection', 'rusty_coin', 50, NOW())", [u.id]);
+  await pool.query("INSERT INTO user_discoveries VALUES ($1, 'collection', 'frost_crown', NOW()) ON CONFLICT DO NOTHING", [u.id]);
+
+  const { status, data } = await api('POST', '/box/transcend', u.token);
+  assert.equal(status, 200, JSON.stringify(data));
+  assert.equal(data.count, 1);
+
+  const c = await claim(u.id, 'collection');
+  assert.equal(Number(c.box_enhance), 0);
+  assert.equal(Number(c.mythic_shards), 0);
+  assert.equal(Number(c.upgrade_income), 0);
+  assert.ok(Number(c.total_treasure) < 999999999);
+  assert.deepEqual(c.mythic_awaken, { frost_crown: 3 }, '각성 유지');
+  const items = await pool.query("SELECT COUNT(*)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'collection'", [u.id]);
+  assert.equal(items.rows[0].n, 0, '아이템 초기화');
+  const codex = await pool.query("SELECT item_key FROM user_discoveries WHERE user_id = $1 AND mode = 'collection'", [u.id]);
+  assert.ok(codex.rows.some(r => r.item_key === 'frost_crown'), '도감 유지');
+  const user = await pool.query('SELECT transcend_count FROM users WHERE id = $1', [u.id]);
+  assert.equal(Number(user.rows[0].transcend_count), 1);
+});
+
+test('보상 지급: 출석은 하루 한 번, 7일차는 선택 상자·조각', async () => {
+  const u = await newUser();
+  await api('POST', '/box/mode', u.token, { mode: 'collection' });
+  const r1 = await api('POST', '/box/attendance', u.token);
+  assert.equal(r1.status, 200, JSON.stringify(r1.data));
+  assert.equal(r1.data.cycleDay, 1);
+  assert.equal((await api('POST', '/box/attendance', u.token)).status, 400, '같은 날 두 번 불가');
+
+  const today = require('../../game/season').getDay();
+  await pool.query('UPDATE users SET attendance = $2 WHERE id = $1', [u.id, JSON.stringify({ lastDay: today - 1, streak: 6, total: 6 })]);
+  const before = await claim(u.id, 'collection');
+  const r7 = await api('POST', '/box/attendance', u.token);
+  assert.equal(r7.data.cycleDay, 7);
+  const after = await claim(u.id, 'collection');
+  assert.equal(after.mythic_choice_boxes, before.mythic_choice_boxes + 1);
+  assert.equal(Number(after.mythic_shards), Number(before.mythic_shards) + 30);
+});
+
+test('보상 지급: 신화 선택 상자는 고른 신화를 도감에 넣고 상자를 1개 씀', async () => {
+  const u = await newUser();
+  await api('POST', '/box/mode', u.token, { mode: 'collection' });
+  await setClaim(u.id, 'collection', 'mythic_choice_boxes = 1');
+  const { status, data } = await api('POST', '/box/choose-mythic', u.token, { key: 'galaxy_orb' });
+  assert.equal(status, 200, JSON.stringify(data));
+  const codex = await pool.query("SELECT 1 FROM user_discoveries WHERE user_id = $1 AND mode = 'collection' AND item_key = 'galaxy_orb'", [u.id]);
+  assert.equal(codex.rowCount, 1);
+  assert.equal((await claim(u.id, 'collection')).mythic_choice_boxes, 0);
+  assert.equal((await api('POST', '/box/choose-mythic', u.token, { key: 'frost_crown' })).status, 400, '상자가 없으면 불가');
+});

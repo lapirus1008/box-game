@@ -52,7 +52,10 @@
   GitHub Actions `Check`(PR마다 문법·이모지·버전·마이그레이션 검사). 절차: `docs/PLAY_STORE.md` 7번
 - [ ] **기본 DB 구조 파일 없음**: `users`·`box_claims`·`user_items`·`user_discoveries`·`rebirth_history`는 마이그레이션 이전에 만든 표라
   저장소에 만드는 SQL이 없음 → DB를 새로 만들 수 없고 CI에서 서버를 띄워 시험할 수 없음. 주간 백업 작업 때 Neon에서 구조(스키마)를 내려받아 `migrations/000_base.sql`로 저장할 것
-- [ ] 핵심 자동 테스트 (정산·강화 확률·초월 초기화·보상 지급)
+- [x] **핵심 자동 테스트** (2026-12-01): `npm test` = 계산 시험(test/unit, DB 없이) + API 시험(test/api, 서버를 띄워 시험용 DB에서).
+  다루는 것: 뽑기·천장, 강화 확률(실측)·하락, 출석 순환, 날짜 경계, 가격 / 가입, 정산(10분 수입), 상자 열기, 강화, 초월 초기화(도감·각성 유지), 출석·선택 상자 지급.
+  PR마다 GitHub Actions `Check`의 test 작업이 PostgreSQL을 띄워 자동 실행. 시험용 기본 표는 test/fixtures/base_schema.sql(코드 보고 다시 만든 것)
+  - 이어서 늘릴 것: 환생·시즌 초기화, 합성, 골드 상자 구매, 미션 보상, 광장(WebSocket) 레이드 보상
 - [ ] 주간 DB 자동 백업 (GitHub Actions)
 - [ ] 경제 밸런스 점검 SQL (고참 유저 분당 수입 vs 연구 가격·레이드·황금 상자 보상)
 - [ ] (후보) 닉네임 변경 기능 / 신고 처리용 관리자 페이지

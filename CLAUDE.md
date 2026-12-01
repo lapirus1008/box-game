@@ -23,6 +23,8 @@ Claude Code가 이 저장소에서 작업을 시작할 때 읽는 안내입니�
 - 화면 파일을 바꾸면 커밋 전에 `node scripts/bump-version.js`를 실행합니다. `?v=` · `version.json` · 서비스 워커 버전이 함께 바뀌고, 켜 둔 앱에 새 버전 안내가 뜹니다.
   PR마다 GitHub Actions **Check**(문법·이모지·버전·마이그레이션)가 돌고, 통과해야 합칩니다. 배포 운영은 `docs/PLAY_STORE.md` 7번을 봅니다.
 - 확인은 로컬 PostgreSQL + Playwright(휴대폰 크기 360~390px)로 실제 흐름까지 돌려 봅니다.
+- 게임 계산·서버 API를 바꾸면 `npm test`로 자동 시험을 돌립니다(`TEST_DATABASE_URL`=시험용 빈 DB, `DB_SSL=0`. 운영 DB 주소 금지).
+  새 기능에는 test/unit(계산) 또는 test/api(흐름) 시험을 함께 추가합니다. PR의 Check(test)가 통과해야 합칩니다.
   로컬 시험용 환경변수: `LOBBY_GOLDEN_GAP_MS`, `LOBBY_RAID_GAP_MS`, `LOBBY_RAID_LIFE_MS`, `LOBBY_ROOM_CAPACITY`, `MAIL_DEV_LOG=1`
 - 사용자에게 보이는 문구는 **합쇼체(~습니다/~십시오)**. "~요"로 끝내지 않습니다. 짧은 버튼·표시는 명사형(예: "두드리기").
 - **화면에 이모지를 쓰지 않습니다.** 코드의 이모지는 아이콘 자리표시입니다. `public/icons.js`가 AI 그림(`public/art/`)으로 바꾸고, 그림이 없으면 지웁니다.

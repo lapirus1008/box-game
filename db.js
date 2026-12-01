@@ -20,12 +20,9 @@ if (!process.env.DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    // Neon 같은 클라우드 DB는 SSL 연결이 필수인 경우가 많습니다.
-    // 로컬 PostgreSQL을 쓰는 경우 이 옵션 때문에 에러가 나면
-    // ssl 옵션 자체를 지우고 다시 시도해보세요.
-    rejectUnauthorized: false,
-  },
+  // Neon 같은 클라우드 DB는 SSL 연결이 필수입니다.
+  // 자동 시험(GitHub Actions)·로컬 DB처럼 SSL이 없는 DB는 DB_SSL=0 으로 끕니다. (운영 Render에는 넣지 않음)
+  ssl: process.env.DB_SSL === '0' ? false : { rejectUnauthorized: false },
   // 연결이나 쿼리가 응답 없이 멈추면 그 요청이 끝나지 않고, 잠근 세이브 줄도 풀리지 않아
   // 그 계정의 게임 전체가 멈춘 것처럼 됩니다. 일정 시간이 지나면 오류로 끝냅니다.
   connectionTimeoutMillis: 10000, // 빈 연결을 10초 안에 못 얻으면 실패

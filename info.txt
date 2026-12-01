@@ -41,6 +41,9 @@ box-game/                    ← GitHub 저장소 루트
 │   └── render-store-assets.js 앱 아이콘 PNG · 스토어 그래픽 생성 (Playwright 필요)
 ├── store/                     플레이스토어 등록 자료 (아이콘·그래픽·스크린샷·설명 문구)
 ├── docs/PLAY_STORE.md         플레이스토어 출시 가이드 · 배포 운영(7번)
+├── test/unit/                 게임 계산 시험 (DB 없이)  npm run test:unit
+├── test/api/                  서버 API 시험 (시험용 DB 필요)  npm run test:api
+├── test/fixtures/base_schema.sql  시험용 기본 표 (마이그레이션 이전 표를 다시 만든 것)
 ├── docs/ART_PROMPTS.md        AI 그림 요청서 (자동 생성)
 ├── .github/workflows/check.yml  PR마다 자동 검사 (문법·이모지·버전·마이그레이션)
 ├── middleware/
