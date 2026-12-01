@@ -14,6 +14,8 @@
                       (왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 순서)
   배경을 남길 때:     --keep-bg      배경 지우기 민감도: --tol 48 (기본, 크면 더 많이 지움)
   배경색 계열 그림자도 지웁니다. 물체가 배경과 같은 색 계열이면(분홍 배경 위 연꽃) --no-shade
+  물체 안쪽에 갇힌 배경색 틈(덩굴 사이 등)이 남으면 --holes
+  워터마크가 물체에 붙어 있으면 그 부분만 배경색으로 덮은 사본을 만들어 처리
   그림과 떨어진 작은 잡티는 자동으로 지웁니다. 남기려면 --keep-islands
   (워터마크도 그림과 떨어져 있으면 함께 지워짐. 문제가 생기면 유료 원본으로 교체 — docs/DEVLOG.md)
   목록만 다시 만들기: python3 scripts/process_art.py --manifest
@@ -41,7 +43,7 @@ def border_color(arr):
     return np.median(edges, axis=0)
 
 
-def remove_background(img, tol, shade_key=True):
+def remove_background(img, tol, shade_key=True, holes=False):
     arr = np.asarray(img.convert('RGBA')).astype(np.float32)
     bg = border_color(arr)
     dist = np.sqrt(((arr[:, :, :3] - bg) ** 2).sum(axis=2))
@@ -71,6 +73,8 @@ def remove_background(img, tol, shade_key=True):
                 ImageDraw.floodfill(near, (x, y), 128)
     # 그림에 둘러싸인 구멍(반지 안쪽 등)도 배경색과 거의 같으면 지웁니다
     bg_mask = (np.asarray(near) == 128) | (dist < tol * 0.6)
+    if holes:  # 물체 안쪽에 갇힌 배경색 틈(덩굴 사이 등)도 지움. 물체에 배경과 같은 색이 없을 때만
+        bg_mask |= shade
 
     alpha = np.where(bg_mask, 0.0, 1.0)
     # 가장자리 2px: 배경색에 가까울수록 반투명 (계단 현상 줄이기)
@@ -130,12 +134,12 @@ def fit_square(img, size):
     return canvas.resize((size, size), Image.LANCZOS)
 
 
-def save(img, rel, keep_bg, tol, keep_islands=False, shade_key=True):
+def save(img, rel, keep_bg, tol, keep_islands=False, shade_key=True, holes=False):
     group = rel.split('/')[0]
     if group not in SIZES:
         sys.exit(f'경로는 ui/ · items/ · lobby/ 로 시작해야 합니다: {rel}')
     if not keep_bg:
-        img = remove_background(img, tol, shade_key)
+        img = remove_background(img, tol, shade_key, holes)
         if not keep_islands:
             img = remove_islands(img)
     img = fit_square(img.convert('RGBA'), SIZES[group])
@@ -175,6 +179,7 @@ def main():
     p.add_argument('--sheet', help='2x2 한 장에 4종: 경로 4개를 쉼표로')
     p.add_argument('--keep-bg', action='store_true')
     p.add_argument('--tol', type=float, default=48)
+    p.add_argument('--holes', action='store_true', help='물체 안쪽에 갇힌 배경색 틈도 지우기')
     p.add_argument('--no-shade', action='store_true', help='배경색 계열 그림자 지우기 끄기 (배경과 비슷한 색 물체)')
     p.add_argument('--keep-islands', action='store_true', help='떨어진 작은 조각(반짝이 등)도 남기기')
     p.add_argument('--manifest', action='store_true')
@@ -190,9 +195,9 @@ def main():
                 p.error('--sheet 에는 경로 4개가 필요합니다 (비워 둘 칸은 -)')
             for part, rel in zip(split_sheet(img), names):
                 if rel != '-':
-                    save(part, rel, args.keep_bg, args.tol, args.keep_islands, not args.no_shade)
+                    save(part, rel, args.keep_bg, args.tol, args.keep_islands, not args.no_shade, args.holes)
         else:
-            save(img, args.name, args.keep_bg, args.tol, args.keep_islands, not args.no_shade)
+            save(img, args.name, args.keep_bg, args.tol, args.keep_islands, not args.no_shade, args.holes)
     write_manifest()
 
 
