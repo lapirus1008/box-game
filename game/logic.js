@@ -190,6 +190,8 @@ function toObtainedList(counts, fields = ['name', 'emoji', 'rarity', 'flavor']) 
     const picked = {};
     for (const field of fields) picked[field] = item[field];
     if (item.effect) picked.effectText = describeMythicEffect(item);
+    // 신화 연출용: 테마(서리·폭풍…)와 단계(Ⅰ~Ⅳ)
+    if (item.rarity === 'mythic') { picked.theme = item.theme; picked.tier = item.tier; }
     return { key, ...picked, count };
   });
 }

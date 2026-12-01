@@ -53,6 +53,7 @@ box-game/                    ← GitHub 저장소 루트
     ├── icons/app/              앱 아이콘
     ├── fonts/pretendard/       한글 글꼴 Pretendard (OFL, 쓰인 글자 조각만 내려받는 분할 파일)
     ├── art/                    AI 그림 (ui/ · items/ · lobby/ WebP) + manifest.js(목록·해시, 자동 생성)
+    ├── fx.js                   연출: 파편(캔버스) · 떠오르는 글자 · 효과음 합성 · 진동 (설정에서 끄기)
     ├── icons.js                이모지 → AI 그림 바꾸기(없으면 지움) · 문장 줄바꿈 (app.js보다 먼저 로드)
     ├── version.json            화면 버전 (켜 둔 앱이 확인해서 새 버전 안내)
     ├── manifest.webmanifest, sw.js   앱 설치(PWA·TWA)용
