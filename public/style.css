@@ -2608,3 +2608,17 @@ body.in-game > .card:not(#lobbyScreen){
 .push-row span{ display:flex; flex-direction:column; gap:2px; font-size:14px; font-weight:700; }
 .push-row small{ font-size:11px; font-weight:500; color:var(--ink-dim); }
 #pushOverlay button{ margin-bottom:8px; }
+/* 안내 창(설정 등)이 화면보다 길면 창 안쪽을 스크롤 (아래 "닫기"까지 닿게) */
+.info-overlay .away-card, #awayOverlay .away-card{
+  max-height:calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+}
+/* 바깥 어두운 곳을 누르면 닫힘 (설정 · 알림 · 출석판 등) */
+.info-overlay{ cursor:default; }
+/* 안내 창은 아래 탭 바(900)보다 위, 짧은 알림(950)보다는 아래 — 탭 바가 창의 "닫기"를 가리지 않게 */
+.info-overlay, #awayOverlay{ z-index:920; }
+.info-overlay.confirm-overlay{ z-index:1100; }
+/* 설정 묶음 제목 (게임 · 채팅 · 계정) */
+.settings-group{ margin:8px 0 0; padding:0 4px; font-size:11px; font-weight:700; color:var(--ink-dim); text-align:left; letter-spacing:0.5px; }
+.settings-group:first-child{ margin-top:0; }
