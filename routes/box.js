@@ -99,6 +99,7 @@ const collection = require('../game/collection');
 const skills = require('../game/skills');
 const transcend = require('../game/transcend');
 const attendance = require('../game/attendance');
+const push = require('../lib/push');
 const lobby = require('../lib/lobby');
 const { getSeason, getSeasonStart, getSeasonEnd, getDay, getDayStart, getDayEnd, getNextDayForRotation } = require('../game/season');
 
@@ -1102,6 +1103,19 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
   });
 }));
 
+// 푸시 알림(lib/push.js): 지금 상태로 "골드 창고 가득" · "상자 가득" 시각을 다시 계산해 둡니다 (기다리지 않음)
+function schedulePushFull(userId, save) {
+  const now = save.now.getTime();
+  const info = save.chargeInfo;
+  const autoOpening = save.claim.auto_open_enabled && Number(save.claim.auto_open_remaining_ms) > 0;
+  const interval = save.stats.chargeIntervalMs;
+  const chargesFullAt = (!autoOpening && info.charges < info.maxCharges && info.nextChargeInMs != null)
+    ? new Date(now + info.nextChargeInMs + (info.maxCharges - info.charges - 1) * interval)
+    : null;
+  push.scheduleFull(userId, { storageFullAt: new Date(now + save.stats.storageMs), chargesFullAt })
+    .catch(err => console.error('[PUSH] 예약 실패', err.message));
+}
+
 router.get('/status', handle('서버 오류가 발생했습니다.', async (req) => {
   const userId = req.user.userId;
 
@@ -1122,6 +1136,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
     }
     const goldenBox = await syncGoldenBox(client, userId, mode, save);
     const rankReward = await grantCollectorRankRewards(client, userId, mode, save);
+    schedulePushFull(userId, save);
     const attendanceRow = await client.query('SELECT attendance FROM users WHERE id = $1', [userId]);
 
     return {

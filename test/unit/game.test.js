@@ -134,3 +134,11 @@ test('제재 추천: 점수가 높을수록 강한 조치', () => {
   assert.equal(recommend({ ...base, score_day: 6, severe_week: 3 }).level, 3);
   assert.equal(recommend({ ...base, score_day: 6, reporters_week: 3, past_sanctions: 2 }).level, 4);
 });
+
+test('푸시: 밤 11시~아침 8시(한국)는 아침 8시로 미룸', () => {
+  const { outsideQuietHours } = require('../../lib/push');
+  const kst = (h, m = 0) => new Date(Date.UTC(2026, 11, 2, h - 9, m)); // 2026-12-02 한국 h시
+  assert.equal(outsideQuietHours(kst(14)).toISOString(), kst(14).toISOString(), '낮은 그대로');
+  assert.equal(outsideQuietHours(kst(23, 30)).toISOString(), new Date(Date.UTC(2026, 11, 2, 23)).toISOString(), '밤 11시 반 → 다음 날 8시');
+  assert.equal(outsideQuietHours(kst(3)).toISOString(), kst(8).toISOString(), '새벽 3시 → 그날 8시');
+});

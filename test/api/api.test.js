@@ -264,3 +264,21 @@ test('운영: 방명록 욕설은 기록되고, 제재 중이면 글을 못 쓰�
 
   assert.equal((await fetch(`${BASE}/api/admin/moderate?t=forged`)).status, 400, '위조 링크 거부');
 });
+
+test('푸시: 구독하면 상태를 받을 때 다음 "가득" 알림 시각이 잡히고, 해제하면 지워짐', async () => {
+  const u = await newUser();
+  const key = await api('GET', '/push/key', u.token);
+  assert.equal(key.status, 200);
+  assert.ok(key.data.publicKey.length > 60);
+  const sub = { endpoint: `https://push.example.invalid/${Date.now()}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+  assert.equal((await api('POST', '/push/subscribe', u.token, { subscription: sub, prefs: { raid: false } })).status, 200);
+  assert.equal((await api('POST', '/push/subscribe', u.token, { subscription: { endpoint: 'http://bad' } })).status, 400);
+  await api('GET', '/box/status', u.token);
+  await new Promise(r => setTimeout(r, 300));
+  const row = (await pool.query('SELECT notify_at, notify_kind, prefs FROM push_subscriptions WHERE user_id = $1', [u.id])).rows[0];
+  assert.ok(row.notify_at, '다음 알림 시각');
+  assert.ok(['storage', 'charges'].includes(row.notify_kind));
+  assert.equal(row.prefs.raid, false);
+  assert.equal((await api('POST', '/push/unsubscribe', u.token, { endpoint: sub.endpoint })).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM push_subscriptions WHERE user_id = $1', [u.id])).rowCount, 0);
+});

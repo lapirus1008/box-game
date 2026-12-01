@@ -4417,3 +4417,92 @@ document.getElementById('chatFilterBtn').addEventListener('click', () => {
   if (typeof loadGuestbook === 'function' && currentTab === 'guestbook') loadGuestbook();
 });
 renderChatFilterSetting();
+
+// -------------------------------
+// 푸시 알림 (routes/push.js · public/sw.js)
+// 이 기기에서 켜면 서버가 "골드 창고 가득 · 상자 가득 · 레이드"를 알려 줍니다.
+// -------------------------------
+const PUSH_PREF_IDS = { storage: 'pushStorage', charges: 'pushCharges', raid: 'pushRaid' };
+function pushSupported(){
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+function urlBase64ToUint8Array(base64){
+  const pad = '='.repeat((4 - base64.length % 4) % 4);
+  const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+async function currentPushSub(){
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+function pushPrefs(){
+  return Object.fromEntries(Object.entries(PUSH_PREF_IDS).map(([k, id]) => [k, document.getElementById(id).checked]));
+}
+async function renderPushState(){
+  const state = document.getElementById('pushState');
+  if (!pushSupported()) { state.textContent = '이 기기·브라우저는 알림을 지원하지 않습니다'; return; }
+  const sub = await currentPushSub().catch(() => null);
+  const on = Boolean(sub) && Notification.permission === 'granted';
+  state.textContent = on ? '켜짐 · 창고 가득 · 상자 가득 · 레이드' : (Notification.permission === 'denied' ? '꺼짐 · 기기 설정에서 알림이 차단됨' : '꺼짐');
+  document.getElementById('pushEnableBtn').textContent = on ? '알림 종류 저장' : '이 기기에서 알림 받기';
+  document.getElementById('pushTestBtn').classList.toggle('hidden', !on);
+  document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
+}
+async function savePushSubscription(){
+  const keyRes = await authFetch('/api/push/key');
+  const { publicKey } = await keyRes.json();
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+  const res = await authFetch('/api/push/subscribe', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subscription: sub.toJSON(), prefs: pushPrefs() }),
+  });
+  const data = await res.json();
+  showToast(data.message, !res.ok);
+  try { localStorage.setItem('pushPrefs', JSON.stringify(pushPrefs())); } catch (e) { /* 무시 */ }
+}
+document.getElementById('openPushBtn').addEventListener('click', () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('pushPrefs') || '{}');
+    for (const [k, id] of Object.entries(PUSH_PREF_IDS)) document.getElementById(id).checked = saved[k] !== false;
+  } catch (e) { /* 무시 */ }
+  renderPushState();
+  settingsOverlay.classList.remove('show');
+  document.getElementById('pushOverlay').classList.add('show');
+});
+document.getElementById('pushCloseBtn').addEventListener('click', () => document.getElementById('pushOverlay').classList.remove('show'));
+document.getElementById('pushEnableBtn').addEventListener('click', async function(){
+  if (!pushSupported()) { showToast('이 기기·브라우저는 알림을 지원하지 않습니다.', true); return; }
+  this.disabled = true;
+  try {
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (permission !== 'granted') { showToast('알림 권한이 없습니다. 기기 설정에서 알림을 허용해 주십시오.', true); return; }
+    await savePushSubscription();
+    refreshStatus(); // 다음 "가득" 시각을 바로 계산
+  } catch (err) {
+    showToast('알림을 켜지 못했습니다. 잠시 후 다시 시도해 주십시오.', true);
+  } finally {
+    this.disabled = false;
+    renderPushState();
+  }
+});
+document.getElementById('pushTestBtn').addEventListener('click', async function(){
+  this.disabled = true;
+  try {
+    const res = await authFetch('/api/push/test', { method: 'POST' });
+    const data = await res.json();
+    showToast(data.message, !res.ok);
+  } finally { this.disabled = false; }
+});
+document.getElementById('pushDisableBtn').addEventListener('click', async function(){
+  const sub = await currentPushSub().catch(() => null);
+  if (sub) {
+    await authFetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  }
+  showToast('이 기기 알림을 껐습니다.');
+  renderPushState();
+});
+renderPushState();

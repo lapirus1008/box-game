@@ -87,6 +87,9 @@ app.use('/api/guestbook', boxLimiter, guestbookRoutes);
 const socialRoutes = require('./routes/social');
 app.use('/api/social', boxLimiter, socialRoutes);
 
+// 푸시 알림 구독 (창고 가득 · 상자 가득 · 레이드)
+app.use('/api/push', boxLimiter, require('./routes/push'));
+
 // 운영자 처리 화면 (운영 검토 메일의 버튼 · 서명 링크로만 동작)
 app.use('/api/admin', require('./routes/admin'));
 
@@ -166,4 +169,5 @@ runMigrations()
     });
     // 광장(대기실) 실시간 연결은 같은 서버·포트의 /lobby 주소로 받습니다. (lib/lobby.js)
     require('./lib/lobby').attachLobby(server);
+    require('./lib/push').start(); // 푸시 알림: 때가 된 "가득" 알림을 1분마다 보냄
   });

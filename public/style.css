@@ -2601,3 +2601,10 @@ body.in-game > .card:not(#lobbyScreen){
   height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch;
   padding-bottom:calc(84px + env(safe-area-inset-bottom));
 }
+/* 알림 설정 */
+.push-list{ display:flex; flex-direction:column; gap:8px; margin:0 0 12px; text-align:left; }
+.push-row{ display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:10px; background:var(--bg); border:1px solid #22335C; cursor:pointer; margin:0; color:var(--ink); }
+.push-row input{ width:18px; height:18px; margin:2px 0 0; flex-shrink:0; accent-color:var(--teal); }
+.push-row span{ display:flex; flex-direction:column; gap:2px; font-size:14px; font-weight:700; }
+.push-row small{ font-size:11px; font-weight:500; color:var(--ink-dim); }
+#pushOverlay button{ margin-bottom:8px; }
