@@ -33,7 +33,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART_DIR = os.path.join(ROOT, 'public', 'art')
-SIZES = {'ui': 128, 'items': 256, 'lobby': 256}
+SIZES = {'ui': 128, 'items': 256, 'lobby': 256, 'chest': 400}
 MARGIN = 0.06  # 그림 둘레 여백 (한 변의 6%)
 
 
@@ -137,12 +137,17 @@ def fit_square(img, size):
 def save(img, rel, keep_bg, tol, keep_islands=False, shade_key=True, holes=False):
     group = rel.split('/')[0]
     if group not in SIZES:
-        sys.exit(f'경로는 ui/ · items/ · lobby/ 로 시작해야 합니다: {rel}')
+        sys.exit(f'경로는 ui/ · items/ · lobby/ · chest/ 로 시작해야 합니다: {rel}')
     if not keep_bg:
         img = remove_background(img, tol, shade_key, holes)
         if not keep_islands:
             img = remove_islands(img)
-    img = fit_square(img.convert('RGBA'), SIZES[group])
+    if group == 'chest':
+        # 홈 상자는 닫힘·열림 그림을 번갈아 보여 주므로 칸마다 따로 자르지 않고 칸 전체를 같은 비율로 줄입니다
+        # (따로 자르면 열린 상자의 빛 때문에 상자 크기·위치가 달라짐)
+        img = img.convert('RGBA').resize((SIZES[group], SIZES[group]), Image.LANCZOS)
+    else:
+        img = fit_square(img.convert('RGBA'), SIZES[group])
     out = os.path.join(ART_DIR, rel + '.webp')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     img.save(out, 'WEBP', quality=88, method=6)

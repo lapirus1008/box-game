@@ -4372,3 +4372,15 @@ document.getElementById('attendClaimBtn').addEventListener('click', async functi
     renderAttendanceGrid();
   }
 });
+
+// -------------------------------
+// 홈 큰 상자: AI 그림(닫힘·살짝 열림·활짝 열림)이 있으면 CSS로 그린 상자 대신 사용
+// -------------------------------
+(function applyChestArt(){
+  if (!window.GameIcons) return;
+  const srcs = ['closed', 'ajar', 'open'].map(name => GameIcons.artSrc(`chest/${name}`));
+  if (!srcs[0] || !srcs[2]) return; // 닫힘·열림 그림이 다 있어야 바꿈
+  const chest = document.getElementById('chest');
+  chest.querySelectorAll('.chest-art').forEach((img, i) => { img.src = srcs[i] || srcs[0]; });
+  chest.classList.add('has-art');
+})();
