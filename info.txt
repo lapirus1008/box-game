@@ -21,7 +21,9 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── migrate.js             서버 시작 시 migrations/의 SQL을 자동 적용
 │   ├── rateLimit.js           요청 횟수 제한(limiter) 생성
 │   ├── token.js               JWT 발급/검증
+│   ├── moderation.js          욕설 감지 기록 · 제재 추천 · 운영자 메일 · 채팅 제한
 │   └── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
+├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)
 ├── migrations/
 │   ├── 001_idle_progression.sql  업그레이드·자동화·환생 포인트 컬럼 추가
 │   ├── 002_auto_open_time_and_prestige_shop.sql  자동 개봉 시간·환생 상점 컬럼 추가
@@ -58,6 +60,7 @@ box-game/                    ← GitHub 저장소 루트
     ├── icons/app/              앱 아이콘
     ├── fonts/pretendard/       한글 글꼴 Pretendard (OFL, 쓰인 글자 조각만 내려받는 분할 파일)
     ├── art/                    AI 그림 (ui/ · items/ · lobby/ WebP) + manifest.js(목록·해시, 자동 생성)
+    ├── profanity.js            욕설 단어 목록·검사기 (서버와 화면이 같이 씀)
     ├── fx.js                   연출: 파편(캔버스) · 떠오르는 글자 · 효과음 합성 · 진동 (설정에서 끄기)
     ├── icons.js                이모지 → AI 그림 바꾸기(없으면 지움) · 문장 줄바꿈 (app.js보다 먼저 로드)
     ├── version.json            화면 버전 (켜 둔 앱이 확인해서 새 버전 안내)

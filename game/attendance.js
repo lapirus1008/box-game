@@ -1,7 +1,8 @@
 // game/attendance.js
 // 출석 보상: 하루 한 번(오전 9시 기준) 받기. 연속으로 출석하면 1일차 → 7일차로 보상이 커지고,
 // 7일차 다음 날은 다시 1일차. 하루라도 빠지면 1일차부터 다시 시작합니다.
-// 계정 단위로 기록하고(users.attendance), 보상은 지금 하고 있는 모드의 세이브에 들어갑니다.
+// 모드마다 따로 받습니다(2026-12-01 변경). users.attendance = { record: {…}, collection: {…} }
+// 예전 형식(계정 하나 { lastDay, streak, total })은 두 모드 모두의 기록으로 읽습니다.
 
 const ATTENDANCE_CYCLE = 7;
 
@@ -40,9 +41,21 @@ function attendanceState(raw, today) {
   return { claimedToday, streak, cycleDay, total: a.total, broken: !claimedToday && !continued && a.lastDay != null };
 }
 
+// 이 모드의 출석 기록 꺼내기 / 넣기
+function modeRecord(raw, mode) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  if (r.record || r.collection) return r[mode] || {};
+  return r; // 예전 계정 단위 형식
+}
+function withModeRecord(raw, mode, record) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const base = (r.record || r.collection) ? { record: r.record, collection: r.collection } : { record: r, collection: r };
+  return { ...base, [mode]: record };
+}
+
 function nextRecord(raw, today) {
   const s = attendanceState(raw, today);
   return { lastDay: today, streak: s.streak, total: normalize(raw).total + 1 };
 }
 
-module.exports = { ATTENDANCE_CYCLE, ATTENDANCE_REWARDS, RECORD_AUTO_OPEN_HOURS, attendanceState, nextRecord };
+module.exports = { ATTENDANCE_CYCLE, ATTENDANCE_REWARDS, RECORD_AUTO_OPEN_HOURS, attendanceState, nextRecord, modeRecord, withModeRecord };

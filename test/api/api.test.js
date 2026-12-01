@@ -159,7 +159,7 @@ test('보상 지급: 출석은 하루 한 번, 7일차는 선택 상자·조각'
   assert.equal((await api('POST', '/box/attendance', u.token)).status, 400, '같은 날 두 번 불가');
 
   const today = require('../../game/season').getDay();
-  await pool.query('UPDATE users SET attendance = $2 WHERE id = $1', [u.id, JSON.stringify({ lastDay: today - 1, streak: 6, total: 6 })]);
+  await pool.query('UPDATE users SET attendance = $2 WHERE id = $1', [u.id, JSON.stringify({ collection: { lastDay: today - 1, streak: 6, total: 6 } })]);
   const before = await claim(u.id, 'collection');
   const r7 = await api('POST', '/box/attendance', u.token);
   assert.equal(r7.data.cycleDay, 7);
@@ -222,4 +222,45 @@ test('기록모드는 골드를 직접 주지 않음: 출석은 자동 개봉, �
     seen.add(g.data.reward);
   }
   assert.ok(!seen.has('gold'), `기록모드 황금 상자에서 골드: ${[...seen]}`);
+});
+
+test('출석: 기록모드와 수집모드는 각각 하루 한 번씩 받음', async () => {
+  const u = await newUser();
+  assert.equal((await api('POST', '/box/attendance', u.token)).status, 200, '기록모드');
+  assert.equal((await api('POST', '/box/attendance', u.token)).status, 400, '기록모드 두 번째');
+  await api('POST', '/box/mode', u.token, { mode: 'collection' });
+  const c = await api('POST', '/box/attendance', u.token);
+  assert.equal(c.status, 200, `수집모드도 받아야 함: ${JSON.stringify(c.data)}`);
+  assert.equal(c.data.cycleDay, 1);
+  assert.equal((await api('POST', '/box/attendance', u.token)).status, 400, '수집모드 두 번째');
+});
+
+test('운영: 방명록 욕설은 기록되고, 제재 중이면 글을 못 쓰며, 운영자 링크로 적용·해제', async () => {
+  const moderation = require('../../lib/moderation');
+  const u = await newUser();
+  const w = await api('POST', '/guestbook', u.token, { message: '이 개새끼야 시발' });
+  assert.equal(w.status, 200, JSON.stringify(w.data));
+  await new Promise(r => setTimeout(r, 300));
+  const ev = await pool.query('SELECT level FROM moderation_events WHERE user_id = $1', [u.id]);
+  assert.equal(ev.rowCount, 1);
+  assert.equal(ev.rows[0].level, 2);
+
+  // 운영자 링크: GET은 확인 화면만(적용 안 됨), POST로 적용
+  const prev = process.env.JWT_SECRET; process.env.JWT_SECRET = 'test-secret';
+  const token = moderation.actionToken(u.id, 3);
+  process.env.JWT_SECRET = prev;
+  const get = await fetch(`${BASE}/api/admin/moderate?t=${encodeURIComponent(token)}`);
+  assert.equal(get.status, 200);
+  assert.match(await get.text(), /채팅 7일 제한/);
+  assert.equal((await pool.query('SELECT 1 FROM user_sanctions WHERE user_id = $1', [u.id])).rowCount, 0, 'GET만으로는 적용 안 됨');
+  const post = await fetch(`${BASE}/api/admin/moderate`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `t=${encodeURIComponent(token)}` });
+  assert.equal(post.status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM user_sanctions WHERE user_id = $1 AND level = 3', [u.id])).rowCount, 1);
+
+  // 다른 서버 프로세스라 캐시가 1분 → 새 사용자 요청은 바로 DB를 봄
+  const blocked = await api('POST', '/guestbook', u.token, { message: '안녕하세요' });
+  assert.equal(blocked.status, 403, JSON.stringify(blocked.data));
+  assert.match(blocked.data.message, /운영 정책/);
+
+  assert.equal((await fetch(`${BASE}/api/admin/moderate?t=forged`)).status, 400, '위조 링크 거부');
 });

@@ -1044,9 +1044,10 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
   const userId = req.user.userId;
   return withSave(userId, async (client, mode, save) => {
     const row = await client.query('SELECT attendance FROM users WHERE id = $1 FOR UPDATE', [userId]);
-    const raw = row.rows[0] && row.rows[0].attendance;
+    const all = row.rows[0] && row.rows[0].attendance;
+    const raw = attendance.modeRecord(all, mode); // 모드마다 따로
     const state = attendance.attendanceState(raw, save.day);
-    if (state.claimedToday) throw new HttpError(400, '오늘 출석 보상은 이미 받았습니다. 내일 오전 9시부터 다시 받을 수 있습니다.');
+    if (state.claimedToday) throw new HttpError(400, `오늘 ${mode === MODES.RECORD ? '기록모드' : '수집모드'} 출석 보상은 이미 받았습니다. 내일 오전 9시부터 다시 받을 수 있습니다.`);
 
     const reward = attendance.ATTENDANCE_REWARDS[state.cycleDay - 1];
     const { claim } = save;
@@ -1090,7 +1091,7 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
 
     await store.updateClaim(client, userId, mode, fields);
     const record = attendance.nextRecord(raw, save.day);
-    await client.query('UPDATE users SET attendance = $2 WHERE id = $1', [userId, JSON.stringify(record)]);
+    await client.query('UPDATE users SET attendance = $2 WHERE id = $1', [userId, JSON.stringify(attendance.withModeRecord(all, mode, record))]);
     return {
       mode,
       message: `📅 출석 ${state.cycleDay}일차! ${parts.join(' · ')}`,
@@ -1132,7 +1133,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       collection: collectionResponse(mode, save),
       skills: skillsResponse(mode, save),
       dailyGrant: save.dailyGrant || null,
-      attendance: attendanceResponse(mode, attendanceRow.rows[0] && attendanceRow.rows[0].attendance, save.day),
+      attendance: attendanceResponse(mode, attendance.modeRecord(attendanceRow.rows[0] && attendanceRow.rows[0].attendance, mode), save.day),
       ...achievementsResponse(mode, claim),
       season: seasonResponse(mode, save),
       seasonChange: save.seasonChange,

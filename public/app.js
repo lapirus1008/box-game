@@ -2597,7 +2597,7 @@ function renderGuestbookEntry(e){
   return `
     <div class="guestbook-entry${e.isMine ? ' mine' : ''}">
       <div class="guestbook-meta"><strong>${title}${escapeHtml(e.nickname)}${transcendBadgeHtml(e.title && e.title.transcend)}</strong><small>${formatTimeAgo(e.createdAt)}</small>${action}</div>
-      <p class="guestbook-text" data-user-text>${escapeHtml(e.message)}</p>
+      <p class="guestbook-text" data-user-text>${escapeHtml(filterChat(e.message))}</p>
     </div>`;
 }
 async function loadGuestbook(more = false){
@@ -3717,7 +3717,7 @@ function appendLobbyChat(c, showBubble){
   line.dataset.uid = c.id;
   if (c.cid) line.dataset.cid = c.cid;
   line.innerHTML = `<strong>${escapeHtml(c.nickname)}${transcendBadgeHtml(c.transcend)}</strong> <span class="lobby-text" data-user-text></span>`;
-  line.querySelector('.lobby-text').textContent = c.text;
+  line.querySelector('.lobby-text').textContent = filterChat(c.text);
   lobbyLogEl.appendChild(line);
   while (lobbyLogEl.children.length > 30) lobbyLogEl.firstChild.remove();
   lobbyLogEl.scrollTop = lobbyLogEl.scrollHeight;
@@ -3725,7 +3725,7 @@ function appendLobbyChat(c, showBubble){
   const entry = lobbyPlayers.get(c.id);
   if (!entry) return;
   const bubble = entry.el.querySelector('.lp-bubble');
-  bubble.textContent = c.text;
+  bubble.textContent = filterChat(c.text);
   entry.el.classList.add('talking');
   clearTimeout(entry.bubbleTimer);
   entry.bubbleTimer = setTimeout(() => entry.el.classList.remove('talking'), LOBBY_BUBBLE_MS);
@@ -4316,7 +4316,7 @@ function renderAttendance(a){
 
 // 하루 한 번만 자동으로 (같은 출석일에 다시 들어와도 또 띄우지 않음)
 function autoShowAttendance(a){
-  const key = `${currentUser ? currentUser.id : ''}:${a.total}:${a.cycleDay}`;
+  const key = `${currentUser ? currentUser.id : ''}:${currentMode}:${a.total}:${a.cycleDay}`; // 모드마다 따로
   try { if (localStorage.getItem(ATTEND_AUTO_KEY) === key) return; } catch (e) { return; }
   if (attendAutoPending) return; // 이미 기다리는 중 (상태 갱신이 여러 번 와도 한 번만)
   attendAutoPending = true;
@@ -4395,3 +4395,25 @@ document.getElementById('attendClaimBtn').addEventListener('click', async functi
   chest.querySelectorAll('.chest-art').forEach((img, i) => { img.src = srcs[i] || srcs[0]; });
   chest.classList.add('has-art');
 })();
+
+// -------------------------------
+// 욕설 가리기 (public/profanity.js) — 보는 사람 설정, 기본 켜짐.
+// 끄더라도 서버의 욕설 감지·운영자 알림은 그대로입니다 (lib/moderation.js)
+// -------------------------------
+function chatFilterOn(){
+  try { return localStorage.getItem('chatFilter') !== '0'; } catch (e) { return true; }
+}
+function filterChat(text){
+  return chatFilterOn() && window.Profanity ? Profanity.mask(text) : text;
+}
+function renderChatFilterSetting(){
+  const on = chatFilterOn();
+  document.getElementById('chatFilterBtn').setAttribute('aria-pressed', String(on));
+  document.getElementById('chatFilterState').textContent = on ? '켜짐 · 광장 채팅·방명록의 욕설을 ●●로 가림' : '꺼짐 · 욕설도 그대로 보임';
+}
+document.getElementById('chatFilterBtn').addEventListener('click', () => {
+  try { localStorage.setItem('chatFilter', chatFilterOn() ? '0' : '1'); } catch (e) { /* 무시 */ }
+  renderChatFilterSetting();
+  if (typeof loadGuestbook === 'function' && currentTab === 'guestbook') loadGuestbook();
+});
+renderChatFilterSetting();

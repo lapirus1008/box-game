@@ -7,6 +7,7 @@
 
 const express = require('express');
 const db = require('../db');
+const moderation = require('../lib/moderation');
 const verifyToken = require('../middleware/auth');
 const { HttpError, withUserTransaction, handle } = require('../lib/http');
 const { collectorTitlesFor } = require('./box');
@@ -69,6 +70,9 @@ router.post('/', handle('글을 남기지 못했습니다.', async (req) => {
   if (!message) throw new HttpError(400, '내용을 입력해 주십시오.');
   if ([...message].length > GUESTBOOK_MAX_LENGTH) throw new HttpError(400, `${GUESTBOOK_MAX_LENGTH}자까지 작성할 수 있습니다.`);
 
+  const blocked = await moderation.chatBlockMessage(userId);
+  if (blocked) throw new HttpError(403, blocked);
+
   const last = await db.query(
     'SELECT created_at FROM guestbook_entries WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
     [userId]
@@ -84,6 +88,7 @@ router.post('/', handle('글을 남기지 못했습니다.', async (req) => {
     [userId, message]
   );
   const row = inserted.rows[0];
+  moderation.recordMessage(userId, 'guestbook', message).catch(err => console.error('[MODERATION]', err.message));
   // 수집모드 일일 미션 '방명록에 한마디' 진행 (그날 미션이 아니어도 기록만 해 둠)
   // 같은 세이브를 정산하는 다른 요청과 겹쳐도 진행이 덮어써지지 않게 잠근 뒤 읽고 씁니다.
   await withUserTransaction(userId, async (client) => {
@@ -125,6 +130,7 @@ router.post('/:id/report', handle('신고하지 못했습니다.', async (req) =
     'INSERT INTO guestbook_reports (entry_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
     [entryId, req.user.userId]
   );
+  moderation.review(entry.rows[0].user_id).catch(err => console.error('[MODERATION]', err.message)); // 신고가 쌓이면 운영자 알림
   return { message: '신고 완료. 이 글은 더 이상 표시되지 않습니다.' };
 }));
 
