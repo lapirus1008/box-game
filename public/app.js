@@ -600,8 +600,8 @@ function goTab(tab){
   currentTab = tab;
   document.body.dataset.tab = tab;
   document.querySelectorAll('#tabBar .tab-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
-  [gameScreen, collectionScreen, upgradeScreen, lobbyScreen, rankingScreen, document.getElementById('guestbookScreen')].forEach(el => el.classList.add('hidden'));
-  window.scrollTo(0, 0);
+  // 화면마다 안쪽 스크롤이라(style.css "화면 안쪽만 스크롤") 탭을 바꾸면 각 화면을 맨 위로
+  [gameScreen, collectionScreen, upgradeScreen, lobbyScreen, rankingScreen, document.getElementById('guestbookScreen')].forEach(el => { el.classList.add('hidden'); el.scrollTop = 0; });
   if (tab === 'home') {
     gameScreen.classList.remove('hidden');
     refreshStatus();
@@ -1453,8 +1453,9 @@ function showItemTip(key){
   const tipH = tip.offsetHeight;
   let left = r.left + r.width / 2 - tipW / 2 - hostRect.left;
   left = Math.max(4, Math.min(left, hostRect.width - tipW - 4));
-  let top = r.top - hostRect.top - tipH - 8;
-  if (r.top - tipH - 8 < 60) { top = r.bottom - hostRect.top + 8; tip.classList.add('below'); }
+  const scrolled = host.scrollTop || 0; // 기준 칸이 스크롤되는 화면이면 스크롤만큼 보정
+  let top = r.top - hostRect.top + scrolled - tipH - 8;
+  if (r.top - tipH - 8 < 60) { top = r.bottom - hostRect.top + scrolled + 8; tip.classList.add('below'); }
   tip.style.left = `${left}px`;
   tip.style.top = `${top}px`;
   tip.style.setProperty('--arrow-x', `${r.left + r.width / 2 - hostRect.left - left}px`);
@@ -2849,7 +2850,8 @@ function startGuide(){
 }
 function endGuide(){
   guideLayer.classList.add('hidden');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const screen = document.querySelector('body > .card:not(.hidden)');
+  if (screen) screen.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function showGuideStep(){
   const step = guideSteps[guideIndex];
@@ -2892,10 +2894,11 @@ document.getElementById('guideNextBtn').addEventListener('click', nextGuideStep)
 document.getElementById('guideSkipBtn').addEventListener('click', endGuide);
 window.addEventListener('resize', placeGuide);
 let guideScrollFrame = 0;
-window.addEventListener('scroll', () => {
+// 화면 안쪽 스크롤도 잡도록 capture (scroll 이벤트는 위로 전달되지 않음)
+document.addEventListener('scroll', () => {
   if (guideLayer.classList.contains('hidden') || guideScrollFrame) return;
   guideScrollFrame = requestAnimationFrame(() => { guideScrollFrame = 0; placeGuide(); });
-}, { passive: true });
+}, { passive: true, capture: true });
 document.getElementById('openGuideBtn').addEventListener('click', () => {
   settingsOverlay.classList.remove('show');
   setTimeout(startGuide, 200);

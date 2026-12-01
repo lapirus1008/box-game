@@ -94,7 +94,7 @@ const UI_SHEETS = [
 // 같은 상자여야 하므로 반드시 한 장에 함께 만듭니다. 쓰이는 곳: public/app.js applyChestArt
 const CHEST_SHEETS = [
   { id: 'C01', note: '홈 화면 큰 상자 (닫힘 · 살짝 열림 · 활짝 열림)', cells: [
-    ['chest/closed', '닫힌 상자 (평소)', 'a closed ornate treasure chest made of rich golden wood with silver metal bands and a red heart-shaped jewel lock, front 3/4 view'],
+    ['chest/closed', '닫힌 상자 (평소)', 'a closed ornate treasure chest made of warm brown wood with polished gold metal bands and corners, the front lock is a round golden clock-face emblem with a small blue gem at the center, front 3/4 view'],
     ['chest/ajar', '살짝 열린 상자 (열 상자가 있을 때 들썩임)', 'the exact same treasure chest with the lid lifted just slightly, warm golden light leaking out of the gap, same angle'],
     ['chest/open', '활짝 열린 상자 (열 때)', 'the exact same treasure chest with the lid fully open, bright golden light and sparkles bursting upward from inside, same angle'],
     ['-', '(비움)', 'leave this quadrant empty'],

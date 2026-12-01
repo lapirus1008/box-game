@@ -2591,3 +2591,13 @@ body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
 @media (prefers-reduced-motion: reduce){
   .chest.has-art.ready .chest-art{ animation:none; }
 }
+
+/* ===== 화면 안쪽만 스크롤 =====
+   페이지(문서) 자체가 스크롤되면 삼성 인터넷 등 일부 브라우저가 화면 아래 가운데에 "맨 위로" 버튼을 띄우고,
+   그 버튼이 아래 탭(강화 등)을 가립니다. 게임 화면에서는 문서는 고정하고 각 화면(.card) 안쪽만 스크롤합니다.
+   (광장은 따로 화면 전체 고정이라 제외) */
+body.in-game{ height:100vh; height:100dvh; overflow:hidden; padding:0; }
+body.in-game > .card:not(#lobbyScreen){
+  height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+}
