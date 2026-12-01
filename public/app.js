@@ -4506,3 +4506,13 @@ document.getElementById('pushDisableBtn').addEventListener('click', async functi
   renderPushState();
 });
 renderPushState();
+
+// 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
+// 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
+const OVERLAY_TAP_CLOSE = ['settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
+document.addEventListener('click', (e) => {
+  const overlay = e.target;
+  if (overlay.classList && overlay.classList.contains('info-overlay') && OVERLAY_TAP_CLOSE.includes(overlay.id)) {
+    overlay.classList.remove('show');
+  }
+});

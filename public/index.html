@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261201n">
+<link rel="stylesheet" href="style.css?v=20261202a">
 </head>
 <body>
 
@@ -91,18 +91,21 @@
     <p class="away-eyebrow">⚙️ 설정</p>
     <div class="settings-account"><strong id="settingsNickname"></strong><small id="settingsEmail"></small><span class="email-state" id="settingsEmailState"></span></div>
     <div class="settings-list">
-      <button class="settings-item" id="openEmailVerifyBtn">📧 이메일 인증<small>비밀번호를 잊었을 때 찾을 수 있게 · 첫 인증 💎20</small></button>
-      <button class="settings-item" id="openEmailChangeBtn">✏️ 이메일 변경<small>새 주소로 받은 코드를 확인하면 바뀝니다</small></button>
-      <button class="settings-item install-item hidden" id="installAppBtn">📲 앱으로 설치<small>홈 화면 아이콘 · 전체 화면 실행</small></button>
+      <p class="settings-group">게임</p>
       <button class="settings-item" id="openPushBtn">🔔 알림<small id="pushState">창고 가득 · 상자 가득 · 레이드 알림</small></button>
-      <button class="settings-item" id="fxSoundBtn" aria-pressed="true">🔔 효과음<small id="fxSoundState">켜짐 · 상자 열기·신화·골드 소리</small></button>
+      <button class="settings-item" id="fxSoundBtn" aria-pressed="true">🔊 효과음<small id="fxSoundState">켜짐 · 상자 열기·신화·골드 소리</small></button>
       <button class="settings-item" id="fxVibrateBtn" aria-pressed="true">📲 진동<small id="fxVibrateState">켜짐 · 높은 등급을 얻을 때 진동</small></button>
       <button class="settings-item" id="openGuideBtn">📘 게임 가이드<small>처음 하는 분을 위한 화면 안내 다시 보기</small></button>
+      <button class="settings-item install-item hidden" id="installAppBtn">📲 앱으로 설치<small>홈 화면 아이콘 · 전체 화면 실행</small></button>
       <button class="settings-item record-only" id="resetRunBtn">🔄 초심으로 돌아가기<small>이번 판을 처음부터 다시 시작</small></button>
-      <button class="settings-item" id="logoutBtn">🚪 로그아웃</button>
+      <p class="settings-group">채팅</p>
       <button class="settings-item" id="chatFilterBtn" aria-pressed="true">🚫 욕설 가리기<small id="chatFilterState">켜짐</small></button>
       <button class="settings-item" id="openBlockListBtn">🚫 차단 목록<small>차단한 사람 보기 · 차단 해제</small></button>
+      <p class="settings-group">계정</p>
+      <button class="settings-item" id="openEmailVerifyBtn">📧 이메일 인증<small>비밀번호를 잊었을 때 찾을 수 있게 · 첫 인증 💎20</small></button>
+      <button class="settings-item" id="openEmailChangeBtn">✏️ 이메일 변경<small>새 주소로 받은 코드를 확인하면 바뀝니다</small></button>
       <a class="settings-item" href="privacy.html" target="_blank" rel="noopener">📄 개인정보처리방침</a>
+      <button class="settings-item" id="logoutBtn">🚪 로그아웃</button>
       <button class="settings-item danger" id="openDeleteAccountBtn">🗑 계정 삭제</button>
     </div>
     <button id="settingsCloseBtn">닫기</button>
@@ -680,11 +683,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261201n"></script>
-<script src="profanity.js?v=20261201n"></script>
-<script src="fx.js?v=20261201n"></script>
-<script src="icons.js?v=20261201n"></script>
-<script src="app.js?v=20261201n"></script>
+<script src="art/manifest.js?v=20261202a"></script>
+<script src="profanity.js?v=20261202a"></script>
+<script src="fx.js?v=20261202a"></script>
+<script src="icons.js?v=20261202a"></script>
+<script src="app.js?v=20261202a"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {
