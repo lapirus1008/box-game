@@ -56,7 +56,10 @@
   다루는 것: 뽑기·천장, 강화 확률(실측)·하락, 출석 순환, 날짜 경계, 가격 / 가입, 정산(10분 수입), 상자 열기, 강화, 초월 초기화(도감·각성 유지), 출석·선택 상자 지급.
   PR마다 GitHub Actions `Check`의 test 작업이 PostgreSQL을 띄워 자동 실행. 시험용 기본 표는 test/fixtures/base_schema.sql(코드 보고 다시 만든 것)
   - 이어서 늘릴 것: 환생·시즌 초기화, 합성, 골드 상자 구매, 미션 보상, 광장(WebSocket) 레이드 보상
-- [ ] 주간 DB 자동 백업 (GitHub Actions)
+- [ ] **주간 DB 자동 백업** (2026-12-01 워크플로 완성, **사용자가 GitHub Secrets 2개 넣기 대기**): `.github/workflows/backup.yml`, 매주 일 03:17 KST.
+  저장소가 공개라 Artifact를 누구나 받을 수 있음 → 전체 데이터는 AES256 암호화(BACKUP_PASSPHRASE), 표 구조만 평문. 90일 보관. 절차: `docs/PLAY_STORE.md` "DB 백업·복구"
+  - [ ] 사용자: Secrets `BACKUP_DATABASE_URL`(pooler 아닌 주소)·`BACKUP_PASSPHRASE` 넣고 Run workflow 한 번
+  - [ ] 첫 실행 후: `db-schema` Artifact로 test/fixtures/base_schema.sql을 실제 구조로 교체 (+ "기본 DB 구조 파일 없음" 항목 해결)
 - [ ] 경제 밸런스 점검 SQL (고참 유저 분당 수입 vs 연구 가격·레이드·황금 상자 보상)
 - [ ] (후보) 닉네임 변경 기능 / 신고 처리용 관리자 페이지
 - [ ] (후보) 광장 채팅 욕설 자동 필터 → 생기면 콘텐츠 등급 설문 "채팅 조정"을 "예"로 변경

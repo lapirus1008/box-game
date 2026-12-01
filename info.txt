@@ -45,6 +45,7 @@ box-game/                    ← GitHub 저장소 루트
 ├── test/api/                  서버 API 시험 (시험용 DB 필요)  npm run test:api
 ├── test/fixtures/base_schema.sql  시험용 기본 표 (마이그레이션 이전 표를 다시 만든 것)
 ├── docs/ART_PROMPTS.md        AI 그림 요청서 (자동 생성)
+├── .github/workflows/backup.yml  주간 DB 백업 (암호화, Actions Artifacts 90일)
 ├── .github/workflows/check.yml  PR마다 자동 검사 (문법·이모지·버전·마이그레이션)
 ├── middleware/
 │   └── auth.js                로그인 토큰(JWT) 검증

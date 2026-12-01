@@ -123,6 +123,30 @@ TWA는 크롬 엔진으로 우리 웹 게임을 주소창 없이 전체 화면�
 
 ---
 
+## DB 백업·복구 (GitHub Actions, 매주)
+
+워크플로: `.github/workflows/backup.yml`이 매주 일요일 새벽 3시 17분(한국 시간)에 실행됩니다.
+- 결과는 저장소 **Actions → DB backup → 실행 기록 → Artifacts**에 90일 동안 보관됩니다.
+  - `db-backup-날짜`: 전체 데이터입니다. **암호화되어 있습니다.** 저장소가 공개라 누구나 내려받을 수 있기 때문입니다.
+  - `db-schema-날짜`: 표 구조와 표별 행 수입니다. 데이터는 없습니다.
+- 1차 안전장치는 Neon 자체의 되돌리기(Neon 콘솔 → Branches → Restore)입니다. 무료 요금제는 되돌릴 수 있는 기간이 짧아서 주간 백업을 함께 둡니다.
+
+### 처음 한 번: Secrets 넣기
+1. Neon 콘솔 → 프로젝트 → **Connect**에서 "Connection pooling"을 **끈** 주소를 복사합니다(주소에 `-pooler`가 없는 것).
+2. GitHub 저장소 → **Settings → Secrets and variables → Actions → New repository secret**
+   - `BACKUP_DATABASE_URL` = 1번 주소
+   - `BACKUP_PASSPHRASE` = 길고 무작위인 암호. **비밀번호 관리자 등 안전한 곳에 따로 보관하십시오.** 잃어버리면 백업을 열 수 없습니다.
+3. **Actions → DB backup → Run workflow**로 한 번 실행해 초록불인지 확인합니다.
+4. 비밀값은 채팅이나 저장소에 붙여 넣지 않습니다.
+
+### 복구 (사고가 났을 때)
+1. 원하는 날짜의 `db-backup-날짜` Artifact를 내려받아 압축을 풉니다(`boxgame-날짜.dump.gpg`).
+2. 복호화합니다: `gpg -d boxgame-날짜.dump.gpg > boxgame.dump` (BACKUP_PASSPHRASE 입력)
+3. **새 Neon 브랜치(또는 새 DB)를 만들어** 거기에 먼저 복구해서 확인합니다: `pg_restore --no-owner --no-privileges -d "새 DB 주소" boxgame.dump`
+   운영 DB에 바로 덮어쓰지 마십시오.
+4. 확인되면 Render `DATABASE_URL`을 새 DB로 바꾸거나, 필요한 표만 옮깁니다.
+5. 복구용 평문 파일 `boxgame.dump`는 작업이 끝나면 지웁니다. 이메일·비밀번호 해시가 들어 있습니다.
+
 ## 비밀번호 찾기 메일 설정 (Brevo, 무료 하루 300통)
 설정 전에는 비밀번호 찾기를 누르면 "지금은 비밀번호 찾기를 쓸 수 없습니다"가 나옵니다.
 1. https://www.brevo.com 가입 (무료)
