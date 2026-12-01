@@ -82,14 +82,41 @@ function boostRemainingMs(){
 }
 
 // 서버 응답의 골드로 기준값을 맞춥니다. (서버는 응답 직전에 정산하므로 기본 정산 시각은 "지금")
+// 골드가 한 번에 늘면 숫자가 0.7초 동안 올라가고 "+G"가 떠오릅니다.
+// (분당 수입으로 조금씩 느는 것은 바로 보여 줌)
+const GOLD_TWEEN_MS = 700;
+let goldTween = null;     // { from, start }
+let shownGold = null;     // 마지막으로 화면에 그린 값
+let goldTweenFrame = 0;
 function setGold(total, collectedAt){
+  const before = shownGold;
   cachedGold = Number(total) || 0;
   cachedLastIncomeCollectedAt = collectedAt ? new Date(collectedAt) : adjustedNow();
+  const gain = before == null ? 0 : liveGold() - before;
+  if (gain > Math.max(1, (cachedPerMinuteIncome || 0) * 0.25)) {
+    goldTween = { from: before, start: performance.now() };
+    const el = document.getElementById('totalTreasure');
+    const c = window.FX && FX.centerOf(el);
+    if (c) {
+      FX.floatText(`+${formatGold(gain)}G`, c.x, c.y - 6, 'gold');
+      FX.sound('coin');
+    }
+  }
   renderGold();
 }
 
 function renderGold(){
-  const text = formatGold(liveGold());
+  let value = liveGold();
+  if (goldTween) {
+    const k = Math.min(1, (performance.now() - goldTween.start) / GOLD_TWEEN_MS);
+    if (k >= 1 || value < goldTween.from) goldTween = null;
+    else {
+      value = goldTween.from + (value - goldTween.from) * (1 - Math.pow(1 - k, 3));
+      if (!goldTweenFrame) goldTweenFrame = requestAnimationFrame(() => { goldTweenFrame = 0; renderGold(); });
+    }
+  }
+  shownGold = value;
+  const text = formatGold(value);
   document.getElementById('totalTreasure').textContent = text;
   // 숫자가 길어지면(억·조 단위) 글자를 줄여서 '분당 +G'가 잘리지 않게 합니다.
   const goldAmount = document.querySelector('#gameScreen .gold-amount');
@@ -444,6 +471,7 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
   authToken = null;
   currentUser = null;
   localStorage.removeItem('boxGameToken');
+  shownGold = null; goldTween = null; // 다른 계정으로 로그인할 때 "+G"가 뜨지 않게
   clearInterval(statusInterval);
   clearInterval(resyncInterval);
   setStatusFailed(false);
@@ -478,6 +506,7 @@ function resetAuthForms(){
 
 // 현재 모드에 맞춰 화면 전체를 갱신 (배지, 색상, 기록모드 전용 요소 표시 여부, 문구)
 function applyModeUI(mode){
+  if (currentMode !== mode) { shownGold = null; goldTween = null; } // 모드를 바꾸면 골드가 달라져도 "+G"를 띄우지 않음
   currentMode = mode;
   const isRecord = mode === 'record';
   document.body.classList.toggle('mode-collection', !isRecord);
@@ -756,8 +785,11 @@ function applyChargeInfo(data){
 }
 
 // 상자 뚜껑이 열리는 연출 (직접 열 때와 자동 개봉 때 공통)
-function playChestOpen(){
+// obtained를 넘기면 가장 높은 등급 색으로 빛나고 파편·효과음·진동이 나옵니다 (public/fx.js)
+function playChestOpen(obtained){
   const chest = document.getElementById('chest');
+  chest.classList.remove('shaking');
+  if (obtained && window.FX) chest.dataset.rarity = FX.openResult(chest, obtained);
   chest.classList.remove('open');
   void chest.offsetWidth; // 연달아 열려도 애니메이션이 처음부터 다시 나오게
   chest.classList.add('open');
@@ -770,7 +802,7 @@ function playChestOpen(){
 function handleAutoEvents(data){
   const lines = [];
   if (data.autoOpened && data.autoOpened.count > 0) {
-    playChestOpen();
+    playChestOpen(data.autoOpened.obtained);
     showOpenResult(`🤖 자동 개봉 ${data.autoOpened.count}개`, data.autoOpened.obtained);
     checkAndTriggerLegendary(data.autoOpened.obtained, data.autoOpened.pityTriggered);
   }
@@ -1026,6 +1058,7 @@ document.getElementById('buyBoxBtn').addEventListener('click', async function(){
     if (data.quantity < quantity) showToast(`가격이 올라 ${data.quantity}개만 구매했습니다`);
 
     setGold(data.totalTreasure);
+    playChestOpen(data.obtained);
     showOpenResult(`💰 ${data.quantity}개 구매 오픈`, data.obtained);
 
     updatePityUI(data.mythicPity, data.mythicPityLimit);
@@ -1121,11 +1154,18 @@ function showMythicPopup(mythics, pityTriggered, title){
   mythicPopupAddTimers = [];
   grid.innerHTML = '';
   mythicPopupItems.forEach((m, i) => {
-    const add = () => grid.insertAdjacentHTML('beforeend', `
-      <div class="mythic-popup-item" title="${escapeHtml(m.effectText || '')}">
+    const add = () => {
+      grid.insertAdjacentHTML('beforeend', `
+      <div class="mythic-popup-item theme-${escapeHtml(m.theme || 'galaxy')} tier-${Number(m.tier) || 1}" title="${escapeHtml(m.effectText || '')}">
         ${itemIconHtml(m.key, 'mythic-popup-icon', false, 'eager')}
         <span class="mythic-popup-name">${escapeHtml(m.name)}${m.count > 1 ? ` x${m.count}` : ''}</span>
       </div>`);
+      // 카드 자리에서 그 신화의 테마 연출 (많이 나오면 앞의 6개만)
+      if (window.FX && i < 6) {
+        const c = FX.centerOf(grid.lastElementChild);
+        if (c) FX.mythicAt(c.x, c.y, m.theme, Number(m.tier) || 1);
+      }
+    };
     if (i === 0) add();
     else mythicPopupAddTimers.push(setTimeout(add, Math.round(i * stepMs)));
   });
@@ -1133,7 +1173,7 @@ function showMythicPopup(mythics, pityTriggered, title){
   popup.classList.remove('show');
   void popup.offsetWidth; // 애니메이션 다시 재생
   popup.classList.add('show');
-  if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+  if (window.FX) FX.vibrate('mythic');
   clearTimeout(mythicPopupTimer);
   // 많이 나오면 조금 더 오래 보여줍니다 (최대 +3초)
   mythicPopupTimer = setTimeout(hideMythicPopup, MYTHIC_POPUP_MS + Math.min(3000, (mythicPopupItems.length - 1) * 250));
@@ -1181,6 +1221,9 @@ document.getElementById('chest').addEventListener('click', async function(){
   if (cachedCharges < 1 || isOpening || cachedAutoOpen) return;
   isOpening = true;
   this.style.pointerEvents = 'none';
+  // 서버 응답을 기다리는 동안 상자가 들썩입니다 (응답이 오면 열림)
+  this.classList.add('shaking');
+  if (window.FX) { FX.sound('tap'); FX.vibrate('tap'); }
 
   try {
     const res = await authFetch('/api/box/open-all', { method: 'POST' });
@@ -1190,7 +1233,7 @@ document.getElementById('chest').addEventListener('click', async function(){
     syncServerTime(data.serverTime);
     applyChargeInfo(data);
     setGold(data.totalTreasure);
-    playChestOpen();
+    playChestOpen(data.obtained);
     showOpenResult(`📦 상자 ${data.quantity}개 오픈`, data.obtained);
     updatePityUI(data.mythicPity, data.mythicPityLimit);
     checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
@@ -1200,6 +1243,7 @@ document.getElementById('chest').addEventListener('click', async function(){
     refreshStatus();
   } finally {
     isOpening = false;
+    this.classList.remove('shaking');
   }
 });
 
@@ -1924,6 +1968,12 @@ document.getElementById('goldenInfoCloseBtn').addEventListener('click', () => {
 
 document.getElementById('goldenBox').addEventListener('click', async function(){
   this.disabled = true;
+  if (window.FX) {
+    const c = FX.centerOf(this);
+    if (c) FX.mythicAt(c.x, c.y, 'gold', 2);
+    FX.sound('legendary');
+    FX.vibrate('epic');
+  }
   try {
     const res = await authFetch('/api/box/golden-box', { method: 'POST' });
     const data = await res.json();
@@ -2962,6 +3012,7 @@ document.getElementById('sealedBtn').addEventListener('click', async function(){
     if (!res.ok) { showToast(data.message, true); return; }
     this.classList.add('hidden');
     showOpenResult(`🔮 신화 상자 ${data.quantity}개 오픈`, data.obtained);
+    if (window.FX) { FX.sound('mythic'); FX.vibrate('mythic'); }
     showMythicPopup(data.obtained, data.pityTriggered, `🔮 신화 상자에서 신화 ${data.quantity}개! ✦`);
     refreshStatus();
   } catch (err) {
@@ -3417,7 +3468,7 @@ function handleLobbyMessage(msg){
   } else if (msg.t === 'rspawn') {
     addLobbyRaid(msg.r);
     showToast('🐉 거대 황금 상자 출현! 다 같이 두드려서 90초 안에 여십시오!');
-    if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+    if (window.FX) FX.vibrate([80, 60, 80]);
   } else if (msg.t === 'rhit') {
     onLobbyRaidHit(msg);
   } else if (msg.t === 'rmove') {
@@ -3565,7 +3616,7 @@ function addLobbyGolden(g){
     const box = lobbyPosAt(lobbyGolden.motion);
     if (lobbyDistPx(lobbyPosAt(me.motion), box) <= lobbyTapRange(false)) {
       lobbySend({ t: 'gtap' });
-      if (navigator.vibrate) navigator.vibrate(20);
+      if (window.FX) FX.vibrate(20);
     } else {
       // 멀면 상자 쪽으로 걸어감 (바로 옆까지)
       lobbyWalkMeTo(box.x, box.y + 50 / LOBBY_WORLD_H);
@@ -3721,6 +3772,12 @@ document.getElementById('enhancePanel').addEventListener('click', async (event) 
     renderEnhancePanel();
     const card = document.querySelector('#enhancePanel .enhance-card');
     card.classList.add(data.success ? 'flash-success' : 'flash-fail');
+    if (window.FX) {
+      FX.sound(data.success ? 'success' : 'fail');
+      const c = FX.centerOf(card);
+      if (data.success && c) FX.burst(c.x, c.y, FX.RARITY_FX.epic, 16);
+      if (data.success) FX.vibrate('rare');
+    }
     showToast(data.message, !data.success);
     return;
   }
@@ -3907,7 +3964,7 @@ function addLobbyRaid(r){
     const box = lobbyPosAt(lobbyRaid.motion);
     if (lobbyDistPx(lobbyPosAt(me.motion), box) <= lobbyTapRange(true)) {
       lobbySend({ t: 'rtap' });
-      if (navigator.vibrate) navigator.vibrate(15);
+      if (window.FX) FX.vibrate(15);
     } else {
       lobbyWalkMeTo(box.x, box.y + 70 / LOBBY_WORLD_H);
     }
@@ -4190,3 +4247,27 @@ function showUpdateBanner(){
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAppVersion(); });
 setInterval(checkAppVersion, VERSION_CHECK_MS);
 setTimeout(checkAppVersion, 30 * 1000);
+
+// -------------------------------
+// 설정: 효과음 · 진동 켜고 끄기 (public/fx.js)
+// -------------------------------
+function renderFxSettings(){
+  if (!window.FX) return;
+  const sound = FX.soundOn;
+  const vib = FX.vibrateOn;
+  document.getElementById('fxSoundBtn').setAttribute('aria-pressed', String(sound));
+  document.getElementById('fxSoundState').textContent = sound ? '켜짐 · 상자 열기·신화·골드 소리' : '꺼짐';
+  document.getElementById('fxVibrateBtn').setAttribute('aria-pressed', String(vib));
+  document.getElementById('fxVibrateState').textContent = vib ? '켜짐 · 높은 등급을 얻을 때 진동' : '꺼짐';
+}
+document.getElementById('fxSoundBtn').addEventListener('click', () => {
+  FX.soundOn = !FX.soundOn;
+  renderFxSettings();
+  FX.sound('coin');
+});
+document.getElementById('fxVibrateBtn').addEventListener('click', () => {
+  FX.vibrateOn = !FX.vibrateOn;
+  renderFxSettings();
+  FX.vibrate('rare');
+});
+renderFxSettings();

@@ -2476,3 +2476,64 @@ body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
 .tab-item .tab-icon{ font-size:22px; filter:saturate(0.45) brightness(0.85); opacity:0.85; }
 .tab-item.active .tab-icon{ filter:none; opacity:1; }
 .tab-item .nav-badge{ top:0; right:calc(50% - 30px); }
+
+/* ===== 연출 (public/fx.js) ===== */
+.fx-canvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:1350; pointer-events:none; }
+.fx-float{
+  position:fixed; z-index:1260; transform:translate(-50%, -50%); pointer-events:none; white-space:nowrap;
+  font-size:16px; font-weight:800; color:#ffe28c; text-shadow:0 2px 6px rgba(0,0,0,0.7);
+  animation:fxFloat 1.2s ease-out forwards;
+}
+@keyframes fxFloat{
+  0%{ opacity:0; transform:translate(-50%, -30%) scale(0.8); }
+  15%{ opacity:1; transform:translate(-50%, -60%) scale(1.1); }
+  100%{ opacity:0; transform:translate(-50%, -220%) scale(1); }
+}
+.fx-flash{
+  position:fixed; inset:0; z-index:1240; pointer-events:none; opacity:0;
+  animation:fxFlash 0.85s ease-out forwards;
+}
+@keyframes fxFlash{ 0%{ opacity:0; } 12%{ opacity:var(--fx-flash-op, 0.55); } 100%{ opacity:0; } }
+
+/* 누르는 순간 들썩임 (서버 응답 기다리는 동안) */
+.chest.shaking{ animation:chestShake 0.32s ease-in-out infinite !important; }
+.chest.shaking .chest-lid{ animation:lidRattle 0.32s ease-in-out infinite !important; }
+@keyframes chestShake{
+  0%, 100%{ transform:rotate(0) translateY(0); }
+  25%{ transform:rotate(-4deg) translateY(-2px); }
+  75%{ transform:rotate(4deg) translateY(-2px); }
+}
+@keyframes lidRattle{ 0%, 100%{ transform:rotateX(0); } 50%{ transform:rotateX(18deg); } }
+
+/* 열릴 때 빛 색 = 가장 높은 등급 */
+.chest[data-rarity="common"] .chest-glow{ background:radial-gradient(circle, rgba(230,235,245,0.8), rgba(154,163,178,0.3) 45%, transparent 70%); }
+.chest[data-rarity="rare"] .chest-glow{ background:radial-gradient(circle, rgba(170,205,255,0.9), rgba(76,140,240,0.4) 45%, transparent 70%); }
+.chest[data-rarity="epic"] .chest-glow{ background:radial-gradient(circle, rgba(225,180,255,0.9), rgba(177,92,240,0.45) 45%, transparent 70%); }
+.chest[data-rarity="mythic"] .chest-glow{ background:radial-gradient(circle, rgba(255,200,225,0.95), rgba(240,98,146,0.5) 45%, transparent 70%); }
+.chest[data-rarity="common"] .chest-rays{ background:repeating-conic-gradient(from 0deg, rgba(230,235,245,0.25) 0 8deg, transparent 8deg 24deg); }
+.chest[data-rarity="rare"] .chest-rays{ background:repeating-conic-gradient(from 0deg, rgba(140,185,255,0.4) 0 8deg, transparent 8deg 24deg); }
+.chest[data-rarity="epic"] .chest-rays{ background:repeating-conic-gradient(from 0deg, rgba(205,150,255,0.45) 0 8deg, transparent 8deg 24deg); }
+.chest[data-rarity="mythic"] .chest-rays{ background:repeating-conic-gradient(from 0deg, rgba(255,150,200,0.5) 0 8deg, transparent 8deg 24deg); }
+.chest[data-rarity="legendary"].open .chest-rays, .chest[data-rarity="mythic"].open .chest-rays{ transform:translateX(-50%) scale(1.35); }
+
+/* 신화 팝업 카드: 테마 색 빛 · 단계가 높을수록 진하게 */
+.mythic-popup-item{ --tc:240,98,146; background:rgba(var(--tc),0.12); box-shadow:inset 0 0 0 1px rgba(var(--tc),0.35); }
+.mythic-popup-item .mythic-popup-icon{ background:radial-gradient(circle, rgba(var(--tc),0.55), transparent 68%); }
+.mythic-popup-item.tier-3{ box-shadow:inset 0 0 0 1px rgba(var(--tc),0.6), 0 0 10px rgba(var(--tc),0.35); }
+.mythic-popup-item.tier-4{ box-shadow:inset 0 0 0 2px rgba(var(--tc),0.8), 0 0 16px rgba(var(--tc),0.55); }
+.mythic-popup-item.theme-frost{ --tc:159,220,255; }
+.mythic-popup-item.theme-storm{ --tc:255,233,90; }
+.mythic-popup-item.theme-tide{ --tc:95,224,210; }
+.mythic-popup-item.theme-gold{ --tc:255,210,74; }
+.mythic-popup-item.theme-galaxy{ --tc:181,140,255; }
+.mythic-popup-item.theme-flame{ --tc:255,138,61; }
+.mythic-popup-item.theme-blossom{ --tc:255,179,209; }
+.mythic-popup-item.theme-verdant{ --tc:111,211,106; }
+.mythic-popup-item.theme-shadow{ --tc:155,107,214; }
+.mythic-popup-item.theme-abyss{ --tc:56,225,255; }
+/* 설정 켜짐/꺼짐 */
+.settings-item[aria-pressed="false"]{ opacity:0.6; }
+@media (prefers-reduced-motion: reduce){
+  .chest.shaking, .chest.shaking .chest-lid{ animation:none !important; }
+  .fx-float{ animation-duration:0.6s; }
+}
