@@ -96,7 +96,9 @@ function setGold(total, collectedAt){
   if (gain > Math.max(1, (cachedPerMinuteIncome || 0) * 0.25)) {
     goldTween = { from: before, start: performance.now() };
     const el = document.getElementById('totalTreasure');
-    const c = window.FX && FX.centerOf(el);
+    // 안내 창이 덮고 있으면 숫자만 올리고 "+G"는 생략 (안내 창에 이미 금액이 나옴)
+    const covered = document.querySelector('.info-overlay.show, #awayOverlay.show');
+    const c = !covered && window.FX && FX.centerOf(el);
     if (c) {
       FX.floatText(`+${formatGold(gain)}G`, c.x, c.y - 6, 'gold');
       FX.sound('coin');
@@ -732,6 +734,7 @@ async function refreshStatus(){
     if (typeof data.pityReduction === 'number') cachedPityReduction = data.pityReduction;
     updatePityUI(data.mythicPity, data.mythicPityLimit);
 
+    renderAttendance(data.attendance);
     renderCollectorRank(data.collectorRank);
     applyChoiceBox(data.choiceBox, data.rankReward);
     applySkills(data.skills);
@@ -4271,3 +4274,101 @@ document.getElementById('fxVibrateBtn').addEventListener('click', () => {
   FX.vibrate('rare');
 });
 renderFxSettings();
+
+// -------------------------------
+// 출석 보상 (routes/box.js /attendance)
+// 오늘 받을 게 있으면 하루 한 번 출석판을 자동으로 띄웁니다. (다른 안내 창이 닫힌 뒤)
+// -------------------------------
+let cachedAttendance = null;
+const ATTEND_AUTO_KEY = 'attendAutoShown';
+let attendAutoPending = false;
+function renderAttendance(a){
+  const banner = document.getElementById('attendBanner');
+  if (!a) { banner.classList.add('hidden'); return; }
+  cachedAttendance = a;
+  banner.classList.remove('hidden');
+  banner.classList.toggle('ready', !a.claimedToday);
+  const today = a.rewards[a.cycleDay - 1];
+  if (a.claimedToday) {
+    const next = a.rewards[a.cycleDay % a.rewards.length];
+    document.getElementById('attendBannerTitle').textContent = `출석 ${a.streak}일 연속`;
+    document.getElementById('attendBannerSub').textContent = `내일 ${next.day}일차 · ${next.text}`;
+    document.getElementById('attendBannerCta').textContent = '완료';
+  } else {
+    document.getElementById('attendBannerTitle').textContent = `오늘의 출석 ${a.cycleDay}일차`;
+    document.getElementById('attendBannerSub').textContent = today.text;
+    document.getElementById('attendBannerCta').textContent = '받기';
+  }
+  if (document.getElementById('attendOverlay').classList.contains('show')) renderAttendanceGrid();
+  if (!a.claimedToday) autoShowAttendance(a);
+}
+
+// 하루 한 번만 자동으로 (같은 출석일에 다시 들어와도 또 띄우지 않음)
+function autoShowAttendance(a){
+  const key = `${currentUser ? currentUser.id : ''}:${a.total}:${a.cycleDay}`;
+  try { if (localStorage.getItem(ATTEND_AUTO_KEY) === key) return; } catch (e) { return; }
+  if (attendAutoPending) return; // 이미 기다리는 중 (상태 갱신이 여러 번 와도 한 번만)
+  attendAutoPending = true;
+  const tryShow = () => {
+    // 기다리는 사이에 받았거나 이미 띄웠으면 그만
+    let shown = false;
+    try { shown = localStorage.getItem(ATTEND_AUTO_KEY) === key; } catch (e) { shown = true; }
+    if (shown || (cachedAttendance && cachedAttendance.claimedToday)) { attendAutoPending = false; return; }
+    if (gameScreen.classList.contains('hidden')) { attendAutoPending = false; return; } // 홈이 아니면 다음 상태 갱신 때
+    const busy = document.querySelector('.info-overlay.show, #awayOverlay.show, #seasonOverlay.show, #mythicPopup.show, #guideLayer:not(.hidden)');
+    if (busy) { setTimeout(tryShow, 800); return; }
+    try { localStorage.setItem(ATTEND_AUTO_KEY, key); } catch (e) { /* 무시 */ }
+    attendAutoPending = false;
+    openAttendance();
+  };
+  setTimeout(tryShow, 600);
+}
+
+function renderAttendanceGrid(){
+  const a = cachedAttendance;
+  if (!a) return;
+  document.getElementById('attendStreak').textContent = a.claimedToday
+    ? `${a.streak}일 연속 출석 중 · 누적 ${a.total}일`
+    : (a.broken ? '연속 출석이 끊겨 1일차부터 다시 시작합니다' : `연속 ${a.streak}일째 · 누적 ${a.total}일`);
+  document.getElementById('attendGrid').innerHTML = a.rewards.map(r => {
+    const state = r.day < a.cycleDay || (r.day === a.cycleDay && a.claimedToday) ? 'done'
+      : r.day === a.cycleDay ? 'today' : 'later';
+    return `<div class="attend-day ${state}${r.grand ? ' grand' : ''}">
+      <span class="attend-day-no">${r.day}일차</span>
+      <span class="attend-day-text">${escapeHtml(r.text)}</span>
+      <span class="attend-day-state">${state === 'done' ? '받음' : state === 'today' ? '오늘' : ''}</span>
+    </div>`;
+  }).join('');
+  const btn = document.getElementById('attendClaimBtn');
+  btn.disabled = a.claimedToday;
+  btn.textContent = a.claimedToday ? '오늘은 받았습니다' : `${a.cycleDay}일차 보상 받기`;
+}
+function openAttendance(){
+  renderAttendanceGrid();
+  document.getElementById('attendOverlay').classList.add('show');
+}
+document.getElementById('attendBanner').addEventListener('click', openAttendance);
+document.getElementById('attendCloseBtn').addEventListener('click', () => document.getElementById('attendOverlay').classList.remove('show'));
+document.getElementById('attendClaimBtn').addEventListener('click', async function(){
+  if (this.disabled) return;
+  this.disabled = true;
+  try {
+    const res = await authFetch('/api/box/attendance', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.message, true); return; }
+    showToast(data.message);
+    if (data.attendance) renderAttendance(data.attendance);
+    if (typeof data.totalTreasure !== 'undefined') setGold(data.totalTreasure);
+    if (window.FX) {
+      const c = FX.centerOf(document.querySelectorAll('#attendGrid .attend-day')[data.cycleDay - 1] || this);
+      if (c) FX.mythicAt(c.x, c.y, data.cycleDay === 7 ? 'galaxy' : 'gold', data.cycleDay === 7 ? 4 : 1);
+      FX.sound(data.cycleDay === 7 ? 'mythic' : 'success');
+      FX.vibrate(data.cycleDay === 7 ? 'legendary' : 'rare');
+    }
+    refreshStatus();
+  } catch (err) {
+    showToast('서버에 연결할 수 없습니다.', true);
+  } finally {
+    renderAttendanceGrid();
+  }
+});

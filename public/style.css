@@ -2537,3 +2537,32 @@ body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
   .chest.shaking, .chest.shaking .chest-lid{ animation:none !important; }
   .fx-float{ animation-duration:0.6s; }
 }
+
+/* ===== 출석 보상 ===== */
+.attend-banner{
+  display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:10px 12px; text-align:left;
+  border-radius:12px; background:var(--surface-2); color:var(--ink); border:1px solid #2C3F6B;
+}
+.attend-banner.hidden{ display:none; }
+.attend-banner.ready{ border-color:var(--gold); box-shadow:0 0 14px rgba(227,178,60,0.25); animation:pityPulse 1.8s ease-in-out infinite; }
+.attend-banner-icon{ font-size:22px; line-height:1; flex-shrink:0; }
+.attend-banner-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.attend-banner-text strong{ font-size:14px; }
+.attend-banner-text small{ font-size:11px; font-weight:500; color:var(--ink-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.attend-banner-cta{ flex-shrink:0; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700; background:#22335C; color:var(--ink-dim); }
+.attend-banner.ready .attend-banner-cta{ background:var(--gold); color:#1A1305; }
+.attend-streak{ margin:0 0 10px; font-size:13px; color:var(--ink-dim); text-align:center; }
+.attend-grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin:0 0 10px; }
+.attend-day{
+  display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 4px; min-height:78px;
+  border-radius:10px; background:var(--bg); border:1px solid #22335C; text-align:center;
+}
+.attend-day.grand{ grid-column:1 / -1; min-height:62px; background:linear-gradient(135deg, rgba(240,98,146,0.15), rgba(181,140,255,0.15)); border-color:rgba(240,98,146,0.5); }
+.attend-day-no{ font-size:12px; font-weight:800; color:var(--gold); }
+.attend-day-text{ font-size:11px; line-height:1.35; color:var(--ink); word-break:keep-all; }
+.attend-day-state{ font-size:10px; font-weight:700; color:var(--ink-dim); min-height:12px; }
+.attend-day.done{ opacity:0.5; }
+.attend-day.done .attend-day-state{ color:var(--teal); }
+.attend-day.today{ border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset, 0 0 12px rgba(227,178,60,0.35); }
+.attend-day.today .attend-day-state{ color:var(--gold); }
+.attend-card #attendClaimBtn{ margin-bottom:8px; }
