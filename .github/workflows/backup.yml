@@ -62,6 +62,11 @@ jobs:
           $PG/psql "$DATABASE_URL" -At -c "SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name" > "out/row-counts-$STAMP.txt"
           ls -la out
           test -s "out/boxgame-$STAMP.dump.gpg"
+          # 실행 기록에도 남김 (데이터·개인정보 없음): 표별 행 수 · 기본 표 구조 (test/fixtures/base_schema.sql 맞추기용)
+          echo "::group::표별 행 수"; cat "out/row-counts-$STAMP.txt"; echo "::endgroup::"
+          echo "::group::기본 표 구조"
+          $PG/pg_dump --schema-only --no-owner --no-privileges -t users -t box_claims -t user_items -t user_discoveries -t rebirth_history "$DATABASE_URL" | grep -v '^--' | grep -v '^SET \|^SELECT pg_catalog' | sed '/^$/N;/^\n$/D' || true
+          echo "::endgroup::"
 
       - name: 암호화한 백업 올리기
         uses: actions/upload-artifact@v4
