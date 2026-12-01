@@ -3,6 +3,7 @@
 # - 이모지 검사: 화면에 나갈 이모지가 모두 public/icons.js에 등록됐는지
 # - 화면 버전 검사: index.html · version.json · sw.js의 버전이 같은지 (scripts/bump-version.js)
 # - 마이그레이션 번호가 겹치지 않는지
+# - 자동 시험: 게임 계산(test/unit) + 시험용 PostgreSQL에 서버를 띄운 API 시험(test/api)
 name: Check
 
 on:
@@ -34,3 +35,30 @@ jobs:
           dup=$(ls migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
           if [ -n "$dup" ]; then echo "겹치는 마이그레이션 번호: $dup"; exit 1; fi
           echo "마이그레이션 번호 겹침 없음"
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pg
+          POSTGRES_DB: boxgame_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:pg@localhost:5432/boxgame_test
+      DB_SSL: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 게임 계산 시험
+        run: npm run test:unit
+      - name: API 시험 (서버 + 시험용 DB)
+        run: npm run test:api
