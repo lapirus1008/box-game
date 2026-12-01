@@ -33,14 +33,14 @@ jobs:
             exit 1
           fi
 
-      - name: PostgreSQL 17 도구 설치
+      - name: PostgreSQL 18 도구 설치 (Neon 서버 버전과 같거나 높아야 함)
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-17
-          /usr/lib/postgresql/17/bin/pg_dump --version
+          sudo apt-get install -y -qq postgresql-client-18
+          /usr/lib/postgresql/18/bin/pg_dump --version
 
       - name: 백업 · 암호화
         env:
@@ -51,7 +51,7 @@ jobs:
           STAMP=$(TZ=Asia/Seoul date +%Y%m%d-%H%M)
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
           mkdir -p out
-          PG=/usr/lib/postgresql/17/bin
+          PG=/usr/lib/postgresql/18/bin
           # 전체 데이터 (custom 형식: pg_restore로 표 단위 복구 가능) → 바로 암호화, 평문 파일은 남기지 않음
           $PG/pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" \
             | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$PASSPHRASE" \
