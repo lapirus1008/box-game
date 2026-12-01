@@ -107,3 +107,30 @@ test('가격: 업그레이드 비용은 레벨마다 오르고, 할인하면 내
     assert.ok(getUpgradeCost(u, 5, 10) < getUpgradeCost(u, 5), `${u.key} 할인`);
   }
 });
+
+test('출석: 모드마다 따로 기록 (예전 계정 단위 기록은 두 모드 모두로 읽음)', () => {
+  const old = { lastDay: 50, streak: 3, total: 3 };
+  assert.deepEqual(attendance.modeRecord(old, 'record'), old);
+  assert.deepEqual(attendance.modeRecord(old, 'collection'), old);
+  const after = attendance.withModeRecord(old, 'record', attendance.nextRecord(old, 51));
+  assert.equal(attendance.modeRecord(after, 'record').streak, 4);
+  assert.equal(attendance.modeRecord(after, 'collection').streak, 3, '수집모드는 그대로');
+  assert.equal(attendance.attendanceState(attendance.modeRecord(after, 'collection'), 51).claimedToday, false);
+});
+
+test('욕설 검사: 띄어쓰기·기호를 넣어도 걸리고, 멀쩡한 말은 안 걸림', () => {
+  const P = require('../../public/profanity.js');
+  for (const bad of ['시발', '시 1 발', 'ㅅ.ㅂ', '이 개새끼야', 'Fuck', '느금마']) assert.ok(P.maxLevel(bad) > 0, bad);
+  for (const ok of ['안녕하세요', '시발점', '시바견 귀여워', '새끼 고양이', '책도 보지 못했다', '가자지구', '호로록', '애자일']) assert.equal(P.maxLevel(ok), 0, ok);
+  assert.equal(P.mask('오늘 존나 덥다'), '오늘 ●● 덥다');
+});
+
+test('제재 추천: 점수가 높을수록 강한 조치', () => {
+  const { recommend } = require('../../lib/moderation');
+  const base = { score_day: 0, hits_week: 0, severe_week: 0, reporters_day: 0, reporters_week: 0, past_sanctions: 0 };
+  assert.equal(recommend(base).level, 0);
+  assert.equal(recommend({ ...base, score_day: 2 }).level, 0);
+  assert.equal(recommend({ ...base, score_day: 4, reporters_week: 1 }).level, 2);
+  assert.equal(recommend({ ...base, score_day: 6, severe_week: 3 }).level, 3);
+  assert.equal(recommend({ ...base, score_day: 6, reporters_week: 3, past_sanctions: 2 }).level, 4);
+});

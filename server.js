@@ -87,6 +87,9 @@ app.use('/api/guestbook', boxLimiter, guestbookRoutes);
 const socialRoutes = require('./routes/social');
 app.use('/api/social', boxLimiter, socialRoutes);
 
+// 운영자 처리 화면 (운영 검토 메일의 버튼 · 서명 링크로만 동작)
+app.use('/api/admin', require('./routes/admin'));
+
 // 화면(브라우저)에서 난 오류를 Render 로그로 받아 둡니다.
 // 사용자가 캡처해 주지 않아도 "화면을 그리지 못했습니다" 같은 오류를 서버에서 확인할 수 있습니다.
 // 로그만 남기고 DB는 쓰지 않습니다. 너무 자주 보내지 않도록 별도로 제한합니다.
