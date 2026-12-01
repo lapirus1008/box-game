@@ -15,6 +15,7 @@ const NO_EXTRAS = 'no text, no letters, no numbers, no watermark, no border, no 
 const STYLE = {
   item: 'single game item icon for a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, clean bold silhouette, soft studio lighting with gentle rim light, rich colors, centered, slight 3/4 angle, the object fills about 80% of the frame',
   ui: 'simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors',
+  chest: 'hero treasure chest illustration for the main screen of a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, chunky cute proportions, soft lighting, rich colors, all three chests must be the identical chest design, same size and same camera angle',
   lobby: 'map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only',
 };
 
@@ -85,6 +86,17 @@ const UI_SHEETS = [
     ['ui/abyss', '심연', 'a swirling dark navy void portal with cyan light at its edge'],
     ['-', '(비움)', 'leave this quadrant empty'],
     ['-', '(비움)', 'leave this quadrant empty'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+  ] },
+];
+
+// ---------- 홈 화면 큰 상자 (한 장에 같은 상자의 상태 3가지) ----------
+// 같은 상자여야 하므로 반드시 한 장에 함께 만듭니다. 쓰이는 곳: public/app.js applyChestArt
+const CHEST_SHEETS = [
+  { id: 'C01', note: '홈 화면 큰 상자 (닫힘 · 살짝 열림 · 활짝 열림)', cells: [
+    ['chest/closed', '닫힌 상자 (평소)', 'a closed ornate treasure chest made of rich golden wood with silver metal bands and a red heart-shaped jewel lock, front 3/4 view'],
+    ['chest/ajar', '살짝 열린 상자 (열 상자가 있을 때 들썩임)', 'the exact same treasure chest with the lid lifted just slightly, warm golden light leaking out of the gap, same angle'],
+    ['chest/open', '활짝 열린 상자 (열 때)', 'the exact same treasure chest with the lid fully open, bright golden light and sparkles bursting upward from inside, same angle'],
     ['-', '(비움)', 'leave this quadrant empty'],
   ] },
 ];
@@ -257,7 +269,7 @@ const done = (() => {
     return new Set(Object.keys(JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))));
   } catch (e) { return new Set(); }
 })();
-const allSheets = [...UI_SHEETS.map(s => ({ ...s, style: STYLE.ui })), ...LOBBY_SHEETS.map(s => ({ ...s, style: STYLE.lobby }))];
+const allSheets = [...UI_SHEETS.map(s => ({ ...s, style: STYLE.ui })), ...LOBBY_SHEETS.map(s => ({ ...s, style: STYLE.lobby })), ...CHEST_SHEETS.map(s => ({ ...s, style: STYLE.chest }))];
 const sheetPaths = s => s.cells.map(c => c[0]).filter(p => p !== '-');
 const itemPromptByKey = {};
 for (const t of basics) {
@@ -308,6 +320,7 @@ const todoSection = [
 
 const uiCount = UI_SHEETS.flatMap(s => s.cells).filter(c => c[0] !== '-').length;
 const lobbyCount = LOBBY_SHEETS.flatMap(s => s.cells).filter(c => c[0] !== '-').length;
+const chestCount = CHEST_SHEETS.flatMap(s => s.cells).filter(c => c[0] !== '-').length;
 
 const doc = `# AI 그림 요청서 (드리미나 등)
 
@@ -324,6 +337,7 @@ ${todoSection}
 |---|---|---|---|
 | 1 | UI 아이콘 \`U01\`~\`U11\` | ${uiCount}종 | 한 장에 4종 (2×2) |
 | 2 | 광장 소품 \`L01\`~\`L04\` | ${lobbyCount}종 | 한 장에 4종 (2×2) |
+| 2-1 | 홈 화면 큰 상자 \`C01\` | ${chestCount}종 | 같은 상자 3가지 상태를 한 장에 |
 | 3 | 일반~전설 아이템 | ${basics.length}종 | 1종씩, 4가지 버전 중 고르기 |
 | 4 | 신화 아이템 (테마별) | ${MYTHICS.length}종 | 한 장에 4종 \`M01\`~\`M${String(MYTHIC_SHEETS.length).padStart(2, '0')}\` (또는 1종씩) |
 
@@ -364,6 +378,11 @@ ${sheetSection('UI', STYLE.ui, UI_SHEETS)}
 ## 2. 광장 소품
 
 ${sheetSection('광장', STYLE.lobby, LOBBY_SHEETS)}
+## 2-1. 홈 화면 큰 상자
+
+세 칸이 **같은 상자**여야 뚜껑이 열리는 것처럼 보입니다. 꼭 한 장으로 만들고, 세 칸의 상자 모양·크기·각도가 같은 장을 골라 주십시오.
+
+${sheetSection('상자', STYLE.chest, CHEST_SHEETS)}
 ## 3. 일반 ~ 전설 아이템
 
 ${basicSection}

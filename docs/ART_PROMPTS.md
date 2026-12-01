@@ -5,7 +5,7 @@
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
 
-## 지금 할 일 (완료 166 / 전체 166)
+## 지금 할 일 (완료 166 / 전체 169)
 
 ### 1. 다시 첨부할 것: 없음
 
@@ -14,7 +14,7 @@
 
 ### 3. 남은 것
 
-- UI·광장 묶음: 모두 완료
+- UI·광장 묶음: `C01` (아래 1·2장의 프롬프트)
 - 일반~전설 아이템: 모두 완료
 - 신화 아이템 0종: 한 장에 4종 묶음  (아래 4장)
 
@@ -25,6 +25,7 @@
 |---|---|---|---|
 | 1 | UI 아이콘 `U01`~`U11` | 41종 | 한 장에 4종 (2×2) |
 | 2 | 광장 소품 `L01`~`L04` | 14종 | 한 장에 4종 (2×2) |
+| 2-1 | 홈 화면 큰 상자 `C01` | 3종 | 같은 상자 3가지 상태를 한 장에 |
 | 3 | 일반~전설 아이템 | 11종 | 1종씩, 4가지 버전 중 고르기 |
 | 4 | 신화 아이템 (테마별) | 100종 | 한 장에 4종 `M01`~`M29` (또는 1종씩) |
 
@@ -256,6 +257,23 @@ A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top
 
 ```
 A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure magenta (#FF00FF) background. Top-left: a grey boulder with a little moss. Top-right: a tall sunflower. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+## 2-1. 홈 화면 큰 상자
+
+세 칸이 **같은 상자**여야 뚜껑이 열리는 것처럼 보입니다. 꼭 한 장으로 만들고, 세 칸의 상자 모양·크기·각도가 같은 장을 골라 주십시오.
+
+### C01 · 홈 화면 큰 상자 (닫힘 · 살짝 열림 · 활짝 열림)
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `chest/closed` | 닫힌 상자 (평소) |
+| 오른쪽 위 | `chest/ajar` | 살짝 열린 상자 (열 상자가 있을 때 들썩임) |
+| 왼쪽 아래 | `chest/open` | 활짝 열린 상자 (열 때) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: hero treasure chest illustration for the main screen of a mobile fantasy treasure-collecting game, stylized cartoon hand-painted digital art with a thick dark outline, not photorealistic, chunky cute proportions, soft lighting, rich colors, all three chests must be the identical chest design, same size and same camera angle. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a closed ornate treasure chest made of rich golden wood with silver metal bands and a red heart-shaped jewel lock, front 3/4 view. Top-right: the exact same treasure chest with the lid lifted just slightly, warm golden light leaking out of the gap, same angle. Bottom-left: the exact same treasure chest with the lid fully open, bright golden light and sparkles bursting upward from inside, same angle. Bottom-right: leave this quadrant empty.
 ```
 
 ## 3. 일반 ~ 전설 아이템

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261201g">
+<link rel="stylesheet" href="style.css?v=20261201h">
 </head>
 <body>
 
@@ -384,6 +384,10 @@
         <div class="chest-body"><span class="chest-band left"></span><span class="chest-band right"></span></div>
         <div class="chest-lid"><span class="chest-band left"></span><span class="chest-band right"></span></div>
         <div class="chest-lock"></div>
+        <!-- AI 그림 상자 (public/art/chest/*). 그림이 있으면 위 CSS 상자 대신 보입니다 (app.js applyChestArt) -->
+        <img class="chest-art closed" alt="" draggable="false">
+        <img class="chest-art ajar" alt="" draggable="false">
+        <img class="chest-art open" alt="" draggable="false">
         <span class="chest-spark s1">✦</span><span class="chest-spark s2">✦</span><span class="chest-spark s3">✧</span>
       </div>
     </div>
@@ -658,10 +662,10 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261201g"></script>
-<script src="fx.js?v=20261201g"></script>
-<script src="icons.js?v=20261201g"></script>
-<script src="app.js?v=20261201g"></script>
+<script src="art/manifest.js?v=20261201h"></script>
+<script src="fx.js?v=20261201h"></script>
+<script src="icons.js?v=20261201h"></script>
+<script src="app.js?v=20261201h"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {
