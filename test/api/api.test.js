@@ -353,15 +353,20 @@ test('두드리기: 쌓인 상자는 1번에 1개, 없으면 20번마다 1개, �
   assert.equal(r.data.quantity, 3);
   assert.equal(r.data.charges, 2);
   assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 3);
-  // 쌓인 상자 없음 → 25번 두드리면 1개 열리고 게이지 5
+  // 쌓인 상자 없음 → 22번 두드리면 1개 열리고 게이지 2 (쉬었다 오면 24번까지 몰아서 인정)
   await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute'");
-  r = await api('POST', '/box/tap', u.token, { taps: 25 });
+  r = await api('POST', '/box/tap', u.token, { taps: 22 });
   assert.equal(r.data.quantity, 1);
-  assert.equal(r.data.tapProgress, 5);
-  assert.equal((await api('GET', '/box/status', u.token)).data.tapProgress, 5);
-  // 방금 두드렸는데 바로 60번 → 몰아친 12번 정도만 인정
+  assert.equal(r.data.tapProgress, 2);
+  assert.equal((await api('GET', '/box/status', u.token)).data.tapProgress, 2);
+  // 몰아친 몫을 다 쓴 직후 60번 → 거의 인정 안 됨 (게이지 쪽만 제한)
   r = await api('POST', '/box/tap', u.token, { taps: 60 });
-  assert.ok(r.data.accepted <= 14, `인정 ${r.data.accepted}`);
+  assert.ok(r.data.accepted <= 4, `인정 ${r.data.accepted}`);
+  // 쌓인 상자를 여는 두드리기는 제한 없음: 방금 막혔어도 쌓인 30개는 30번에 다 열림
+  await setClaim(u.id, 'record', 'box_charges = 30, last_charge_calculated_at = NOW()');
+  r = await api('POST', '/box/tap', u.token, { taps: 30 });
+  assert.equal(r.data.quantity, 30);
+  assert.equal(r.data.charges, 0);
   assert.equal((await api('POST', '/box/tap', u.token, { taps: 0 })).status, 400);
 });
 

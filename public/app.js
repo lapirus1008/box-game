@@ -946,8 +946,8 @@ function renderTick(){
     if (cachedCharges >= cachedMaxCharges) cachedNextChargeAt = null;
   }
 
-  chest.classList.toggle('ready', cachedCharges - pendingStockTaps > 0);
-  statusText.classList.toggle('ready', cachedCharges - pendingStockTaps > 0);
+  chest.classList.toggle('ready', stockLeft() > 0);
+  statusText.classList.toggle('ready', stockLeft() > 0);
   renderTapGauge();
 
   // 저절로 쌓이는 상자: 다음 충전까지 몇 초 (꽉 찼으면 안내)
@@ -1263,13 +1263,23 @@ const RARITY_LABEL = { common: '일반', rare: '희귀', epic: '영웅', legenda
 let cachedTapProgress = 0;
 let cachedTapsPerBox = 20;
 let pendingTaps = 0;
-let pendingStockTaps = 0;   // 보낼 두드리기 중 쌓인 상자를 연 횟수 (응답이 오기 전 화면 계산용)
+let pendingStockTaps = 0;   // 아직 안 보낸 두드리기 중 쌓인 상자를 연 횟수
+let inflightStockTaps = 0;  // 보냈지만 응답을 기다리는 두드리기 중 쌓인 상자를 연 횟수
 let tapInFlight = false;
+// 게이지 두드리기 속도 제한 (서버와 같은 토큰 통: 초당 tapRate번, 쉬었다 오면 tapBurst번까지). 넘친 두드리기는 흔들림만
+let cachedTapRate = 6;
+let cachedTapBurst = 24;
+let tapTokens = 24;
+let tapTokensAt = 0;
+// 화면에 보이는 쌓인 상자 수 = 서버가 알려준 수 - 응답 기다리는 것 - 아직 안 보낸 것
+function stockLeft(){ return Math.max(0, cachedCharges - inflightStockTaps - pendingStockTaps); }
 let tapFlushTimer = null;
 const TAP_FLUSH_MS = 280;
 
 function applyTapInfo(data){
   if (typeof data.tapsPerBox === 'number') cachedTapsPerBox = data.tapsPerBox;
+  if (typeof data.tapRate === 'number') cachedTapRate = data.tapRate;
+  if (typeof data.tapBurst === 'number') cachedTapBurst = data.tapBurst;
   if (typeof data.tapProgress === 'number') cachedTapProgress = (data.tapProgress + (pendingTaps - pendingStockTaps)) % cachedTapsPerBox;
 }
 
@@ -1282,9 +1292,14 @@ function onChestTap(e){
   chest.classList.add('bump');
   if (window.FX) { FX.sound('tap'); FX.vibrate('tap'); }
   hideTapCoach();
-  if (cachedCharges - pendingStockTaps > 0) {
+  if (stockLeft() > 0) {
     pendingStockTaps++;
   } else {
+    const now = Date.now();
+    tapTokens = Math.min(cachedTapBurst, tapTokens + (now - tapTokensAt) / 1000 * cachedTapRate);
+    tapTokensAt = now;
+    if (tapTokens < 1) return; // 너무 빠름: 흔들림만 (서버도 세지 않음)
+    tapTokens -= 1;
     cachedTapProgress++;
     if (cachedTapProgress >= cachedTapsPerBox) cachedTapProgress = 0;
   }
@@ -1298,6 +1313,7 @@ async function flushTaps(){
   if (tapInFlight || pendingTaps === 0) return;
   const taps = pendingTaps;
   pendingTaps = 0;
+  inflightStockTaps = pendingStockTaps;
   pendingStockTaps = 0;
   tapInFlight = true;
   try {
@@ -1305,9 +1321,10 @@ async function flushTaps(){
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taps }),
     });
     const data = await res.json();
-    if (!res.ok) { refreshStatus(); return; }
+    if (!res.ok) { inflightStockTaps = 0; refreshStatus(); return; }
     syncServerTime(data.serverTime);
-    applyChargeInfo(data);
+    applyChargeInfo(data);   // 서버 수에는 이번에 보낸 두드리기가 이미 빠져 있음
+    inflightStockTaps = 0;
     applyTapInfo(data);
     setGold(data.totalTreasure);
     if (data.quantity > 0) {
@@ -1318,11 +1335,12 @@ async function flushTaps(){
       checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
       markFirstOpen();
     }
-    if (data.accepted < taps) cachedTapProgress = data.tapProgress; // 너무 빨라 잘린 몫은 버림
     handleAutoEvents(data);
     renderTick();
   } catch (err) {
-    // 연결이 끊겨도 두드린 것은 버리고 상태를 다시 맞춥니다 (다음 동기화 때)
+    // 연결이 끊기면 보낸 두드리기는 버리고 상태를 다시 맞춥니다
+    inflightStockTaps = 0;
+    refreshStatus();
   } finally {
     tapInFlight = false;
     if (pendingTaps > 0 && !tapFlushTimer) tapFlushTimer = setTimeout(flushTaps, TAP_FLUSH_MS);
@@ -1349,7 +1367,7 @@ function spawnTapPops(obtained){
 
 // 두드리기 게이지 · 안내 문구
 function renderTapGauge(){
-  const stock = Math.max(0, cachedCharges - pendingStockTaps);
+  const stock = stockLeft();
   const fill = document.getElementById('tapGaugeFill');
   const text = document.getElementById('statusText');
   const gauge = document.getElementById('tapGauge');

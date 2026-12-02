@@ -938,27 +938,31 @@ router.post('/choose-mythic', handle('서버 오류로 신화를 받지 못했�
 // -------------------------------
 // 두드리기: POST /api/box/tap { taps } (접속 중 직접 하는 플레이)
 // - 쌓인 상자가 있으면 한 번에 1개씩 열고, 없으면 게이지(tap_progress)를 채워 TAPS_PER_BOX번마다 1개를 엽니다.
-// - 화면은 두드린 횟수를 모아서 보냅니다. 너무 빠른 횟수는 서버가 잘라냅니다 (초당 TAP_MAX_PER_SEC + TAP_BURST)
+// - 화면은 두드린 횟수를 모아서 보냅니다. 게이지 쪽 두드리기만 너무 빠르면 서버가 잘라냅니다 (초당 TAP_MAX_PER_SEC, 몰아서 TAP_BURST)
 // -------------------------------
 router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   const requested = parseInt(req.body.taps, 10);
-  if (!Number.isInteger(requested) || requested < 1) throw new HttpError(400, '두드린 횟수가 올바르지 않습니다.');
+  if (!Number.isInteger(requested) || requested < 1 || requested > 500) throw new HttpError(400, '두드린 횟수가 올바르지 않습니다.');
 
   return withSave(userId, async (client, mode, save) => {
     const now = save.now;
-    const lastTap = save.claim.last_tap_at ? new Date(save.claim.last_tap_at) : null;
-    const sinceMs = lastTap ? Math.max(0, now - lastTap) : 60 * 1000;
-    const allowed = Math.min(requested, TAP_MAX_PER_REQUEST, Math.floor(sinceMs / 1000 * TAP_MAX_PER_SEC) + TAP_BURST);
-
+    // 쌓인 상자는 두드린 만큼 바로 엽니다 (어차피 쌓인 것이라 속도 제한 없음, "모두 열기"와 같음)
     const charges = save.chargeInfo.charges;
-    const fromStock = Math.min(allowed, charges);
-    const progressTotal = (Number(save.claim.tap_progress) || 0) + (allowed - fromStock);
+    const fromStock = Math.min(requested, charges);
+    // 게이지 채우기만 속도 제한: 초당 TAP_MAX_PER_SEC, 쉬었다 오면 최대 TAP_BURST번까지 몰아서 (토큰 통 방식)
+    // last_tap_at = "여기까지 쓴 시각". 쉬는 동안 시간이 쌓이되 TAP_BURST번 몫까지만
+    const msPerTap = 1000 / TAP_MAX_PER_SEC;
+    const lastTap = save.claim.last_tap_at ? new Date(save.claim.last_tap_at).getTime() : 0;
+    const usedUntil = Math.max(lastTap, now.getTime() - TAP_BURST * msPerTap);
+    const progressTaps = Math.min(requested - fromStock, TAP_MAX_PER_REQUEST, Math.floor((now.getTime() - usedUntil) / msPerTap));
+    const allowed = fromStock + progressTaps;
+    const progressTotal = (Number(save.claim.tap_progress) || 0) + progressTaps;
     const fromTaps = Math.floor(progressTotal / TAPS_PER_BOX);
     const tapProgress = progressTotal % TAPS_PER_BOX;
     const quantity = fromStock + fromTaps;
 
-    const fields = { tap_progress: tapProgress, last_tap_at: now };
+    const fields = { tap_progress: tapProgress, last_tap_at: new Date(usedUntil + progressTaps * msPerTap) };
     let rolled = null;
     if (quantity > 0) {
       rolled = rollBoxes(save.claim.mythic_pity, quantity, store.rollContextOf(save));
@@ -978,6 +982,8 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
       quantity,
       tapProgress,
       tapsPerBox: TAPS_PER_BOX,
+      tapRate: TAP_MAX_PER_SEC,
+      tapBurst: TAP_BURST,
       ...pityResponse(save, rolled ? rolled.pity : save.claim.mythic_pity, rolled ? rolled.pityTriggered : false),
       totalTreasure: save.claim.total_treasure,
       obtained: rolled ? toObtainedList(rolled.counts) : [],
@@ -1213,6 +1219,8 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       ...chargeResponse(save.chargeInfo),
       tapProgress: Number(save.claim.tap_progress) || 0,
       tapsPerBox: TAPS_PER_BOX,
+      tapRate: TAP_MAX_PER_SEC,
+      tapBurst: TAP_BURST,
       chargeIntervalMs: save.stats.chargeIntervalMs,
       totalTreasure: claim.total_treasure,
       mythicPity: claim.mythic_pity,
