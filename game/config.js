@@ -164,7 +164,7 @@ const SPLIT_STEPS = 10;
 // 가격 = baseCost × 1.5^현재레벨 (내림)
 const UPGRADE_COST_GROWTH = 1.5;
 const INCOME_BONUS_PERCENT_PER_LEVEL = 10;  // 수입 증가: 레벨당 전체 수입 +10%
-const CHARGE_SPEED_MS_PER_LEVEL = 1000;     // 충전 가속: 레벨당 충전 시간 -1초
+const CHARGE_SPEED_MS_PER_LEVEL = 1000;     // 상자 생성 속도: 레벨당 생성 간격 -1초
 const MIN_CHARGE_INTERVAL_MS = 5 * 1000;    // 충전 시간은 5초보다 빨라지지 않습니다
 const LUCK_PERCENT_PER_LEVEL = 5;           // 행운: 레벨당 희귀 이상 등장률 +5%
 
@@ -177,7 +177,7 @@ const STORAGE_MS_PER_LEVEL = HOUR_MS;       // 창고 레벨당 +1시간
 // key는 API와 화면에서, column은 box_claims 테이블에서 쓰입니다.
 const UPGRADES = [
   { key: 'income',      column: 'upgrade_income',       name: '수입 증가', emoji: '💰', baseCost: 500,  maxLevel: 30 },
-  { key: 'chargeSpeed', column: 'upgrade_charge_speed', name: '충전 가속', emoji: '⚡', baseCost: 1000, hint: '상자가 저절로 쌓이는 간격',
+  { key: 'chargeSpeed', column: 'upgrade_charge_speed', name: '상자 생성 속도', emoji: '⚡', baseCost: 1000, hint: '상자가 저절로 생기는 간격이 짧아집니다',
     maxLevel: (CHARGE_INTERVAL_MS - MIN_CHARGE_INTERVAL_MS) / CHARGE_SPEED_MS_PER_LEVEL },
   // hint: 강화 화면에서 이름 아래 한 줄 설명
   { key: 'capacity',    column: 'upgrade_capacity',     name: '창고',      emoji: '📦', baseCost: 800,  maxLevel: 20,
@@ -221,7 +221,7 @@ const PRESTIGE_PERKS = [
   { key: 'storage',     emoji: '📦', name: '넓은 창고',       cost: 2, maxLevel: 4,   desc: '보관 시간 +2시간' },
   { key: 'luck',        emoji: '🍀', name: '타고난 행운',     cost: 2, maxLevel: 5,   desc: '희귀 이상 등장률 +5%' },
   { key: 'startAuto',   emoji: '⏳', name: '자동 개봉 비축',  cost: 2, maxLevel: 3,   desc: '새 판 시작 시 자동 개봉 2시간' },
-  { key: 'chargeSpeed', emoji: '⚡', name: '빠른 손',         cost: 3, maxLevel: 3,   desc: '충전 시간 -1초' },
+  { key: 'chargeSpeed', emoji: '⚡', name: '빠른 손',         cost: 3, maxLevel: 3,   desc: '상자 생성 간격 -1초' },
   { key: 'autoCraft',   emoji: '⚙️', name: '타고난 장인',     cost: 3, maxLevel: 1,   desc: '새 판을 자동 합성 해금 상태로 시작' },
 ];
 // 같은 특성은 레벨이 오를수록 비싸집니다: 다음 레벨 비용 = 기본 비용 × (현재 레벨 + 1)

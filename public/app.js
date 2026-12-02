@@ -39,6 +39,7 @@ let cachedCharges = 0;
 let cachedMaxCharges = MAX_BOX_CHARGES;
 let cachedNextChargeAt = null;
 let cachedChargeIntervalMs = DEFAULT_CHARGE_INTERVAL_MS;
+let toastTimer = null;          // 짧은 알림(토스트) 닫기 타이머 (탭을 바꾸면 바로 닫음)
 let cachedAutoOpenMs = 0;          // 자리 비움 자동 개봉 남은 시간 (접속 중에는 줄지 않음)
 // 골드는 서버가 마지막으로 정산한 값(cachedGold, 정산 시각) + 그 뒤로 흐른 시간 × 분당 수입으로 실시간 표시합니다.
 let cachedGold = 0;
@@ -622,6 +623,9 @@ const TAB_OPENERS = {
 };
 let currentTab = 'home';
 function goTab(tab){
+  // 다른 탭으로 가면 떠 있던 알림은 바로 닫습니다 (다른 곳을 보려는 것이라)
+  clearTimeout(toastTimer);
+  document.getElementById('toast').classList.remove('show');
   if (tab !== 'lobby') lobbyDisconnect(); // 광장을 떠나면 실시간 연결을 닫아 배터리·데이터를 아낍니다
   currentTab = tab;
   document.body.dataset.tab = tab;
@@ -2066,7 +2070,6 @@ function buyUpgrade(key, btn){
 // -------------------------------
 // 짧은 알림 (화면 위쪽에 잠깐 떴다 사라짐)
 // -------------------------------
-let toastTimer = null;
 function showToast(message, isError){
   const toast = document.getElementById('toast');
   toast.textContent = message;
@@ -3027,7 +3030,7 @@ const GUIDE_STEPS = [
       ? '신화 100종 도감을 채우는 모드. 도감 탭에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
       : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
   { target: '#quickRow', title: '바로가기', text: '출석 보상, 오늘의 신화, 골드로 상자 구매, 미션을 여기서 엽니다. 받을 것이 있으면 점이 표시됩니다.' },
-  { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·충전 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
+  { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·상자 생성 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
   { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다.' },
 ];
 const guideLayer = document.getElementById('guideLayer');
