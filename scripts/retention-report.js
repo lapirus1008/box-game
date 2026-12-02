@@ -6,6 +6,7 @@
 //
 // 기준: "N일 잔존" = 가입하고 N일 이상 지난 사람 중, 마지막 접속이 가입 후 N일 이후인 비율
 //   (마지막 접속 시각만 있으므로 "그날 접속"이 아니라 "N일 뒤에도 돌아온 적 있음"에 가까운 값입니다)
+// 연 상자 수는 누적 기록(lifetime_stats.boxes)이 생기기 전 계정도 있어서, 지금 가진 아이템 수와 큰 쪽을 씁니다(합성·환생으로 줄어 덜 셀 수 있음)
 
 const { Pool } = require('pg');
 
@@ -27,11 +28,13 @@ async function main() {
              SUM(COALESCE((lifetime_stats->>'mythic')::bigint, 0)) AS mythic,
              MAX(rebirth_count) AS rebirths
       FROM box_claims GROUP BY user_id::text
+    ), it AS (
+      SELECT user_id::text AS uid, SUM(count) AS items FROM user_items GROUP BY user_id::text
     ), d AS (
       SELECT user_id::text AS uid, COUNT(*) AS codex FROM user_discoveries WHERE mode = 'collection' GROUP BY user_id::text
     )
-    SELECT u.id, u.guest, u.joined, c.last_active, c.boxes, c.legendary, c.mythic, c.rebirths, COALESCE(d.codex, 0) AS codex
-    FROM u LEFT JOIN c ON c.uid = u.id::text LEFT JOIN d ON d.uid = u.id::text
+    SELECT u.id, u.guest, u.joined, c.last_active, GREATEST(COALESCE(c.boxes, 0), COALESCE(it.items, 0)) AS boxes, c.legendary, c.mythic, c.rebirths, COALESCE(d.codex, 0) AS codex
+    FROM u LEFT JOIN c ON c.uid = u.id::text LEFT JOIN it ON it.uid = u.id::text LEFT JOIN d ON d.uid = u.id::text
     WHERE u.joined IS NOT NULL`)).rows;
   await pool.end();
 
