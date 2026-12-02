@@ -800,6 +800,8 @@ async function refreshStatus(){
     // 두드리기 응답을 기다리는 중이면 충전 수는 그 응답으로 맞춥니다 (서로 덮어써서 숫자가 튀지 않게)
     if (!tapInFlight && pendingTaps === 0) { applyChargeInfo(data); applyTapInfo(data); }
     if ('starter' in data) applyStarter(data.starter);
+    if (data.event) applyEvent(data.event);
+    if (data.tapWarning) showTapWarning(data.tapWarning);
     if (typeof data.pityReduction === 'number') cachedPityReduction = data.pityReduction;
     updatePityUI(data.mythicPity, data.mythicPityLimit);
 
@@ -1310,9 +1312,34 @@ function applyTapInfo(data){
 }
 
 let lastChestTapAt = 0;
+// 두드린 간격 기록 (서버 매크로 감지용, game/tapguard.js). 2초 넘게 쉰 간격은 빼고 셈
+let tapIntervals = [];
+let lastTapPerf = 0;
+function tapIntervalStats(){
+  const list = tapIntervals.filter(v => v > 0 && v < 2000);
+  tapIntervals = [];
+  if (list.length < 2) return { n: list.length, mean: 0, sd: null };
+  const mean = list.reduce((a, b) => a + b, 0) / list.length;
+  const sd = Math.sqrt(list.reduce((a, b) => a + (b - mean) ** 2, 0) / list.length);
+  return { n: list.length, mean: Math.round(mean), sd: Math.round(sd * 10) / 10 };
+}
+// 매크로로 보여 되돌렸을 때 경고
+function showTapWarning(w){
+  if (!w) return;
+  askConfirm({
+    title: '⚠️ 비정상적인 두드리기 감지',
+    text: `자동 클릭·매크로로 보이는 두드리기가 감지되어, 최근 ${w.minutes}분 동안 두드리기로 얻은 상자 ${formatGold(w.boxes)}개를 되돌렸습니다.\n손으로 직접 두드려 주십시오. 계속되면 이용이 제한될 수 있습니다.`,
+    ok: '확인', cancel: null,
+  });
+  refreshStatus();
+}
 function onChestTap(e){
   if (e) e.preventDefault();
   lastChestTapAt = Date.now();
+  const tperf = performance.now();
+  if (lastTapPerf) tapIntervals.push(tperf - lastTapPerf);
+  lastTapPerf = tperf;
+  if (tapIntervals.length > 200) tapIntervals.shift();
   const chest = document.getElementById('chest');
   // 흔들림은 매번 처음부터
   chest.classList.remove('bump');
@@ -1346,10 +1373,11 @@ async function flushTaps(){
   tapInFlight = true;
   try {
     const res = await authFetch('/api/box/tap', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taps }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taps, iv: tapIntervalStats() }),
     });
     const data = await res.json();
     if (!res.ok) { inflightStockTaps = 0; refreshStatus(); return; }
+    if (data.tapWarning) { inflightStockTaps = 0; pendingTaps = 0; pendingStockTaps = 0; showTapWarning(data.tapWarning); return; }
     syncServerTime(data.serverTime);
     applyChargeInfo(data);   // 서버 수에는 이번에 보낸 두드리기가 이미 빠져 있음
     inflightStockTaps = 0;
@@ -1477,6 +1505,35 @@ document.getElementById('raceInfoBtn').addEventListener('click', () => document.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && document.body.classList.contains('in-game')) refreshStatus();
 });
+
+// -------------------------------
+// 주간 이벤트 (game/events.js): 열려 있으면 홈에 한 줄 + 남은 시간, 아니면 "오늘의 신화" 창에 다음 이벤트 안내
+// -------------------------------
+let cachedEvent = null;
+function applyEvent(ev){
+  cachedEvent = ev;
+  renderEventBar();
+  const next = document.getElementById('eventNext');
+  if (ev.active) next.textContent = `${ev.name} 진행 중 · ${ev.desc}`;
+  else {
+    const d = new Date(ev.startsAt);
+    next.textContent = `이번 주말 이벤트: ${ev.name} · ${d.getMonth() + 1}/${d.getDate()}(금) 오후 6시 시작`;
+  }
+}
+function renderEventBar(){
+  const ev = cachedEvent;
+  const bar = document.getElementById('eventBar');
+  const on = Boolean(ev && ev.active && new Date(ev.endsAt) > adjustedNow());
+  bar.classList.toggle('hidden', !on);
+  if (!on) return;
+  document.getElementById('eventName').textContent = `${ev.name}`;
+  document.getElementById('eventTime').textContent = `${formatRemaining(new Date(ev.endsAt) - adjustedNow())} 남음`;
+}
+document.getElementById('eventBar').addEventListener('click', () => {
+  if (!cachedEvent) return;
+  askConfirm({ title: `${cachedEvent.emoji} ${cachedEvent.name}`, text: `${cachedEvent.desc}\n매주 금요일 오후 6시부터 일요일 밤 12시까지 열립니다. 주마다 다른 이벤트가 돌아옵니다.`, ok: '확인', cancel: null });
+});
+setInterval(() => { if (cachedEvent && cachedEvent.active) renderEventBar(); }, 30000);
 
 // -------------------------------
 // 초보 미션 (routes/box.js POST /starter, game/starter.js)
@@ -3561,7 +3618,8 @@ function buildLobbyWorld(){
   hud.id = 'lobbyRaidHud';
   hud.innerHTML = `
     <div class="lrh-top"><strong>🐉 거대 황금 상자</strong><span class="lrh-party"></span><span class="lrh-mine"></span><span class="lrh-time"></span></div>
-    <div class="lrh-bar"><div class="lrh-fill"></div><span class="lrh-hp"></span></div>`;
+    <div class="lrh-bar"><div class="lrh-fill"></div><span class="lrh-hp"></span></div>
+    <div class="lrh-guard hidden"></div>`;
   lobbyStage.appendChild(hud);
   const result = document.createElement('div');
   result.className = 'lobby-raid-result hidden';
@@ -3783,6 +3841,25 @@ function handleLobbyMessage(msg){
   } else if (msg.t === 'perks') {
     lobbyPerks = msg.perks;
     renderLobbyPerks();
+    if (lobbyRaid) showLobbySkill(true);
+  } else if (msg.t === 'mmove') {
+    const m = lobbyRaid && lobbyRaid.minions.get(msg.id);
+    if (m) {
+      const cur = lobbyPosAt(m.motion);
+      m.motion = { x0: cur.x, y0: cur.y, x1: msg.x, y1: msg.y, t0: performance.now(), dur: msg.dur };
+      placeLobbyEl(m.el, cur.x, cur.y, 0); void m.el.offsetWidth; placeLobbyEl(m.el, msg.x, msg.y, msg.dur);
+    }
+  } else if (msg.t === 'mhit') {
+    onLobbyMinionHit(msg);
+  } else if (msg.t === 'mdead') {
+    onLobbyMinionDead(msg);
+  } else if (msg.t === 'freeze') {
+    onLobbyFreeze(msg);
+  } else if (msg.t === 'skillfx') {
+    showLobbyRing(msg.x, msg.y, msg.radius, 'whirl');
+  } else if (msg.t === 'skillok') {
+    lobbySkillReadyAt[msg.key] = Date.now() + msg.cooldownMs;
+    renderLobbySkill();
   } else if (msg.t === 'rspawn') {
     addLobbyRaid(msg.r);
     showToast('🐉 거대 황금 상자 출현! 다 같이 두드려서 90초 안에 여십시오!');
@@ -4461,51 +4538,211 @@ function addLobbyRaid(r){
       lobbyWalkMeTo(box.x, box.y + 70 / LOBBY_WORLD_H);
     }
   });
+  lobbyRaid.minions = new Map();
+  lobbyRaid.guarded = (r.minions || []).length > 0;
+  (r.minions || []).forEach(addLobbyMinion);
+  if (r.frozenMs > 0) setLobbyFrozen(el, r.frozenMs);
   document.getElementById('lobbyRaidHud')?.classList.remove('hidden');
   document.getElementById('lobbyRaidResult')?.classList.add('hidden');
   updateLobbyRaidHud();
   showLobbySkill(true);
 }
+// ── 미믹: 거대 상자 둘레를 빠르게 도는 작은 상자. 누르면 두드림, 다 잡아야 거대 상자가 제 피해를 받음 ──
+function addLobbyMinion(mm){
+  const el = document.createElement('div');
+  el.className = 'lobby-minion';
+  el.innerHTML = `<div class="lm-body"><img src="${CHEST_IMG}" alt="미믹" draggable="false"></div><div class="lm-hp"><div class="lm-hp-fill"></div></div>`;
+  lobbyWorld.appendChild(el);
+  const m = { id: mm.id, el, hp: mm.hp, maxHp: mm.maxHp, motion: { x0: mm.x, y0: mm.y, x1: mm.x, y1: mm.y, t0: performance.now(), dur: 0 } };
+  lobbyRaid.minions.set(mm.id, m);
+  placeLobbyEl(el, mm.x, mm.y, 0);
+  if (mm.dur > 0) requestAnimationFrame(() => {
+    m.motion = { x0: mm.x, y0: mm.y, x1: mm.tx, y1: mm.ty, t0: performance.now(), dur: mm.dur };
+    placeLobbyEl(el, mm.tx, mm.ty, mm.dur);
+  });
+  if (mm.frozenMs > 0) setLobbyFrozen(el, mm.frozenMs);
+  renderMinionHp(m);
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!lobbyRaid || !lobbyRaid.minions.has(m.id)) return;
+    const me = lobbyPlayers.get(lobbyMe);
+    if (!me) return;
+    const pos = lobbyPosAt(m.motion);
+    if (lobbyDistPx(lobbyPosAt(me.motion), pos) <= lobbyTapRange(false)) {
+      lobbySend({ t: 'mtap', id: m.id });
+      if (window.FX) FX.vibrate(12);
+    } else {
+      showToast('미믹에 더 가까이 가십시오. 얼음 결박으로 멈추면 잡기 쉽습니다.');
+    }
+  });
+}
+function renderMinionHp(m){
+  m.el.querySelector('.lm-hp-fill').style.transform = `scaleX(${Math.max(0, m.hp / m.maxHp)})`;
+}
+function onLobbyMinionHit(msg){
+  const m = lobbyRaid && lobbyRaid.minions.get(msg.id);
+  if (!m) return;
+  m.hp = msg.hp;
+  renderMinionHp(m);
+  const mine = msg.by === lobbyMe;
+  if (mine) lobbyRaid.myDmg += msg.dmg;
+  if (mine || msg.skill) showLobbyDamage(msg.dmg, msg.crit, mine, msg.skill, lobbyPosAt(m.motion));
+  const body = m.el.querySelector('.lm-body');
+  body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
+}
+function onLobbyMinionDead(msg){
+  const m = lobbyRaid && lobbyRaid.minions.get(msg.id);
+  if (!m) return;
+  lobbyRaid.minions.delete(msg.id);
+  m.el.classList.add('dead');
+  setTimeout(() => m.el.remove(), 600);
+  lobbyRaid.guarded = msg.left > 0;
+  if (msg.left === 0) showToast('미믹을 모두 잡았습니다! 이제 거대 상자에 피해가 그대로 들어갑니다');
+  updateLobbyRaidHud();
+}
+function setLobbyFrozen(el, ms){
+  el.classList.add('frozen');
+  clearTimeout(el._frozenTimer);
+  el._frozenTimer = setTimeout(() => el.classList.remove('frozen'), ms);
+}
+function onLobbyFreeze(msg){
+  if (!lobbyRaid) return;
+  showLobbyRing(msg.x, msg.y, msg.radius, 'freeze');
+  for (const t of msg.targets) {
+    if (t === 'boss') {
+      const cur = lobbyPosAt(lobbyRaid.motion);
+      lobbyRaid.motion = { x0: cur.x, y0: cur.y, x1: cur.x, y1: cur.y, t0: performance.now(), dur: 0 };
+      placeLobbyEl(lobbyRaid.el, cur.x, cur.y, 0);
+      setLobbyFrozen(lobbyRaid.el, msg.ms);
+    } else {
+      const m = lobbyRaid.minions.get(t);
+      if (!m) continue;
+      const cur = lobbyPosAt(m.motion);
+      m.motion = { x0: cur.x, y0: cur.y, x1: cur.x, y1: cur.y, t0: performance.now(), dur: 0 };
+      placeLobbyEl(m.el, cur.x, cur.y, 0);
+      setLobbyFrozen(m.el, msg.ms);
+    }
+  }
+}
+// 스킬 범위 고리 (회오리 · 얼음 결박)
+function showLobbyRing(x, y, radius, kind){
+  if (!lobbyWorld) return;
+  const el = document.createElement('div');
+  el.className = `lobby-ring ${kind}`;
+  el.style.width = el.style.height = `${radius * 2}px`;
+  el.style.transform = `translate3d(${x * LOBBY_WORLD_W - radius}px, ${y * LOBBY_WORLD_H - radius}px, 0)`;
+  lobbyWorld.appendChild(el);
+  setTimeout(() => el.remove(), 700);
+}
+
 function removeLobbyRaid(){
-  if (lobbyRaid) lobbyRaid.el.remove();
+  if (lobbyRaid) { lobbyRaid.el.remove(); if (lobbyRaid.minions) lobbyRaid.minions.forEach(m => m.el.remove()); }
   lobbyRaid = null;
   document.getElementById('lobbyRaidHud')?.classList.add('hidden');
   showLobbySkill(false);
 }
 
-// ── 스킬 "강타": 레이드 중에만 보이는 버튼. 누르면 큰 피해, 사람마다 대기시간 (서버 lib/lobby.js skillRaid) ──
-let lobbySkillReadyAt = 0;
+// ── 광장 스킬 배우기 창 (routes/skills.js) ──
+const skillTreeOverlay = document.getElementById('skillTreeOverlay');
+function renderSkillTree(data){
+  const p = data.points;
+  document.getElementById('skillPoints').innerHTML = `남은 포인트 <strong>${p.free}</strong> / ${p.total}`;
+  document.getElementById('skillTree').innerHTML = data.skills.map(sk => `
+    <div class="skill-node${sk.level > 0 ? ' learned' : ''}">
+      <div class="sn-head"><strong>${escapeHtml(sk.name)}</strong><span class="sn-type">${sk.type === 'active' ? '레이드 버튼' : '항상 적용'}</span><span class="sn-lv">Lv.${sk.level}/${sk.max}</span></div>
+      <p class="sn-desc">${escapeHtml(sk.desc)}</p>
+      <p class="sn-now">${sk.now ? `지금: ${escapeHtml(sk.now)}` : '아직 배우지 않음'}</p>
+      ${sk.next ? `<p class="sn-next">다음: ${escapeHtml(sk.next)}</p>` : ''}
+      <button class="shop-btn sn-learn" data-learn="${sk.key}" ${sk.level >= sk.max || p.free < 1 ? 'disabled' : ''}>${sk.level >= sk.max ? '최고 레벨' : sk.level === 0 ? '배우기 (1포인트)' : '올리기 (1포인트)'}</button>
+    </div>`).join('');
+  const buy = document.getElementById('skillBuyBtn');
+  buy.textContent = p.buyCost ? `신화 조각 ${p.buyCost}개로 포인트 +1 (보유 ${formatGold(data.shards)})` : '조각으로 살 수 있는 포인트를 모두 샀습니다';
+  buy.disabled = !p.buyCost || data.shards < p.buyCost;
+}
+async function openSkillTree(){
+  skillTreeOverlay.classList.add('show');
+  document.getElementById('skillTree').innerHTML = '<p class="guestbook-empty">불러오는 중...</p>';
+  try {
+    const res = await authFetch('/api/skills');
+    const data = await res.json();
+    if (res.ok) renderSkillTree(data); else showToast(data.message, true);
+  } catch (e) { showToast('서버에 연결할 수 없습니다.', true); }
+}
+async function skillAction(path, body){
+  const res = await authFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const data = await res.json();
+  showToast(data.message, !res.ok);
+  if (res.ok) renderSkillTree(data);
+}
+document.getElementById('lobbySkillTreeBtn').addEventListener('click', openSkillTree);
+document.getElementById('skillTreeCloseBtn').addEventListener('click', () => skillTreeOverlay.classList.remove('show'));
+document.getElementById('skillTree').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-learn]');
+  if (btn && !btn.disabled) { btn.disabled = true; skillAction('/api/skills/learn', { key: btn.dataset.learn }); }
+});
+document.getElementById('skillBuyBtn').addEventListener('click', function(){ this.disabled = true; skillAction('/api/skills/buy-point'); });
+document.getElementById('skillResetBtn').addEventListener('click', async () => {
+  const ok = await askConfirm({ title: '스킬 되돌리기', text: '배운 스킬을 모두 되돌리고 포인트를 돌려받습니다. (무료)', ok: '되돌리기' });
+  if (ok) skillAction('/api/skills/reset');
+});
+
+// ── 광장 스킬 버튼 (레이드 중에만): 배운 액티브 스킬마다 하나 (강타 · 회오리 · 얼음 결박). 스킬마다 대기시간 ──
+// 서버 lib/lobby.js useSkill 이 실제로 판정하고, 쓰이면 skillok 로 대기시간을 알려 줍니다.
+const LOBBY_SKILL_UI = { smash: { name: '강타', cls: 'smash' }, whirl: { name: '회오리', cls: 'whirl' }, freeze: { name: '얼음', cls: 'freeze' } };
+const lobbySkillReadyAt = {};
 let lobbySkillTimer = null;
+function learnedLobbySkills(){
+  const sk = (lobbyPerks && lobbyPerks.skills) || { smash: { lv: 1, cooldownMs: 12000, mult: 6, rangeBonusPx: 40 } };
+  return Object.keys(LOBBY_SKILL_UI).filter(k => sk[k] && sk[k].lv > 0).map(k => ({ key: k, ...sk[k] }));
+}
 function showLobbySkill(on){
-  const btn = document.getElementById('lobbySkillBtn');
-  btn.classList.toggle('hidden', !on);
+  const box = document.getElementById('lobbySkills');
+  box.classList.toggle('hidden', !on);
   clearInterval(lobbySkillTimer);
-  lobbySkillTimer = on ? setInterval(renderLobbySkill, 200) : null;
-  if (on) renderLobbySkill();
+  lobbySkillTimer = null;
+  if (!on) return;
+  box.innerHTML = learnedLobbySkills().map(sk => `
+    <button class="lobby-skill-btn ${LOBBY_SKILL_UI[sk.key].cls}" data-lobby-skill="${sk.key}" aria-label="${LOBBY_SKILL_UI[sk.key].name}">
+      <span class="lsb-name">${LOBBY_SKILL_UI[sk.key].name}</span><span class="lsb-sub">${sk.mult ? `×${sk.mult}` : `${(sk.durMs / 1000).toFixed(1)}초`}</span><span class="lsb-cd"></span>
+    </button>`).join('');
+  lobbySkillTimer = setInterval(renderLobbySkill, 200);
+  renderLobbySkill();
+}
+// 스킬마다 닿는 거리 (화면 판단용, 서버와 같은 값)
+function lobbySkillReach(sk, target){
+  if (sk.key === 'smash') return (target === 'boss' ? lobbyTapRange(true) : lobbyTapRange(false)) + (sk.rangeBonusPx || 0);
+  return sk.radiusPx || 200;
+}
+function lobbySkillHasTarget(sk){
+  const me = lobbyPlayers.get(lobbyMe);
+  if (!me || !lobbyRaid) return false;
+  const mp = lobbyPosAt(me.motion);
+  if (lobbyDistPx(mp, lobbyPosAt(lobbyRaid.motion)) <= lobbySkillReach(sk, 'boss')) return true;
+  for (const m of (lobbyRaid.minions || new Map()).values()) {
+    if (lobbyDistPx(mp, lobbyPosAt(m.motion)) <= lobbySkillReach(sk, 'minion')) return true;
+  }
+  return false;
 }
 function renderLobbySkill(){
-  const left = Math.max(0, lobbySkillReadyAt - Date.now());
-  const btn = document.getElementById('lobbySkillBtn');
-  btn.classList.toggle('cooling', left > 0);
-  btn.style.setProperty('--cd', left > 0 ? String(left / (lobbyPerks.skillCooldownMs || 12000)) : '0');
-  document.getElementById('lobbySkillCd').textContent = left > 0 ? Math.ceil(left / 1000) : '';
-  // 사거리 안이면 빛남
-  const me = lobbyPlayers.get(lobbyMe);
-  const near = me && lobbyRaid && lobbyDistPx(lobbyPosAt(me.motion), lobbyPosAt(lobbyRaid.motion)) <= lobbyTapRange(true) + (lobbyPerks.skillRangeBonusPx || 0);
-  btn.classList.toggle('near', Boolean(near) && left === 0);
-}
-document.getElementById('lobbySkillBtn').addEventListener('click', () => {
-  if (!lobbyRaid || Date.now() < lobbySkillReadyAt) return;
-  const me = lobbyPlayers.get(lobbyMe);
-  if (!me) return;
-  const box = lobbyPosAt(lobbyRaid.motion);
-  if (lobbyDistPx(lobbyPosAt(me.motion), box) > lobbyTapRange(true) + (lobbyPerks.skillRangeBonusPx || 0)) {
-    showToast('거대 황금 상자에 더 가까이 가서 쓰십시오');
-    return;
+  for (const sk of learnedLobbySkills()) {
+    const btn = document.querySelector(`[data-lobby-skill="${sk.key}"]`);
+    if (!btn) continue;
+    const left = Math.max(0, (lobbySkillReadyAt[sk.key] || 0) - Date.now());
+    btn.classList.toggle('cooling', left > 0);
+    btn.style.setProperty('--cd', left > 0 ? String(left / sk.cooldownMs) : '0');
+    btn.querySelector('.lsb-cd').textContent = left > 0 ? Math.ceil(left / 1000) : '';
+    btn.classList.toggle('near', left === 0 && lobbySkillHasTarget(sk)); // 닿는 대상이 있으면 빛남
   }
-  lobbySend({ t: 'rskill' });
-  lobbySkillReadyAt = Date.now() + (lobbyPerks.skillCooldownMs || 12000);
-  renderLobbySkill();
+}
+document.getElementById('lobbySkills').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-lobby-skill]');
+  if (!btn || !lobbyRaid) return;
+  const key = btn.dataset.lobbySkill;
+  if (Date.now() < (lobbySkillReadyAt[key] || 0)) return;
+  const sk = learnedLobbySkills().find(x => x.key === key);
+  if (!sk || !lobbySkillHasTarget(sk)) { showToast('닿는 대상이 없습니다. 거대 상자나 미믹 가까이 가십시오'); return; }
+  lobbySend({ t: 'skill', key });
+  if (window.FX) FX.vibrate(30);
 });
 function updateLobbyRaidHud(){
   const hud = document.getElementById('lobbyRaidHud');
@@ -4518,14 +4755,19 @@ function updateLobbyRaidHud(){
   hud.classList.toggle('hurry', left <= 15);
   hud.querySelector(".lrh-party").textContent = `${lobbyRaid.party}명`;
   hud.querySelector('.lrh-mine').textContent = lobbyRaid.myDmg ? `내 피해 ${lobbyRaid.myDmg}` : '가서 연타!';
+  const n = lobbyRaid.minions ? lobbyRaid.minions.size : 0;
+  const guard = hud.querySelector('.lrh-guard');
+  guard.textContent = n > 0 ? `미믹 ${n}마리가 지키는 중 · 거대 상자 피해 절반` : '';
+  guard.classList.toggle('hidden', n === 0);
 }
 // 피해 숫자를 상자 위에 띄움 (내 것은 크게, 치명타는 노랗게)
-function showLobbyDamage(dmg, crit, mine, skill){
+function showLobbyDamage(dmg, crit, mine, skill, at){
   if (!lobbyRaid || !lobbyWorld) return;
-  const pos = lobbyPosAt(lobbyRaid.motion);
+  const pos = at || lobbyPosAt(lobbyRaid.motion);
   const el = document.createElement('div');
   el.className = `dmg-float${crit ? ' crit' : ''}${mine ? ' mine' : ''}${skill ? ' skill' : ''}`;
-  el.textContent = skill ? `강타! -${dmg}` : crit ? `치명타! -${dmg}` : `-${dmg}`;
+  const SKILL_WORD = { smash: '강타!', whirl: '회오리!' };
+  el.textContent = skill ? `${SKILL_WORD[skill] || '스킬!'} -${dmg}` : crit ? `치명타! -${dmg}` : `-${dmg}`;
   const jitter = (Math.random() - 0.5) * 60;
   el.style.transform = `translate3d(${pos.x * LOBBY_WORLD_W + jitter}px, ${pos.y * LOBBY_WORLD_H - 70}px, 0)`;
   lobbyWorld.appendChild(el);
@@ -4539,6 +4781,7 @@ function onLobbyRaidHit(msg){
   if (mine) lobbyRaid.myDmg += msg.dmg;
   // 다른 사람 피해 숫자는 너무 많아지지 않게 일부만
   if (mine || msg.crit || msg.skill || Math.random() < 0.5) showLobbyDamage(msg.dmg, msg.crit, mine, msg.skill);
+  lobbyRaid.guarded = msg.guarded;
   if (msg.skill && window.FX && mine) FX.vibrate(40);
   const body = lobbyRaid.el.querySelector('.lr-body');
   body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
@@ -4549,6 +4792,7 @@ function onLobbyRaidEnd(msg){
   const myDmg = lobbyRaid ? lobbyRaid.myDmg : 0;
   if (lobbyRaid) {
     const el = lobbyRaid.el;
+    if (lobbyRaid.minions) lobbyRaid.minions.forEach(m => m.el.remove());
     el.classList.add(msg.success ? 'opened' : 'escaped');
     lobbyRaid = null;
     setTimeout(() => el.remove(), 1400);
@@ -4637,7 +4881,8 @@ document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
     text: '· 화면을 누른 채 끌면 그 방향으로 걷습니다. 손을 떼면 멈춥니다. (PC는 방향키·WASD)\n'
       + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 톡톡 두드리면 보상을 받습니다.\n'
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
-      + '· 레이드 중에는 오른쪽 "강타" 버튼으로 큰 피해를 줍니다. (12초마다)\n'
+      + '· 레이드 때는 미믹(작은 상자)이 거대 상자를 지킵니다. 미믹이 남아 있으면 거대 상자 피해가 절반이니 먼저 잡으십시오.\n'
+      + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드 때 오른쪽 버튼으로 씁니다. 포인트는 초월하거나 신화 조각으로 얻습니다.\n'
       + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'
       + '· 초월할수록 이동 속도·사거리·피해가 오르고 캐릭터 효과가 화려해집니다.\n'
       + '· 💬 채팅은 ▾ 로 접고 ▴ 로 펼칩니다.',
@@ -5104,7 +5349,7 @@ renderPushState();
 
 // 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
 // 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
-const OVERLAY_TAP_CLOSE = ['mythicInfoOverlay', 'buyBoxOverlay', 'missionOverlay', 'raceInfoOverlay', 'feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
+const OVERLAY_TAP_CLOSE = ['skillTreeOverlay', 'mythicInfoOverlay', 'buyBoxOverlay', 'missionOverlay', 'raceInfoOverlay', 'feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
 document.addEventListener('click', (e) => {
   const overlay = e.target;
   if (overlay.classList && overlay.classList.contains('info-overlay') && OVERLAY_TAP_CLOSE.includes(overlay.id)) {
@@ -5248,6 +5493,19 @@ document.getElementById('rateNoBtn').addEventListener('click', () => {
   setTimeout(() => document.getElementById('feedbackText').focus(), 50);
 });
 document.getElementById('rateLaterBtn').addEventListener('click', () => document.getElementById('rateOverlay').classList.remove('show'));
+
+// 친구 초대: 비공개 테스트 링크 두 개 (① 구글 그룹 가입 → ② 테스터 참여). docs/PLAY_STORE.md 5번
+const INVITE_TEXT = `시간의 상자를 같이 해요! 상자를 두드려 신화 100종을 모으는 게임입니다.\n`
+  + `① 테스터 그룹 가입: https://groups.google.com/g/lapirus-testers\n`
+  + `② 테스터 참여 후 설치: https://play.google.com/apps/testing/${APP_PACKAGE}`;
+document.getElementById('inviteBtn').addEventListener('click', async () => {
+  settingsOverlay.classList.remove('show');
+  try {
+    if (navigator.share) { await navigator.share({ title: '시간의 상자', text: INVITE_TEXT }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(INVITE_TEXT); showToast('초대 문구를 복사했습니다. 메신저에 붙여 넣어 보내십시오.'); }
+  catch (e) { askConfirm({ title: '친구 초대', text: INVITE_TEXT, ok: '확인', cancel: null }); }
+});
 
 document.getElementById('openFeedbackBtn').addEventListener('click', () => {
   settingsOverlay.classList.remove('show');

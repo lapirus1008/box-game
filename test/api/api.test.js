@@ -476,3 +476,60 @@ test('돌아온 선물: 2일 넘게 쉬었다 오면 상자 30개를 열어 주�
   const again = await api('GET', '/box/status', u.token);
   assert.equal(again.data.comeback, null);
 });
+
+test('매크로 감지: 바로 막지 않고 진행, 3분 뒤 감지 시점으로 되돌리고 경고', async () => {
+  const u = await newUser();
+  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '10 minutes', tap_guard = '{}'::jsonb");
+  const robotic = { n: 9, mean: 100, sd: 1 };
+  for (let i = 0; i < 4; i++) {
+    const r = await api('POST', '/box/tap', u.token, { taps: 10, iv: robotic });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.ok(!r.data.tapWarning, '바로 막지 않음');
+  }
+  let c = await claim(u.id, 'record');
+  assert.ok(c.tap_guard.flaggedAt, '감지됨');
+  // 감지 뒤에 얻은 상자 (게이지 20번 = 상자 1개)
+  await setClaim(u.id, 'record', "box_charges = 5, last_charge_calculated_at = NOW()");
+  const got = await api('POST', '/box/tap', u.token, { taps: 5, iv: robotic });
+  assert.equal(got.data.quantity, 5);
+  const itemsBefore = (await pool.query("SELECT COALESCE(SUM(count),0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'record'", [u.id])).rows[0].n;
+  c = await claim(u.id, 'record');
+  const ledgerBoxes = c.tap_guard.ledger.boxes;
+  assert.ok(ledgerBoxes >= 5);
+  // 3분이 지난 것으로 → 다음 두드리기에서 되돌림 + 경고
+  await pool.query(`UPDATE box_claims SET tap_guard = jsonb_set(tap_guard, '{flaggedAt}', to_jsonb((extract(epoch from now()) * 1000 - 200000)::bigint)) WHERE user_id = $1 AND mode = 'record'`, [u.id]);
+  const w = await api('POST', '/box/tap', u.token, { taps: 1, iv: { n: 0 } });
+  assert.ok(w.data.tapWarning, JSON.stringify(w.data));
+  assert.equal(w.data.tapWarning.boxes, ledgerBoxes);
+  const itemsAfter = (await pool.query("SELECT COALESCE(SUM(count),0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'record'", [u.id])).rows[0].n;
+  assert.equal(itemsBefore - itemsAfter, ledgerBoxes);
+  c = await claim(u.id, 'record');
+  assert.equal(c.tap_guard.warns, 1);
+  assert.ok(!c.tap_guard.flaggedAt);
+});
+
+test('광장 스킬: 포인트로 배우고, 모자라면 거절, 조각으로 포인트 사기, 되돌리기', async () => {
+  const u = await newUser();
+  let r = await api('GET', '/skills', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.points.total, 1);
+  assert.equal(r.data.skills.find(s => s.key === 'smash').level, 1, '강타는 처음부터 1');
+  r = await api('POST', '/skills/learn', u.token, { key: 'whirl' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.points.free, 0);
+  assert.equal((await api('POST', '/skills/learn', u.token, { key: 'freeze' })).status, 400, '포인트 없음');
+  // 조각(수집모드)으로 포인트 사기: 100개
+  assert.equal((await api('POST', '/skills/buy-point', u.token)).status, 400, '조각 없음');
+  await setClaim(u.id, 'collection', 'mythic_shards = 150');
+  r = await api('POST', '/skills/buy-point', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.points.total, 2);
+  assert.equal(r.data.shards, 50);
+  assert.equal((await claim(u.id, 'collection')).mythic_shards, 50);
+  r = await api('POST', '/skills/learn', u.token, { key: 'freeze' });
+  assert.equal(r.status, 200);
+  r = await api('POST', '/skills/reset', u.token);
+  assert.equal(r.data.points.free, 2);
+  assert.equal(r.data.skills.find(s => s.key === 'whirl').level, 0);
+  assert.equal((await api('POST', '/skills/learn', u.token, { key: 'nope' })).status, 400);
+});

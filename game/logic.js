@@ -71,13 +71,14 @@ function getSeasonDexItems(rotation) {
 // (시즌 신화 묶음, 행운 보너스%)별 뽑기 풀. 상자에서는 일반~전설 + 이번 시즌 신화 10종만 나옵니다.
 // 행운은 희귀 이상 아이템의 weight를 그만큼 키웁니다. (조합별로 한 번만 계산)
 const poolCache = new Map();
-function getBoxPool(luckPercent = 0, rotation = 0) {
-  const cacheKey = `${rotation}:${luckPercent}`;
+// mythicX: 신화 확률 배율 (주간 이벤트 "신화 사냥" = 2)
+function getBoxPool(luckPercent = 0, rotation = 0, mythicX = 1) {
+  const cacheKey = `${rotation}:${luckPercent}:${mythicX}`;
   if (!poolCache.has(cacheKey)) {
     const multiplier = 100 + luckPercent;
     poolCache.set(cacheKey, getSeasonDexItems(rotation).map(t => ({
       treasure: t,
-      weight: t.rarity === 'common' ? t.weight : t.weight * multiplier / 100,
+      weight: t.rarity === 'common' ? t.weight : t.weight * multiplier / 100 * (t.rarity === 'mythic' ? mythicX : 1),
     })));
   }
   return poolCache.get(cacheKey);
@@ -104,8 +105,8 @@ function pickPityMythic(rotation, have) {
 
 // 상자 뽑기에 필요한 조건 묶음
 // { luckPercent, pityLimit, rotation(이번 시즌 신화 묶음), have(가져본 적 있는 신화 key Set) }
-function makeRollContext({ luckPercent = 0, pityLimit = MYTHIC_PITY_LIMIT, rotation = 0, have = new Set() } = {}) {
-  return { luckPercent, pityLimit, rotation, have };
+function makeRollContext({ luckPercent = 0, pityLimit = MYTHIC_PITY_LIMIT, rotation = 0, have = new Set(), mythicX = 1 } = {}) {
+  return { luckPercent, pityLimit, rotation, have, mythicX };
 }
 
 // 상자 하나를 뽑되, 천장 카운터를 반영합니다.
@@ -114,7 +115,7 @@ function rollWithPity(pity, ctx = makeRollContext()) {
   if (pity + 1 >= ctx.pityLimit) {
     return { treasure: pickPityMythic(ctx.rotation, ctx.have), pity: 0, guaranteed: true };
   }
-  const treasure = pickWeighted(getBoxPool(ctx.luckPercent, ctx.rotation));
+  const treasure = pickWeighted(getBoxPool(ctx.luckPercent, ctx.rotation, ctx.mythicX || 1));
   return { treasure, pity: treasure.rarity === 'mythic' ? 0 : pity + 1, guaranteed: false };
 }
 
@@ -368,8 +369,9 @@ function getClaimStats(claim, owned = {}) {
     // 신화를 아직 한 번도 못 얻었으면 첫 신화 천장(150)
     pityLimit: (Number((claim.lifetime_stats || {}).mythic) || 0) === 0
       ? FIRST_MYTHIC_PITY_LIMIT
-      : Math.max(300, MYTHIC_PITY_LIMIT - effects.pity),
-    goldenBonusPercent: effects.golden,
+      : Math.round(Math.max(300, MYTHIC_PITY_LIMIT - effects.pity) * (claim.active_event === 'mythicHunt' ? 0.8 : 1)),
+    mythicRateX: claim.active_event === 'mythicHunt' ? 2 : 1,
+    goldenBonusPercent: effects.golden + (claim.active_event === 'goldenFest' ? 100 : 0),
     boxDiscountPercent: effects.boxDiscount,
     mythicIncomePercent: effects.incomePercent,
     // 수입 배율 세 번째 항목: 아이템 효과(전체 수입 +%) + 오늘의 규칙
