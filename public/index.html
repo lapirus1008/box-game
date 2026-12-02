@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202c">
+<link rel="stylesheet" href="style.css?v=20261202d">
 </head>
 <body>
 
@@ -97,6 +97,7 @@
       <button class="settings-item" id="fxVibrateBtn" aria-pressed="true">📲 진동<small id="fxVibrateState">켜짐 · 높은 등급을 얻을 때 진동</small></button>
       <button class="settings-item" id="openGuideBtn">📘 게임 가이드<small>처음 하는 분을 위한 화면 안내 다시 보기</small></button>
       <button class="settings-item install-item hidden" id="installAppBtn">📲 앱으로 설치<small>홈 화면 아이콘 · 전체 화면 실행</small></button>
+      <button class="settings-item" id="openFeedbackBtn">💬 의견 보내기<small>불편한 점·버그·바라는 점을 운영자에게 바로 보내기</small></button>
       <button class="settings-item record-only" id="resetRunBtn">🔄 초심으로 돌아가기<small>이번 판을 처음부터 다시 시작</small></button>
       <p class="settings-group">채팅</p>
       <button class="settings-item" id="chatFilterBtn" aria-pressed="true">🚫 욕설 가리기<small id="chatFilterState">켜짐</small></button>
@@ -255,6 +256,17 @@
 </div>
 
 <!-- 계정 삭제 -->
+<div id="feedbackOverlay" class="info-overlay">
+  <div class="away-card email-card">
+    <p class="away-eyebrow">💬 의견 보내기</p>
+    <p class="forgot-desc">불편한 점, 버그, 바라는 점을 자유롭게 적어 주십시오.<br>운영자가 직접 읽습니다.</p>
+    <textarea id="feedbackText" maxlength="1000" rows="6" placeholder="예: 강화 화면에서 버튼이 안 눌립니다"></textarea>
+    <small class="field-hint" id="feedbackCount">0 / 1000</small>
+    <button class="btn-primary" id="feedbackSendBtn">보내기</button>
+    <button id="feedbackCloseBtn">닫기</button>
+  </div>
+</div>
+
 <div id="guestSaveOverlay" class="info-overlay">
   <div class="away-card email-card">
     <p class="away-eyebrow">💾 계정 저장</p>
@@ -710,11 +722,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202c"></script>
-<script src="profanity.js?v=20261202c"></script>
-<script src="fx.js?v=20261202c"></script>
-<script src="icons.js?v=20261202c"></script>
-<script src="app.js?v=20261202c"></script>
+<script src="art/manifest.js?v=20261202d"></script>
+<script src="profanity.js?v=20261202d"></script>
+<script src="fx.js?v=20261202d"></script>
+<script src="icons.js?v=20261202d"></script>
+<script src="app.js?v=20261202d"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

@@ -320,3 +320,12 @@ test('게스트: 계정 삭제는 비밀번호 없이 (게스트만)', async () 
   const u = await newUser();
   assert.equal((await api('POST', '/auth/guest/delete', u.token)).status, 400, '일반 계정은 이 경로로 삭제 불가');
 });
+
+test('의견 보내기: 저장되고 하루 5번까지', async () => {
+  const u = await newUser();
+  assert.equal((await api('POST', '/feedback', u.token, { message: ' ' })).status, 400);
+  for (let i = 0; i < 5; i++) assert.equal((await api('POST', '/feedback', u.token, { message: `강화 버튼이 안 눌립니다 ${i}`, appVersion: 'test' })).status, 200);
+  assert.equal((await api('POST', '/feedback', u.token, { message: '여섯 번째' })).status, 429);
+  const r = await pool.query('SELECT COUNT(*)::int AS n FROM feedback WHERE user_id = $1', [u.id]);
+  assert.equal(r.rows[0].n, 5);
+});

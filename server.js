@@ -90,6 +90,9 @@ app.use('/api/social', boxLimiter, socialRoutes);
 // 푸시 알림 구독 (창고 가득 · 상자 가득 · 레이드)
 app.use('/api/push', boxLimiter, require('./routes/push'));
 
+// 게임 안 의견 보내기 (운영자 메일로)
+app.use('/api/feedback', boxLimiter, require('./routes/feedback'));
+
 // 운영자 처리 화면 (운영 검토 메일의 버튼 · 서명 링크로만 동작)
 app.use('/api/admin', require('./routes/admin'));
 

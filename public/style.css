@@ -2629,3 +2629,7 @@ body.in-game > .card:not(#lobbyScreen){
 .guest-divider{ display:flex; align-items:center; gap:10px; margin:16px 0 4px; font-size:12px; color:var(--ink-dim); }
 .guest-divider::before, .guest-divider::after{ content:''; flex:1; height:1px; background:#2C3F6B; }
 #guestSaveOverlay button{ margin-top:8px; }
+/* 의견 보내기 */
+#feedbackText{ width:100%; padding:12px 14px; border-radius:10px; border:1px solid #2C3F6B; background:var(--bg); color:var(--ink); font-family:inherit; font-size:14px; line-height:1.5; resize:vertical; }
+#feedbackOverlay .field-hint{ display:block; text-align:right; margin:4px 0 10px; }
+#feedbackOverlay button{ margin-bottom:8px; }
