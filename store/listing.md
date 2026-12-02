@@ -71,5 +71,5 @@ Play Console → **스토어 등록정보 → 기본 스토어 등록정보**에
 ## 그래픽 (이 폴더에 있음)
 - 앱 아이콘 512×512: `store/icon-512.png`
 - 그래픽 이미지 1024×500: `store/feature-graphic.png`
-- 휴대전화 스크린샷 1080×1920: `store/screenshots/1-main.png` ~ `6-enhance.png`
+- 휴대전화 스크린샷 1080×1920: `store/screenshots/1-main.png` ~ `7-bag.png` (7장: 홈·신화·도감·광장·강화·출석·가방). 다시 만들기: `scripts/store-screenshots.js` 맨 위 안내
   (1 홈 · 2 신화 획득 · 3 신화 도감 · 4 가방 · 5 광장 · 6 상자 강화)

@@ -95,7 +95,7 @@
   - [ ] 앱(TWA)에서 알림이 안 뜨면: PWABuilder로 .aab 다시 만들 때 Notification delegation 켜기 → Version code +1 업로드 (docs/PLAY_STORE.md 7번)
   - [ ] 사용자: 플레이 콘솔 데이터 보안 → "기기 또는 기타 ID"(알림 구독) 수집·앱 기능·공유 안 함 추가
 - [x] 스토어 설명(`store/listing.md`) 합쇼체로 변경 + 새 기능(출석·연출·욕설 필터·기록모드 공정성) 반영 (2026-12-01). [ ] 사용자: 콘솔에 붙여 넣기
-  - [ ] 스토어 스크린샷이 예전 화면(이모지·CSS 상자) — 새 화면으로 다시 찍을지 결정 (`scripts/render-store-assets.js`)
+  - [x] 스토어 스크린샷 새로 만듦 (7장, `scripts/store-screenshots.js`) → Play Console 휴대전화 스크린샷에 7장 올리기는 사용자 할 일
 
 ## 나중에 점검할 것
 - **운영 DB 칸 형식이 섞여 있음** (2026-12-01 백업으로 확인): `box_claims.user_id`·`last_opened_at`, `users.created_at`이 text.

@@ -45,7 +45,8 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── retention-report.js    재미 지표 (잔존율·진행 도달률, 주간 백업 때 자동 출력)
 │   ├── economy-report.js      경제 밸런스 표 (분당 수입 대비 가격·보상, 주간 백업 때 자동 출력)
 │   ├── bump-version.js        화면 버전 올리기 (index.html ?v= · version.json · sw.js)
-│   └── render-store-assets.js 앱 아이콘 PNG · 스토어 그래픽 생성 (Playwright 필요)
+│   ├── render-store-assets.js 앱 아이콘 PNG · 스토어 그래픽 생성 (Playwright 필요)
+│   └── store-screenshots.js   스토어 스크린샷 7장 (로컬 서버 + 꾸민 데모 계정, Playwright 필요)
 ├── store/                     플레이스토어 등록 자료 (아이콘·그래픽·스크린샷·설명 문구)
 ├── docs/PLAY_STORE.md         플레이스토어 출시 가이드 · 배포 운영(7번)
 ├── test/unit/                 게임 계산 시험 (DB 없이)  npm run test:unit
