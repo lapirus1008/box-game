@@ -24,6 +24,7 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── push.js                푸시 알림 보내기 (창고·상자 가득 예약 · 레이드), VAPID 키 관리
 │   ├── moderation.js          욕설 감지 기록 · 제재 추천 · 운영자 메일 · 채팅 제한
 │   └── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
+├── routes/feedback.js         게임 안 의견 보내기 (운영자 메일)
 ├── routes/push.js             푸시 알림 구독 API
 ├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)
 ├── migrations/
@@ -41,6 +42,7 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
 │   ├── process_art.py         받은 AI 그림 → 배경 지우기·크기 맞추기·WebP → public/art/ + manifest.js
 │   ├── check-emoji.js         화면에 나갈 이모지가 icons.js에 모두 등록됐는지 검사
+│   ├── retention-report.js    재미 지표 (잔존율·진행 도달률, 주간 백업 때 자동 출력)
 │   ├── economy-report.js      경제 밸런스 표 (분당 수입 대비 가격·보상, 주간 백업 때 자동 출력)
 │   ├── bump-version.js        화면 버전 올리기 (index.html ?v= · version.json · sw.js)
 │   └── render-store-assets.js 앱 아이콘 PNG · 스토어 그래픽 생성 (Playwright 필요)

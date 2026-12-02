@@ -4552,7 +4552,7 @@ renderPushState();
 
 // 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
 // 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
-const OVERLAY_TAP_CLOSE = ['settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
+const OVERLAY_TAP_CLOSE = ['feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
 document.addEventListener('click', (e) => {
   const overlay = e.target;
   if (overlay.classList && overlay.classList.contains('info-overlay') && OVERLAY_TAP_CLOSE.includes(overlay.id)) {
@@ -4657,5 +4657,40 @@ document.getElementById('guestSaveForm').addEventListener('submit', async (e) =>
     errorEl.style.display = 'block';
   } finally {
     btn.disabled = false;
+  }
+});
+
+// -------------------------------
+// 의견 보내기 (routes/feedback.js → 운영자 메일)
+// -------------------------------
+document.getElementById('openFeedbackBtn').addEventListener('click', () => {
+  settingsOverlay.classList.remove('show');
+  document.getElementById('feedbackOverlay').classList.add('show');
+  setTimeout(() => document.getElementById('feedbackText').focus(), 50);
+});
+document.getElementById('feedbackCloseBtn').addEventListener('click', () => document.getElementById('feedbackOverlay').classList.remove('show'));
+document.getElementById('feedbackText').addEventListener('input', function(){
+  document.getElementById('feedbackCount').textContent = `${[...this.value].length} / 1000`;
+});
+document.getElementById('feedbackSendBtn').addEventListener('click', async function(){
+  const box = document.getElementById('feedbackText');
+  if (box.value.trim().length < 2) { showToast('내용을 입력해 주십시오.', true); return; }
+  this.disabled = true;
+  try {
+    const res = await authFetch('/api/feedback', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: box.value, appVersion: APP_VERSION }),
+    });
+    const data = await res.json();
+    showToast(data.message, !res.ok);
+    if (res.ok) {
+      box.value = '';
+      document.getElementById('feedbackCount').textContent = '0 / 1000';
+      document.getElementById('feedbackOverlay').classList.remove('show');
+    }
+  } catch (err) {
+    showToast('서버에 연결할 수 없습니다.', true);
+  } finally {
+    this.disabled = false;
   }
 });
