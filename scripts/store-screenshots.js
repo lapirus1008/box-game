@@ -60,6 +60,8 @@ async function main() {
     if (await skip.count() && await skip.first().isVisible()) await skip.first().click();
     await p.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.classList.remove('show'); const c = document.getElementById('tapCoach'); if (c) c.classList.add('hidden'); });
   };
+  // 처음 온 사람 안내(말풍선·첫 상자 안내)는 찍지 않음
+  await p.evaluate(() => localStorage.setItem(`boxGameTapCoach:${currentUser.id}`, '1'));
   await clean();
   const raw = {};
   const tab = async (name) => { await p.evaluate(n => document.querySelector(`.tab-item[data-tab="${n}"]`).click(), name); await p.waitForTimeout(1200); await clean(); };
