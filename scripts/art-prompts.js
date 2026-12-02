@@ -88,6 +88,12 @@ const UI_SHEETS = [
     ['-', '(비움)', 'leave this quadrant empty'],
     ['-', '(비움)', 'leave this quadrant empty'],
   ] },
+  { id: 'U12', note: '광장 스킬 버튼 (강타 · 회오리 · 얼음 결박 · 질주)', cells: [
+    ['ui/skill_smash', '강타', 'a heavy golden war hammer striking down with a bright orange impact burst'],
+    ['ui/skill_whirl', '회오리', 'a swirling cyan tornado whirlwind'],
+    ['ui/skill_freeze', '얼음 결박', 'a pale blue ice crystal snowflake with frosty shards'],
+    ['ui/skill_haste', '질주', 'a winged golden boot'],
+  ] },
 ];
 
 // ---------- 홈 화면 큰 상자 (한 장에 같은 상자의 상태 3가지) ----------
@@ -125,6 +131,12 @@ const LOBBY_SHEETS = [
     ['lobby/rock', '바위', 'a grey boulder with a little moss'],
     ['lobby/sunflower', '해바라기', 'a tall sunflower'],
     ['-', '(비움)', 'leave this quadrant empty'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+  ] },
+  { id: 'L05', note: '광장 황금 상자 · 레이드 (거대 황금 상자 · 미믹)', cells: [
+    ['lobby/golden_box', '황금 상자 (돌아다님)', 'a small cute shining golden treasure chest with silver bands and a red jewel lock, little sparkles on it'],
+    ['lobby/raid_boss', '거대 황금 상자 (레이드)', 'a huge ornate golden treasure chest boss with a small crown on the lid, glowing red jewel eyes on the front, big and imposing but cute'],
+    ['lobby/mimic', '미믹 (거대 상자를 지키는 작은 상자)', 'a small purple wooden mimic treasure chest monster with the lid slightly open showing cartoon teeth and a playful tongue, two round eyes, mischievous and cute'],
     ['-', '(비움)', 'leave this quadrant empty'],
   ] },
 ];

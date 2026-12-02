@@ -5,7 +5,7 @@
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
 
-## 지금 할 일 (완료 166 / 전체 169)
+## 지금 할 일 (완료 169 / 전체 176)
 
 ### 1. 다시 첨부할 것: 없음
 
@@ -14,7 +14,7 @@
 
 ### 3. 남은 것
 
-- UI·광장 묶음: `C01` (아래 1·2장의 프롬프트)
+- UI·광장 묶음: `U12` · `L05` (아래 1·2장의 프롬프트)
 - 일반~전설 아이템: 모두 완료
 - 신화 아이템 0종: 한 장에 4종 묶음  (아래 4장)
 
@@ -23,8 +23,8 @@
 
 | 순서 | 묶음 | 개수 | 방식 |
 |---|---|---|---|
-| 1 | UI 아이콘 `U01`~`U11` | 41종 | 한 장에 4종 (2×2) |
-| 2 | 광장 소품 `L01`~`L04` | 14종 | 한 장에 4종 (2×2) |
+| 1 | UI 아이콘 `U01`~`U11` | 45종 | 한 장에 4종 (2×2) |
+| 2 | 광장 소품 `L01`~`L04` | 17종 | 한 장에 4종 (2×2) |
 | 2-1 | 홈 화면 큰 상자 `C01` | 3종 | 같은 상자 3가지 상태를 한 장에 |
 | 3 | 일반~전설 아이템 | 11종 | 1종씩, 4가지 버전 중 고르기 |
 | 4 | 신화 아이템 (테마별) | 100종 | 한 장에 4종 `M01`~`M29` (또는 1종씩) |
@@ -205,6 +205,19 @@ A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fan
 A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a swirling dark navy void portal with cyan light at its edge. Top-right: leave this quadrant empty. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
 ```
 
+### U12 · 광장 스킬 버튼 (강타 · 회오리 · 얼음 결박 · 질주)
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `ui/skill_smash` | 강타 |
+| 오른쪽 위 | `ui/skill_whirl` | 회오리 |
+| 왼쪽 아래 | `ui/skill_freeze` | 얼음 결박 |
+| 오른쪽 아래 | `ui/skill_haste` | 질주 |
+
+```
+A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a heavy golden war hammer striking down with a bright orange impact burst. Top-right: a swirling cyan tornado whirlwind. Bottom-left: a pale blue ice crystal snowflake with frosty shards. Bottom-right: a winged golden boot.
+```
+
 ## 2. 광장 소품
 
 ### L01 · 광장 가운데 · 연못
@@ -257,6 +270,19 @@ A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top
 
 ```
 A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure magenta (#FF00FF) background. Top-left: a grey boulder with a little moss. Top-right: a tall sunflower. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
+### L05 · 광장 황금 상자 · 레이드 (거대 황금 상자 · 미믹)
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `lobby/golden_box` | 황금 상자 (돌아다님) |
+| 오른쪽 위 | `lobby/raid_boss` | 거대 황금 상자 (레이드) |
+| 왼쪽 아래 | `lobby/mimic` | 미믹 (거대 상자를 지키는 작은 상자) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a small cute shining golden treasure chest with silver bands and a red jewel lock, little sparkles on it. Top-right: a huge ornate golden treasure chest boss with a small crown on the lid, glowing red jewel eyes on the front, big and imposing but cute. Bottom-left: a small purple wooden mimic treasure chest monster with the lid slightly open showing cartoon teeth and a playful tongue, two round eyes, mischievous and cute. Bottom-right: leave this quadrant empty.
 ```
 
 ## 2-1. 홈 화면 큰 상자
