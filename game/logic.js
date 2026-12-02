@@ -276,7 +276,7 @@ function describeUpgradeEffect(key, level) {
   switch (key) {
     case 'income':      return `수입 +${level * INCOME_BONUS_PERCENT_PER_LEVEL}%`;
     case 'chargeSpeed': return `충전 ${getChargeIntervalMs(level) / 1000}초마다`;
-    case 'capacity':    return `보관 시간 ${formatHours(getStorageMs(level))}`;
+    case 'capacity':    return `최대 ${formatHours(getStorageMs(level))}`;
     case 'luck':        return `희귀 이상 등장률 +${level * LUCK_PERCENT_PER_LEVEL}%`;
     case 'research':    return `전체 수입 +${level * RESEARCH_INCOME_PERCENT_PER_LEVEL}%`;
     default:            return '';

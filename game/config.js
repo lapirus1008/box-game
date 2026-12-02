@@ -177,9 +177,11 @@ const STORAGE_MS_PER_LEVEL = HOUR_MS;       // 창고 레벨당 +1시간
 // key는 API와 화면에서, column은 box_claims 테이블에서 쓰입니다.
 const UPGRADES = [
   { key: 'income',      column: 'upgrade_income',       name: '수입 증가', emoji: '💰', baseCost: 500,  maxLevel: 30 },
-  { key: 'chargeSpeed', column: 'upgrade_charge_speed', name: '충전 가속', emoji: '⚡', baseCost: 1000,
+  { key: 'chargeSpeed', column: 'upgrade_charge_speed', name: '충전 가속', emoji: '⚡', baseCost: 1000, hint: '상자가 저절로 쌓이는 간격',
     maxLevel: (CHARGE_INTERVAL_MS - MIN_CHARGE_INTERVAL_MS) / CHARGE_SPEED_MS_PER_LEVEL },
-  { key: 'capacity',    column: 'upgrade_capacity',     name: '창고',      emoji: '📦', baseCost: 800,  maxLevel: 20 },
+  // hint: 강화 화면에서 이름 아래 한 줄 설명
+  { key: 'capacity',    column: 'upgrade_capacity',     name: '창고',      emoji: '📦', baseCost: 800,  maxLevel: 20,
+    hint: '접속하지 않은 동안 골드·상자가 쌓이는 최대 시간. 자리 비움 자동 개봉도 이 시간까지' },
   { key: 'luck',        column: 'upgrade_luck',         name: '행운',      emoji: '🍀', baseCost: 2000, maxLevel: 10 },
   // 수집모드 전용 골드 사용처: 도감을 다 채운 뒤 쌓이는 수십억~수백억 골드를 꾸준히 쓰는 장기 강화.
   // 레벨마다 가격이 ×1.25씩 올라서(10억 → Lv.20 약 870억 → Lv.40 약 7.5조) 사실상 끝이 없습니다.
