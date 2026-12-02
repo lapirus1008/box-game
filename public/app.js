@@ -3555,6 +3555,7 @@ function lobbyConnect(){
   };
 }
 function lobbyDisconnect(){
+  resetLobbySteering();
   lobbyWanted = false;
   lobbyRoomNo = null;
   lobbyRoomsBtn.classList.add('hidden');
@@ -3652,6 +3653,7 @@ function handleLobbyMessage(msg){
     setLobbyRoomsOpen(false);
     if (msg.world) { LOBBY_WORLD_W = msg.world.w; LOBBY_WORLD_H = msg.world.h; LOBBY_WALK_PX_PER_SEC = msg.world.speed; }
     clearLobbyStage();
+    resetLobbySteering();
     buildLobbyWorld();
     msg.players.forEach(addLobbyPlayer);
     const me = lobbyPlayers.get(lobbyMe);
@@ -3664,6 +3666,7 @@ function handleLobbyMessage(msg){
     if (msg.raid) addLobbyRaid(msg.raid);
     lobbyNearTimer = setInterval(updateLobbyGoldenHint, 250);
     updateLobbyCount();
+    showLobbyMoveHint(); // 처음 한 번 "끌어서 움직이기"
   } else if (msg.t === 'join') {
     addLobbyPlayer(msg.p);
     updateLobbyCount();
@@ -3808,18 +3811,162 @@ function walkLobbyPlayer(id, x, y, durOverride){
   return durationMs;
 }
 
-// 바닥을 누르면 그 자리로 걸어가고, 누른 곳에 표시가 남습니다.
+// ── 이동: 바닥을 누른 채 끌면(드래그) 그 방향으로 걷습니다 (가상 조이스틱). 손을 떼면 멈춤 ──
+// 누른 자리에 조이스틱이 나타나고, 끄는 방향·거리에 따라 걷습니다. 짧게 누르기(탭)는 다른 사람 · 상자 누르기용으로 남겨 둡니다.
+// PC: 방향키 · WASD 로도 걷습니다.
+const LOBBY_STICK_RADIUS = 46;       // 손잡이가 움직이는 최대 반지름(px)
+const LOBBY_STICK_DEAD = 0.18;       // 이보다 조금 끌면 멈춤
+const LOBBY_STEER_MS = 150;          // 이 간격으로 방향을 서버에 보냄 (서버 이동 간격 0.12초보다 조금 길게)
+const LOBBY_STEER_AHEAD_SEC = 0.45;  // 그 방향으로 이만큼 앞을 목표로 (계속 고쳐서 부드럽게)
+let lobbyStick = null;               // { id, x0, y0, dx, dy, el, dragged }
+let lobbySteerTimer = null;
+const lobbyKeys = new Set();
+
+function lobbySteerDir(){
+  if (lobbyStick && lobbyStick.dragged) {
+    const len = Math.hypot(lobbyStick.dx, lobbyStick.dy);
+    const mag = Math.min(1, len / LOBBY_STICK_RADIUS);
+    if (mag < LOBBY_STICK_DEAD) return null;
+    return { x: lobbyStick.dx / len, y: lobbyStick.dy / len, mag };
+  }
+  let x = 0, y = 0;
+  if (lobbyKeys.has('left')) x -= 1;
+  if (lobbyKeys.has('right')) x += 1;
+  if (lobbyKeys.has('up')) y -= 1;
+  if (lobbyKeys.has('down')) y += 1;
+  if (!x && !y) return null;
+  const len = Math.hypot(x, y);
+  return { x: x / len, y: y / len, mag: 1 };
+}
+function lobbySteerTick(){
+  const me = lobbyPlayers.get(lobbyMe);
+  const dir = lobbySteerDir();
+  if (!me || !lobbyWorld) return;
+  if (!dir) { lobbyStopWalking(); return; }
+  const cur = lobbyPosAt(me.motion);
+  const speed = me.p.speed || LOBBY_WALK_PX_PER_SEC;
+  const ahead = speed * LOBBY_STEER_AHEAD_SEC * Math.max(0.5, dir.mag);
+  const x = Math.min(LOBBY_WALK.maxX, Math.max(LOBBY_WALK.minX, cur.x + dir.x * ahead / LOBBY_WORLD_W));
+  const y = Math.min(LOBBY_WALK.maxY, Math.max(LOBBY_WALK.minY, cur.y + dir.y * ahead / LOBBY_WORLD_H));
+  walkLobbyPlayer(lobbyMe, x, y);
+  lobbySend({ t: 'move', x, y });
+}
+function lobbyStartSteering(){
+  if (lobbySteerTimer) return;
+  lobbySteerTick();
+  lobbySteerTimer = setInterval(lobbySteerTick, LOBBY_STEER_MS);
+}
+// 손을 떼면 지금 자리에 멈춥니다
+function lobbyStopWalking(){
+  clearInterval(lobbySteerTimer);
+  lobbySteerTimer = null;
+  const me = lobbyPlayers.get(lobbyMe);
+  if (!me || !me.motion.dur) return;
+  const cur = lobbyPosAt(me.motion);
+  if (performance.now() >= me.motion.t0 + me.motion.dur) return; // 이미 멈춰 있음
+  walkLobbyPlayer(lobbyMe, cur.x, cur.y, 0);
+  lobbySend({ t: 'move', x: cur.x, y: cur.y });
+}
+
+lobbyStage.addEventListener('pointerdown', (e) => {
+  if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
+  if (e.button > 0) return;
+  if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result, .lobby-player:not(.me)')) return; // 상자·사람 누르기는 따로
+  const rect = lobbyStage.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'lobby-stick';
+  el.innerHTML = '<span class="ls-knob"></span>';
+  el.style.left = `${e.clientX - rect.left}px`;
+  el.style.top = `${e.clientY - rect.top}px`;
+  lobbyStage.appendChild(el);
+  lobbyStick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, el, dragged: false };
+  try { lobbyStage.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+});
+lobbyStage.addEventListener('pointermove', (e) => {
+  if (!lobbyStick || e.pointerId !== lobbyStick.id) return;
+  let dx = e.clientX - lobbyStick.x0;
+  let dy = e.clientY - lobbyStick.y0;
+  const len = Math.hypot(dx, dy);
+  if (!lobbyStick.dragged && len < 8) return; // 살짝 흔들린 건 탭으로
+  if (!lobbyStick.dragged) { lobbyStick.dragged = true; lobbyStick.el.classList.add('active'); hideLobbyMoveHint(); }
+  lobbyStick.dx = dx;
+  lobbyStick.dy = dy;
+  if (len > LOBBY_STICK_RADIUS) { dx = dx / len * LOBBY_STICK_RADIUS; dy = dy / len * LOBBY_STICK_RADIUS; }
+  lobbyStick.el.firstChild.style.transform = `translate(${dx}px, ${dy}px)`;
+  lobbyStartSteering();
+});
+function lobbyEndStick(e){
+  if (!lobbyStick || (e && e.pointerId !== lobbyStick.id)) return;
+  const wasDrag = lobbyStick.dragged;
+  lobbyStick.el.remove();
+  lobbyStick = null;
+  if (!wasDrag) return;
+  if (!lobbySteerDir()) lobbyStopWalking(); // 방향키를 누르고 있으면 계속
+  lobbySuppressClick = true; // 드래그 끝의 click 은 탭으로 치지 않음
+  setTimeout(() => { lobbySuppressClick = false; }, 0);
+}
+// 광장을 떠나거나 방이 바뀌면 조이스틱·걷기 정리
+function resetLobbySteering(){
+  if (lobbyStick) { lobbyStick.el.remove(); lobbyStick = null; }
+  clearInterval(lobbySteerTimer);
+  lobbySteerTimer = null;
+  lobbyKeys.clear();
+}
+let lobbySuppressClick = false;
+lobbyStage.addEventListener('pointerup', lobbyEndStick);
+lobbyStage.addEventListener('pointercancel', lobbyEndStick);
+
+// 짧게 누르기(탭): 다른 사람을 누르면 신고·차단 창 (바닥 탭으로는 걷지 않음 — 이동은 드래그)
 lobbyStage.addEventListener('click', (e) => {
+  if (lobbySuppressClick) return;
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe)) return;
   if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result')) return; // 황금 상자·레이드 누르기는 따로 처리
   const other = e.target.closest('.lobby-player:not(.me)');
   if (other) { openUserAction({ id: Number(other.dataset.uid), nickname: other.dataset.name, source: 'lobby' }); return; }
-  const rect = lobbyStage.getBoundingClientRect();
-  const cam = lobbyCameraCenter();
-  const x = cam.x + (e.clientX - rect.left - rect.width / 2) / LOBBY_WORLD_W;
-  const y = cam.y + (e.clientY - rect.top - lobbyFocusY()) / LOBBY_WORLD_H;
-  lobbyWalkMeTo(x, y);
+  showLobbyMoveHint(true);
 });
+
+// PC: 방향키 · WASD
+const LOBBY_KEY_DIRS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
+document.addEventListener('keydown', (e) => {
+  if (currentTab !== 'lobby' || !LOBBY_KEY_DIRS[e.key]) return;
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  e.preventDefault();
+  lobbyKeys.add(LOBBY_KEY_DIRS[e.key]);
+  hideLobbyMoveHint();
+  lobbyStartSteering();
+});
+document.addEventListener('keyup', (e) => {
+  if (!LOBBY_KEY_DIRS[e.key]) return;
+  lobbyKeys.delete(LOBBY_KEY_DIRS[e.key]);
+  if (!lobbySteerDir()) lobbyStopWalking();
+});
+window.addEventListener('blur', () => { lobbyKeys.clear(); if (!lobbyStick) lobbyStopWalking(); });
+
+// 처음 들어오면 "끌어서 움직이기" 안내 (한 번 움직이면 다시 안 띄움). 바닥을 탭하면 잠깐 다시
+const LOBBY_MOVE_HINT_KEY = 'boxGameLobbyMoveHint';
+function showLobbyMoveHint(force){
+  let seen = false;
+  try { seen = Boolean(localStorage.getItem(LOBBY_MOVE_HINT_KEY)); } catch (e) { /* 무시 */ }
+  if (seen && !force) return;
+  let hint = document.getElementById('lobbyMoveHint');
+  if (!hint) {
+    hint = document.createElement('div');
+    hint.id = 'lobbyMoveHint';
+    hint.className = 'lobby-move-hint';
+    hint.innerHTML = '<span class="lmh-hand"></span>화면을 누른 채 끌어서 움직이기';
+    lobbyStage.appendChild(hint);
+  }
+  hint.classList.remove('hidden');
+  clearTimeout(showLobbyMoveHint.timer);
+  if (force) showLobbyMoveHint.timer = setTimeout(() => hint.classList.add('hidden'), 1800);
+}
+function hideLobbyMoveHint(){
+  const hint = document.getElementById('lobbyMoveHint');
+  if (hint) hint.classList.add('hidden');
+  try { localStorage.setItem(LOBBY_MOVE_HINT_KEY, '1'); } catch (e) { /* 무시 */ }
+}
+
 function lobbyWalkMeTo(rawX, rawY){
   const x = Math.min(LOBBY_WALK.maxX, Math.max(LOBBY_WALK.minX, rawX));
   const y = Math.min(LOBBY_WALK.maxY, Math.max(LOBBY_WALK.minY, rawY));
@@ -4361,7 +4508,7 @@ if (window.ResizeObserver) new ResizeObserver(relayoutLobby).observe(document.qu
 document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
   askConfirm({
     title: '🎪 광장 도움말',
-    text: '· 바닥을 누르면 그 자리로 걸어갑니다.\n'
+    text: '· 화면을 누른 채 끌면 그 방향으로 걷습니다. 손을 떼면 멈춥니다. (PC는 방향키·WASD)\n'
       + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 톡톡 두드리면 보상을 받습니다.\n'
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
       + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'

@@ -2838,3 +2838,20 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
   background:radial-gradient(ellipse at center, rgba(255,205,110,.30) 0%, rgba(255,205,110,.08) 50%, transparent 72%);
 }
 @media (max-height:700px){ .chest-anchor .chest-wrap::after{ bottom:-26px; width:200px; } }
+/* 광장 이동: 누른 자리에 생기는 가상 조이스틱 (끌면 그 방향으로 걸음) */
+#lobbyView .lobby-stage{ touch-action:none; }
+.lobby-stick{ position:absolute; z-index:40; width:104px; height:104px; margin:-52px 0 0 -52px; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.04) 65%, transparent 70%); border:2px solid rgba(255,255,255,.22);
+  opacity:0; transition:opacity .12s; }
+.lobby-stick.active{ opacity:1; }
+.lobby-stick .ls-knob{ position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #ffe9a8, #e3b23c 60%, #9a6a12); box-shadow:0 4px 12px rgba(0,0,0,.45); }
+/* 처음 안내 */
+.lobby-move-hint{ position:absolute; left:50%; bottom:42%; transform:translateX(-50%); z-index:35; pointer-events:none; white-space:nowrap;
+  padding:9px 16px; border-radius:999px; background:rgba(11,18,32,.82); border:1px solid rgba(255,255,255,.18); color:#fff; font-size:13px; font-weight:800;
+  box-shadow:0 6px 18px rgba(0,0,0,.4); animation:lmhBob 1.4s ease-in-out infinite; }
+.lobby-move-hint.hidden{ display:none; }
+.lobby-move-hint .lmh-hand{ display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:50%; background:var(--gold); animation:lmhDrag 1.4s ease-in-out infinite; vertical-align:middle; }
+@keyframes lmhBob{ 0%,100%{ transform:translate(-50%,0); } 50%{ transform:translate(-50%,-4px); } }
+@keyframes lmhDrag{ 0%{ transform:translateX(-6px); opacity:.5; } 50%{ transform:translateX(6px); opacity:1; } 100%{ transform:translateX(-6px); opacity:.5; } }
+@media (prefers-reduced-motion: reduce){ .lobby-move-hint, .lobby-move-hint .lmh-hand{ animation:none; } }
