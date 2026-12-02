@@ -1,3 +1,6 @@
+// 닫힌 상자 그림 (광장 손님·강화 카드). AI 그림이 없으면 예전 SVG
+const CHEST_IMG = (window.GameIcons && GameIcons.artSrc('chest/closed')) || 'icons/app/chest-only.svg';
+
 const API_BASE = 'https://box-game-6y1g.onrender.com';
 
 // 지금 화면 파일의 버전 (index.html이 붙인 app.js?v=…). 배포되면 public/version.json과 달라집니다.
@@ -3551,7 +3554,7 @@ function addLobbyPlayer(p){
     <div class="lp-bubble" data-user-text></div>
     <div class="lp-body">
       <span class="lp-aura"></span>
-      <img class="lp-chest" src="icons/app/chest-only.svg" alt="" draggable="false">
+      <img class="lp-chest" src="${CHEST_IMG}" alt="" draggable="false">
       ${tier >= 5 ? '<span class="lp-crown">👑</span>' : ''}
     </div>
     <div class="lp-name">${lobbyNameHtml(p)}</div>`;
@@ -3784,7 +3787,7 @@ function renderEnhancePanel(){
   panel.innerHTML = `
     <div class="enhance-card tr-${tr.tier}${isMax ? ' maxed' : ''}">
       <div class="enhance-top">
-        <div class="enhance-box"><img src="icons/app/chest-only.svg" alt=""><span class="enhance-level">+${e.level}</span></div>
+        <div class="enhance-box"><img src="${CHEST_IMG}" alt=""><span class="enhance-level">+${e.level}</span></div>
         <div class="enhance-info">
           <strong>📦 상자 강화 +${e.level} / ${e.max}</strong>
           <small>전체 수입 +${e.incomePercent}% · 희귀 이상 등장률 +${e.luckPercent}%</small>
