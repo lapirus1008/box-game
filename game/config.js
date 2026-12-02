@@ -11,10 +11,11 @@ const CHARGE_INTERVAL_MS = 15 * 1000; // 충전 1개가 쌓이는 데 걸리는 
 const MAX_BOX_CHARGES = 100;          // 충전은 최대 이만큼만 쌓입니다 (업그레이드 전 기본값)
 // 두드리기 (접속 중 직접 하는 플레이, POST /api/box/tap)
 // 쌓인 상자가 있으면 한 번 두드릴 때 1개씩 열고, 없으면 두드린 만큼 게이지가 차서 TAPS_PER_BOX번마다 1개를 엽니다.
-// 초당 TAP_MAX_PER_SEC번까지만 셉니다(+ 처음 몰아친 TAP_BURST번). 기본 충전(15초에 1개)의 약 4배, 충전 강화가 끝난 뒤엔 비슷한 속도
+// 게이지는 초당 TAP_MAX_PER_SEC번까지만 셉니다(쉬었다 오면 TAP_BURST번까지 몰아서). 기본 충전(15초에 1개)의 약 4배, 충전 강화가 끝난 뒤엔 비슷한 속도
+// 쌓인 상자를 여는 두드리기는 제한 없음
 const TAPS_PER_BOX = 20;
 const TAP_MAX_PER_SEC = 6;
-const TAP_BURST = 12;
+const TAP_BURST = 24;
 const TAP_MAX_PER_REQUEST = 60;
 const BASE_INCOME_PER_MINUTE = 60;    // 누구나 기본으로 받는 분당 골드
 
