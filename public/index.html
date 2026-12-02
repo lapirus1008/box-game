@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202za">
+<link rel="stylesheet" href="style.css?v=20261202zb">
 </head>
 <body>
 
@@ -30,7 +30,8 @@
     <p class="forgot-desc" id="pushDesc">게임을 하지 않을 때 알려 드립니다.<br>밤 11시부터 아침 8시까지는 보내지 않습니다.</p>
     <div class="push-list">
       <label class="push-row"><input type="checkbox" id="pushStorage" checked><span>골드 창고 가득<small>보관 시간이 다 차서 골드가 더 쌓이지 않을 때</small></span></label>
-      <label class="push-row"><input type="checkbox" id="pushCharges" checked><span>상자 충전 가득<small>자동 개봉을 쓰지 않을 때 상자가 가득 차면</small></span></label>
+      <label class="push-row"><input type="checkbox" id="pushCharges" checked><span>상자 가득<small>자리 비움 자동 개봉 시간이 없어서 상자가 가득 차면</small></span></label>
+      <label class="push-row"><input type="checkbox" id="pushDaily" checked><span>오늘의 신화 · 출석<small>매일 오전 9시 새 신화 10종이 나오면 (게임을 안 하고 있을 때만)</small></span></label>
       <label class="push-row"><input type="checkbox" id="pushRaid" checked><span>광장 레이드<small>거대 황금 상자가 나타나면 (2시간에 한 번까지)</small></span></label>
     </div>
     <button class="btn-primary" id="pushEnableBtn">이 기기에서 알림 받기</button>
@@ -269,6 +270,18 @@
 </div>
 
 <!-- 뒤로가기로 종료할 때 확인 (뒤로가기를 한 번 더 누르거나 '종료'를 누르면 종료) -->
+<!-- 평가 부탁 (앱 안에서만, 첫 신화를 얻은 직후 한 번). 재미있으면 별점, 아쉬우면 의견 보내기 -->
+<div id="rateOverlay" class="info-overlay">
+  <div class="away-card exit-card">
+    <p class="exit-icon">🌟</p>
+    <p class="exit-title">시간의 상자, 재미있으십니까?</p>
+    <p class="exit-sub">첫 신화를 축하드립니다.<br>한마디가 개발에 큰 힘이 됩니다.</p>
+    <button class="btn-primary" id="rateYesBtn">재미있습니다 · 별점 남기기</button>
+    <button id="rateNoBtn" style="margin-top:8px;">아쉬운 점이 있습니다 · 의견 보내기</button>
+    <button class="link-btn" id="rateLaterBtn" style="margin-top:10px; font-size:12px;">나중에</button>
+  </div>
+</div>
+
 <div id="exitOverlay" class="info-overlay">
   <div class="away-card exit-card">
     <p class="exit-icon">📦</p>
@@ -827,11 +840,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202za"></script>
-<script src="profanity.js?v=20261202za"></script>
-<script src="fx.js?v=20261202za"></script>
-<script src="icons.js?v=20261202za"></script>
-<script src="app.js?v=20261202za"></script>
+<script src="art/manifest.js?v=20261202zb"></script>
+<script src="profanity.js?v=20261202zb"></script>
+<script src="fx.js?v=20261202zb"></script>
+<script src="icons.js?v=20261202zb"></script>
+<script src="app.js?v=20261202zb"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

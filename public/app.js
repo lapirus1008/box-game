@@ -822,6 +822,17 @@ async function refreshStatus(){
     renderHomeMissions();
     if (data.awaySummary) showAwaySummary(data.awaySummary, data.autoOpened);
     else handleAutoEvents(data);
+    // 오래 쉬었다 오면 돌아온 선물 상자가 열림 (요약 창 위에 알림 + 상자 연출)
+    if (data.comeback) {
+      const cb = data.comeback;
+      setTimeout(() => {
+        showToast(`돌아오신 것을 환영합니다! 선물 상자 ${cb.quantity}개를 열었습니다.`);
+        playChestOpen(cb.obtained);
+        spawnTapPops(cb.obtained);
+        showOpenResult(`돌아온 선물 ${cb.quantity}개`, cb.obtained);
+        checkAndTriggerLegendary(cb.obtained, cb.pityTriggered);
+      }, 600);
+    }
     if (!upgradeScreen.classList.contains('hidden')) renderUpgradeScreen();
     if (data.runStartedAt) cachedRunStartedAt = new Date(data.runStartedAt);
     if (typeof data.rebirthCount === 'number') {
@@ -1232,6 +1243,7 @@ function showMythicPopup(mythics, pityTriggered, title){
   mythicPopupTimer = setTimeout(hideMythicPopup, MYTHIC_POPUP_MS + Math.min(3000, (mythicPopupItems.length - 1) * 250));
 }
 function hideMythicPopup(){
+  if (document.getElementById('mythicPopup').classList.contains('show')) setTimeout(maybeAskRating, 900);
   clearTimeout(mythicPopupTimer);
   mythicPopupAddTimers.forEach(clearTimeout);
   mythicPopupAddTimers = [];
@@ -5005,7 +5017,7 @@ renderChatFilterSetting();
 // 푸시 알림 (routes/push.js · public/sw.js)
 // 이 기기에서 켜면 서버가 "골드 창고 가득 · 상자 가득 · 레이드"를 알려 줍니다.
 // -------------------------------
-const PUSH_PREF_IDS = { storage: 'pushStorage', charges: 'pushCharges', raid: 'pushRaid' };
+const PUSH_PREF_IDS = { storage: 'pushStorage', charges: 'pushCharges', raid: 'pushRaid', daily: 'pushDaily' };
 function pushSupported(){
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
@@ -5210,6 +5222,33 @@ document.getElementById('guestSaveForm').addEventListener('submit', async (e) =>
 // -------------------------------
 // 의견 보내기 (routes/feedback.js → 운영자 메일)
 // -------------------------------
+// ── 평가 부탁: 앱(Play 스토어에서 받은 앱) 안에서만, 신화를 얻은 직후. "나중에"는 7일 뒤 한 번 더, 최대 2번 ──
+const RATE_KEY = 'boxGameRatePrompt'; // { done, asked, lastAt }
+function maybeAskRating(){
+  if (!IN_APP || !currentUser) return;
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem(RATE_KEY) || '{}'); } catch (e) { return; }
+  if (st.done || (st.asked || 0) >= 2) return;
+  if (st.lastAt && Date.now() - st.lastAt < 7 * 86400000) return;
+  if (document.querySelector('.info-overlay.show, #mythicPopup.show')) return;
+  try { localStorage.setItem(RATE_KEY, JSON.stringify({ ...st, asked: (st.asked || 0) + 1, lastAt: Date.now() })); } catch (e) { return; }
+  document.getElementById('rateOverlay').classList.add('show');
+}
+function markRated(){
+  try { localStorage.setItem(RATE_KEY, JSON.stringify({ done: true })); } catch (e) { /* 무시 */ }
+  document.getElementById('rateOverlay').classList.remove('show');
+}
+document.getElementById('rateYesBtn').addEventListener('click', () => {
+  markRated();
+  window.open(`https://play.google.com/store/apps/details?id=${APP_PACKAGE}`, '_blank');
+});
+document.getElementById('rateNoBtn').addEventListener('click', () => {
+  markRated();
+  document.getElementById('feedbackOverlay').classList.add('show');
+  setTimeout(() => document.getElementById('feedbackText').focus(), 50);
+});
+document.getElementById('rateLaterBtn').addEventListener('click', () => document.getElementById('rateOverlay').classList.remove('show'));
+
 document.getElementById('openFeedbackBtn').addEventListener('click', () => {
   settingsOverlay.classList.remove('show');
   document.getElementById('feedbackOverlay').classList.add('show');

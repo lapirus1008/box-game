@@ -101,6 +101,9 @@ const {
 } = require('../game/logic');
 const store = require('../game/store');
 const { starterState } = require('../game/starter');
+// 돌아온 선물: 이만큼 쉬었다 오면 상자를 열어 줌
+const COMEBACK_MIN_MS = 2 * 24 * 60 * 60 * 1000;
+const COMEBACK_BOXES = 30;
 const { MYTHICS } = require('../game/mythics');
 const collection = require('../game/collection');
 const skills = require('../game/skills');
@@ -1244,6 +1247,16 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
     schedulePushFull(userId, save);
     const attendanceRow = await client.query('SELECT attendance FROM users WHERE id = $1', [userId]);
 
+    // 오래(2일 이상) 쉬었다 오면 "돌아온 선물": 상자 COMEBACK_BOXES개를 바로 열어 줌 (상태를 처음 받을 때 한 번)
+    let comeback = null;
+    if (save.previousActiveAt && save.now - save.previousActiveAt >= COMEBACK_MIN_MS) {
+      const rolled = rollBoxes(claim.mythic_pity, COMEBACK_BOXES, store.rollContextOf(save));
+      await store.updateClaim(client, userId, mode, { mythic_pity: rolled.pity });
+      await store.addItems(client, userId, mode, rolled.counts);
+      await store.saveStats(client, userId, mode, claim, store.boxStatDeltas(COMEBACK_BOXES, rolled.counts));
+      claim.mythic_pity = rolled.pity;
+      comeback = { quantity: COMEBACK_BOXES, obtained: toObtainedList(rolled.counts), days: Math.floor((save.now - save.previousActiveAt) / 86400000), pityTriggered: rolled.pityTriggered };
+    }
     return {
       mode,
       isRecordMode,
@@ -1283,6 +1296,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       ...progressionResponse(mode, save),
       ...autoEventResponse(save),
       awaySummary: awaySummary(save),
+      comeback,
     };
   });
 }));

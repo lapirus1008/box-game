@@ -162,3 +162,13 @@ test('중복 신화: 2개째부터 분해 대상', () => {
   assert.equal(d.count, 2);
   assert.deepEqual(d.list.map(x => x.key), ['frost_crown']);
 });
+
+test('첫 신화 천장: 신화를 한 번도 못 얻었으면 150개 안에 확정', () => {
+  const { getClaimStats, rollBoxes, makeRollContext } = require('../../game/logic');
+  const { FIRST_MYTHIC_PITY_LIMIT, MYTHIC_PITY_LIMIT, TREASURE_BY_KEY } = require('../../game/config');
+  const base = { upgrade_capacity: 0, upgrade_charge_speed: 0, upgrade_luck: 0, prestige_perks: {} };
+  assert.equal(getClaimStats({ ...base, lifetime_stats: {} }, {}).pityLimit, FIRST_MYTHIC_PITY_LIMIT);
+  assert.equal(getClaimStats({ ...base, lifetime_stats: { mythic: 1 } }, {}).pityLimit, MYTHIC_PITY_LIMIT);
+  const { counts } = rollBoxes(0, FIRST_MYTHIC_PITY_LIMIT, makeRollContext({ pityLimit: FIRST_MYTHIC_PITY_LIMIT }));
+  assert.ok(Object.keys(counts).some(k => TREASURE_BY_KEY.get(k).rarity === 'mythic'), '150개 안에 신화가 있어야 함');
+});

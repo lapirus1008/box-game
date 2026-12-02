@@ -465,3 +465,14 @@ test('닉네임 바꾼 기록이 프로필에 보임', async () => {
   assert.equal(after.nicknameHistory[0].to, '바뀐이름');
   assert.equal((await api('GET', '/social/profile/abc', b.token)).status, 400);
 });
+
+test('돌아온 선물: 2일 넘게 쉬었다 오면 상자 30개를 열어 주고, 한 번만', async () => {
+  const u = await newUser();
+  await setClaim(u.id, 'record', "last_active_at = NOW() - interval '3 days', last_income_collected_at = NOW() - interval '3 days', last_charge_calculated_at = NOW() - interval '3 days'");
+  const s = await api('GET', '/box/status', u.token);
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  assert.equal(s.data.comeback && s.data.comeback.quantity, 30);
+  assert.equal(s.data.comeback.obtained.reduce((n, o) => n + o.count, 0), 30);
+  const again = await api('GET', '/box/status', u.token);
+  assert.equal(again.data.comeback, null);
+});

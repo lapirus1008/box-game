@@ -9,6 +9,7 @@ const {
   CRAFTABLE_RARITIES,
   CRAFT_COST,
   MYTHIC_PITY_LIMIT,
+  FIRST_MYTHIC_PITY_LIMIT,
   MASTERY_THRESHOLDS,
   COLLECTOR_RANKS,
   CHARGE_INTERVAL_MS,
@@ -364,7 +365,10 @@ function getClaimStats(claim, owned = {}) {
     maxCharges: MAX_BOX_CHARGES + (Number(claim.milestone_max_charges) || 0),
     storageMs: getStorageMs(claim.upgrade_capacity, getPerkLevel(claim, 'storage')) + effects.storageMinutes * 60000,
     luckPercent: (claim.upgrade_luck + getPerkLevel(claim, 'luck')) * LUCK_PERCENT_PER_LEVEL + effects.luck,
-    pityLimit: Math.max(300, MYTHIC_PITY_LIMIT - effects.pity),
+    // 신화를 아직 한 번도 못 얻었으면 첫 신화 천장(150)
+    pityLimit: (Number((claim.lifetime_stats || {}).mythic) || 0) === 0
+      ? FIRST_MYTHIC_PITY_LIMIT
+      : Math.max(300, MYTHIC_PITY_LIMIT - effects.pity),
     goldenBonusPercent: effects.golden,
     boxDiscountPercent: effects.boxDiscount,
     mythicIncomePercent: effects.incomePercent,
