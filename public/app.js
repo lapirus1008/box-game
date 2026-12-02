@@ -1,5 +1,7 @@
 // 닫힌 상자 그림 (광장 손님·강화 카드). AI 그림이 없으면 예전 SVG
 const CHEST_IMG = (window.GameIcons && GameIcons.artSrc('chest/closed')) || 'icons/app/chest-only.svg';
+// 광장 상자 그림: 전용 AI 그림(docs/ART_PROMPTS.md L05)이 있으면 그것, 없으면 아이템 "황금 보물 상자" 그림
+const lobbyArt = (path, fallbackItem) => (window.GameIcons && (GameIcons.artSrc(path) || (fallbackItem && GameIcons.itemArtSrc(fallbackItem)))) || 'icons/items/gold_chest.svg';
 
 const API_BASE = 'https://box-game-6y1g.onrender.com';
 
@@ -4141,7 +4143,7 @@ function addLobbyGolden(g){
   el.className = 'lobby-golden';
   el.innerHTML = `
     <div class="lg-hint">👆 가까이 가서 톡톡!</div>
-    <div class="lg-body"><span class="lg-glow"></span><img src="icons/items/gold_chest.svg" alt="황금 상자" draggable="false"></div>
+    <div class="lg-body"><span class="lg-glow"></span><img src="${lobbyArt('lobby/golden_box', 'gold_chest')}" alt="황금 상자" draggable="false"></div>
     <div class="lg-hp"><div class="lg-hp-fill"></div></div>`;
   lobbyWorld.appendChild(el);
   lobbyGolden = { id: g.id, el, hp: g.hp, maxHp: g.maxHp,
@@ -4510,7 +4512,7 @@ function addLobbyRaid(r){
   el.className = 'lobby-raid';
   el.innerHTML = `
     <div class="lr-hint">🐉 거대 황금 상자</div>
-    <div class="lr-body"><span class="lr-aura"></span><img src="icons/items/gold_chest.svg" alt="거대 황금 상자" draggable="false"></div>`;
+    <div class="lr-body"><span class="lr-aura"></span><img src="${lobbyArt('lobby/raid_boss', 'gold_chest')}" alt="거대 황금 상자" draggable="false"></div>`;
   lobbyWorld.appendChild(el);
   lobbyRaid = {
     id: r.id, el, hp: r.hp, maxHp: r.maxHp, party: r.party || 0, myDmg: 0,
@@ -4550,8 +4552,9 @@ function addLobbyRaid(r){
 // ── 미믹: 거대 상자 둘레를 빠르게 도는 작은 상자. 누르면 두드림, 다 잡아야 거대 상자가 제 피해를 받음 ──
 function addLobbyMinion(mm){
   const el = document.createElement('div');
-  el.className = 'lobby-minion';
-  el.innerHTML = `<div class="lm-body"><img src="${CHEST_IMG}" alt="미믹" draggable="false"></div><div class="lm-hp"><div class="lm-hp-fill"></div></div>`;
+  const mimicArt = window.GameIcons && GameIcons.artSrc('lobby/mimic');
+  el.className = `lobby-minion${mimicArt ? '' : ' tinted'}`; // 미믹 그림이 아직 없으면 상자 그림을 보라색으로
+  el.innerHTML = `<div class="lm-body"><img src="${mimicArt || CHEST_IMG}" alt="미믹" draggable="false"></div><div class="lm-hp"><div class="lm-hp-fill"></div></div>`;
   lobbyWorld.appendChild(el);
   const m = { id: mm.id, el, hp: mm.hp, maxHp: mm.maxHp, motion: { x0: mm.x, y0: mm.y, x1: mm.x, y1: mm.y, t0: performance.now(), dur: 0 } };
   lobbyRaid.minions.set(mm.id, m);
@@ -4703,6 +4706,7 @@ function showLobbySkill(on){
   if (!on) return;
   box.innerHTML = learnedLobbySkills().map(sk => `
     <button class="lobby-skill-btn ${LOBBY_SKILL_UI[sk.key].cls}" data-lobby-skill="${sk.key}" aria-label="${LOBBY_SKILL_UI[sk.key].name}">
+      ${window.GameIcons && GameIcons.artSrc(`ui/skill_${sk.key}`) ? `<img class="lsb-ic" src="${GameIcons.artSrc(`ui/skill_${sk.key}`)}" alt="">` : ''}
       <span class="lsb-name">${LOBBY_SKILL_UI[sk.key].name}</span><span class="lsb-sub">${sk.mult ? `×${sk.mult}` : `${(sk.durMs / 1000).toFixed(1)}초`}</span><span class="lsb-cd"></span>
     </button>`).join('');
   lobbySkillTimer = setInterval(renderLobbySkill, 200);
@@ -5494,9 +5498,9 @@ document.getElementById('rateNoBtn').addEventListener('click', () => {
 });
 document.getElementById('rateLaterBtn').addEventListener('click', () => document.getElementById('rateOverlay').classList.remove('show'));
 
-// 친구 초대: 비공개 테스트 링크 두 개 (① 구글 그룹 가입 → ② 테스터 참여). docs/PLAY_STORE.md 5번
+// 친구 초대: 비공개 테스트 링크 두 개 (① 구글 그룹 boxgame-testers 가입 → ② 테스터 참여). docs/PLAY_STORE.md 5번
 const INVITE_TEXT = `시간의 상자를 같이 해요! 상자를 두드려 신화 100종을 모으는 게임입니다.\n`
-  + `① 테스터 그룹 가입: https://groups.google.com/g/lapirus-testers\n`
+  + `① 테스터 그룹 가입: https://groups.google.com/g/boxgame-testers\n`
   + `② 테스터 참여 후 설치: https://play.google.com/apps/testing/${APP_PACKAGE}`;
 document.getElementById('inviteBtn').addEventListener('click', async () => {
   settingsOverlay.classList.remove('show');
