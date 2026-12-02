@@ -2768,3 +2768,7 @@ body.in-game #gameScreen:not(.hidden) > *{ flex-shrink:0; }
   .chest-stage{ min-height:150px; }
 }
 #gameScreen .chest-stage .result-box{ position:absolute; top:0; left:0; right:0; width:fit-content; max-width:100%; z-index:3; margin:0 auto; background:rgba(20,30,58,.85); border-radius:999px; }
+/* PC에서 화면 가운데 세로 스크롤바가 보이지 않게 (휠·터치 스크롤은 그대로, 앱처럼) */
+body.in-game > .card{ scrollbar-width:none; }
+body.in-game > .card::-webkit-scrollbar{ display:none; }
+.codex-rule .help-btn{ vertical-align:middle; margin-left:4px; }
