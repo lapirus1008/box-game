@@ -2776,3 +2776,9 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 /* 방명록: 신고 · 차단은 오른쪽에 붙여서 한 묶음 */
 .guestbook-meta .gb-actions{ margin-left:auto; display:flex; gap:10px; flex-shrink:0; }
 .guestbook-meta .gb-actions .link-btn{ margin-left:0; }
+/* 설정 안 항목의 빨간 점 (예: 손님의 "계정 저장") */
+.settings-item.has-dot{ position:relative; }
+.settings-item.has-dot::after{ content:''; position:absolute; top:10px; right:12px; width:9px; height:9px; border-radius:50%; background:#ff5a5a; box-shadow:0 0 0 2px var(--surface); }
+/* PC에서 창(미션·설정 등) 안쪽 스크롤바도 숨김 (휠·터치 스크롤은 그대로) */
+.info-overlay .away-card, #awayOverlay .away-card{ scrollbar-width:none; }
+.info-overlay .away-card::-webkit-scrollbar, #awayOverlay .away-card::-webkit-scrollbar{ display:none; }
