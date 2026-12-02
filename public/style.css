@@ -2806,7 +2806,8 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 .shop-btn[data-autocraft].off{ background:var(--teal); border:none; color:#0B1220; }
 .shop-btn[data-autocraft].on{ background:transparent; border:1px solid var(--ink-dim); color:var(--ink-dim); }
 /* 상자 자리: 키 큰 화면에서도 상자가 아래 게이지·버튼에 붙어 있게 (남는 공간은 상자 위로) */
-.chest-stage{ justify-content:flex-end !important; }
+/* 상자는 남는 공간 가운데 (아래에 붙어 보이지 않게). 모두 열기 버튼은 상자 바로 아래에 붙어 따라감 */
+.chest-stage{ justify-content:center !important; padding-bottom:10px; }
 .chest-anchor{ position:relative; width:100%; display:flex; flex-direction:column; align-items:center; padding-top:38px; }
 .chest-anchor .tap-pops{ position:absolute; inset:0; }
 #gameScreen .chest-anchor .result-box{ position:absolute; top:0; left:0; right:0; margin:0 auto; }
@@ -2826,3 +2827,14 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 /* 가방 아이템 설명: ★이 무엇인지 */
 .tip-star-note{ margin:2px 0 6px; font-size:10.5px; line-height:1.45; color:var(--ink-dim); }
 .tip-actions button{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* 상자 아래 은은한 바닥 빛 + 뒤쪽 후광 (허공에 떠 보이지 않게) */
+.chest-anchor .chest-wrap{ position:relative; }
+.chest-anchor .chest-wrap::before{
+  content:''; position:absolute; left:50%; top:50%; width:280px; height:280px; transform:translate(-50%, -52%); z-index:-1; pointer-events:none;
+  background:radial-gradient(circle, rgba(120,90,220,.28) 0%, rgba(120,90,220,.10) 45%, transparent 70%);
+}
+.chest-anchor .chest-wrap::after{
+  content:''; position:absolute; left:50%; bottom:-34px; width:230px; height:46px; transform:translateX(-50%); z-index:-1; pointer-events:none;
+  background:radial-gradient(ellipse at center, rgba(255,205,110,.30) 0%, rgba(255,205,110,.08) 50%, transparent 72%);
+}
+@media (max-height:700px){ .chest-anchor .chest-wrap::after{ bottom:-26px; width:200px; } }
