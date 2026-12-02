@@ -11,6 +11,7 @@ const { HttpError, withTransaction, handle } = require('../lib/http');
 const { INITIAL_GOLD } = require('../game/config');
 const { getSeason } = require('../game/season');
 const crypto = require('crypto');
+const Profanity = require('../public/profanity.js');
 const { sendMail, isMailConfigured, maskEmail } = require('../lib/mail');
 const { addressQuotaReason, userSendsToday, recordMailSend } = require('../lib/mailGuard');
 
@@ -49,6 +50,17 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 닉네임 허용 문자: 한글, 영문, 숫자, 공백, 밑줄, 하이픈, 점
 const NICKNAME_REGEX = /^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 _.\-]+$/;
 
+// 닉네임 검사 (가입 · 게스트 계정 저장에서 같이 씀)
+function validateNickname(nickname) {
+  if (typeof nickname !== 'string') return '입력 형식이 올바르지 않습니다.';
+  const name = nickname.trim();
+  if (name.length < 2 || name.length > 20) return '닉네임은 2자 이상 20자 이하로 입력해 주십시오.';
+  // 닉네임은 랭킹 등 다른 사람 화면에 노출되므로, HTML 특수문자(< > & 따옴표 등)는 아예 막습니다.
+  if (!NICKNAME_REGEX.test(name)) return '닉네임은 한글, 영문, 숫자, 공백, _ - . 만 사용할 수 있습니다.';
+  if (Profanity.maxLevel(name) >= 1) return '다른 사람이 불쾌할 수 있는 닉네임은 쓸 수 없습니다.';
+  return null;
+}
+
 // 회원가입/로그인 입력값을 검증하는 함수
 function validateSignupInput({ email, password, nickname }) {
   if (!email || !password || !nickname) {
@@ -65,18 +77,24 @@ function validateSignupInput({ email, password, nickname }) {
   if (password.length < 4) {
     return '비밀번호는 4자 이상이어야 합니다.';
   }
-  if (nickname.trim().length < 2 || nickname.trim().length > 20) {
-    return '닉네임은 2자 이상 20자 이하로 입력해 주십시오.';
-  }
-  // 닉네임은 랭킹 등 다른 사람 화면에 노출되므로, HTML 특수문자(< > & 따옴표 등)는 아예 막습니다.
-  if (!NICKNAME_REGEX.test(nickname.trim())) {
-    return '닉네임은 한글, 영문, 숫자, 공백, _ - . 만 사용할 수 있습니다.';
-  }
+  const nicknameError = validateNickname(nickname);
+  if (nicknameError) return nicknameError;
   // bcrypt는 72바이트까지만 사용하고, 지나치게 긴 입력은 서버 자원만 낭비합니다.
   if (Buffer.byteLength(password, 'utf8') > 72) {
     return '비밀번호는 72바이트(영문 기준 72자) 이하로 입력해 주십시오.';
   }
   return null; // 문제 없음
+}
+
+// 새 계정의 두 모드 세이브 (가입 · 게스트 공통)
+// 시작할 때 바로 체험해볼 수 있도록 초기 골드를 지급하고, last_opened_at을 아주 예전으로 넣어서 바로 상자를 열 수 있게 합니다.
+// season: 지금 시즌으로 시작해야 첫 접속 때 "새 시즌 초기화"가 일어나지 않습니다.
+async function createSaves(client, userId) {
+  await client.query(
+    `INSERT INTO box_claims (user_id, mode, last_opened_at, total_treasure, season)
+     VALUES ($1, 'record', $2, $3, $4), ($1, 'collection', $2, $3, $4)`,
+    [userId, new Date(0), INITIAL_GOLD, getSeason()]
+  );
 }
 
 // -------------------------------
@@ -121,11 +139,7 @@ router.post('/signup', signupLimiter, handle('서버 오류로 회원가입에 �
       // 기록모드/수집모드는 완전히 독립된 세이브라, 가입 시점에 둘 다 만들어둡니다.
       // (기본 활성 모드는 users.active_mode 컬럼의 DEFAULT 'record'를 따릅니다.)
       // season: 지금 시즌으로 시작해야 첫 접속 때 "새 시즌 초기화"가 일어나지 않습니다.
-      await client.query(
-        `INSERT INTO box_claims (user_id, mode, last_opened_at, total_treasure, season)
-         VALUES ($1, 'record', $2, $3, $4), ($1, 'collection', $2, $3, $4)`,
-        [user.id, new Date(0), INITIAL_GOLD, getSeason()]
-      );
+      await createSaves(client, user.id);
       return user;
     });
   } catch (err) {
@@ -185,13 +199,99 @@ router.post('/login', loginLimiter, handle('서버 오류로 로그인에 실패
 }));
 
 // -------------------------------
+// 게스트 플레이 (가입 없이 바로 시작)
+//   POST /api/auth/guest           새 게스트 계정 → { token, guest: { id, secret } } (secret은 기기에만 저장)
+//   POST /api/auth/guest/login     { id, secret } → 토큰 (토큰이 만료됐거나 지워졌을 때)
+//   POST /api/auth/guest/upgrade   { email, password, nickname } 계정 저장 → 일반 계정 (기기를 바꿔도 이어서)
+//   POST /api/auth/guest/delete    게스트 계정 삭제 (비밀번호가 없으므로 로그인 토큰으로 확인)
+// 게스트 비밀값은 해시만 저장합니다. 기기 저장소를 지우면 계정 저장 전까지는 되찾을 수 없습니다(화면에서 안내).
+// -------------------------------
+const guestLimiter = createLimiter({
+  name: 'guest',
+  windowMs: 60 * 60 * 1000,
+  max: 20,                  // 같은 IP에서 1시간에 게스트 20개까지 (공용 와이파이 고려)
+  message: '잠시 후 다시 시도해 주십시오.',
+  skip: () => process.env.NODE_ENV === 'test',
+});
+const guestLoginLimiter = createLimiter({ name: 'guest-login', windowMs: 15 * 60 * 1000, max: 30 });
+
+function hashGuestSecret(secret) {
+  return crypto.createHmac('sha256', process.env.JWT_SECRET).update(`guest:${secret}`).digest('hex');
+}
+
+router.post('/guest', guestLimiter, handle('서버 오류로 시작하지 못했습니다.', async (req, res) => {
+  const secret = crypto.randomBytes(24).toString('base64url');
+  const nickname = `손님${String(crypto.randomInt(0, 10000)).padStart(4, '0')}`;
+  const user = await withTransaction(async (client) => {
+    const result = await client.query(
+      `INSERT INTO users (email, password_hash, nickname, created_at, is_guest, guest_secret_hash)
+       VALUES (NULL, NULL, $1, NOW(), TRUE, $2)
+       RETURNING id, email, nickname, is_guest, FALSE AS email_verified`,
+      [nickname, hashGuestSecret(secret)]
+    );
+    await createSaves(client, result.rows[0].id);
+    return result.rows[0];
+  });
+  res.status(201);
+  return { message: '게스트로 시작합니다.', user, token: signToken(user), guest: { id: user.id, secret } };
+}));
+
+router.post('/guest/login', guestLoginLimiter, handle('서버 오류로 이어하지 못했습니다.', async (req) => {
+  const id = Number(req.body.id);
+  const secret = typeof req.body.secret === 'string' ? req.body.secret : '';
+  if (!Number.isInteger(id) || !secret) throw new HttpError(400, '게스트 정보가 올바르지 않습니다.');
+  const row = (await db.query('SELECT id, email, nickname, is_guest, guest_secret_hash FROM users WHERE id = $1', [id])).rows[0];
+  const expected = row && row.guest_secret_hash ? Buffer.from(row.guest_secret_hash, 'hex') : Buffer.alloc(32);
+  const given = Buffer.from(hashGuestSecret(secret), 'hex');
+  if (!row || !row.is_guest || !crypto.timingSafeEqual(expected, given)) {
+    throw new HttpError(401, '게스트 계정을 찾을 수 없습니다. 이미 계정을 저장했다면 이메일로 로그인해 주십시오.');
+  }
+  const user = { id: row.id, email: null, nickname: row.nickname, is_guest: true, email_verified: false };
+  return { message: '이어서 합니다.', user, token: signToken(user) };
+}));
+
+router.post('/guest/upgrade', verifyToken, signupLimiter, handle('서버 오류로 계정을 저장하지 못했습니다.', async (req) => {
+  const { email, password } = req.body;
+  const me = (await db.query('SELECT id, nickname, is_guest FROM users WHERE id = $1', [req.user.userId])).rows[0];
+  if (!me) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+  if (!me.is_guest) throw new HttpError(400, '이미 저장된 계정입니다.');
+  const nickname = typeof req.body.nickname === 'string' && req.body.nickname.trim() ? req.body.nickname : me.nickname;
+  const validationError = validateSignupInput({ email, password, nickname });
+  if (validationError) throw new HttpError(400, validationError);
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  let user;
+  try {
+    const result = await db.query(
+      `UPDATE users SET email = $2, password_hash = $3, nickname = $4, is_guest = FALSE, guest_secret_hash = NULL
+       WHERE id = $1 AND is_guest
+       RETURNING id, email, nickname, is_guest, (email_verified_at IS NOT NULL) AS email_verified`,
+      [me.id, email, passwordHash, nickname.trim()]
+    );
+    user = result.rows[0];
+  } catch (err) {
+    if (err.code === UNIQUE_VIOLATION) throw new HttpError(409, DUPLICATE_EMAIL_MESSAGE);
+    throw err;
+  }
+  if (!user) throw new HttpError(400, '이미 저장된 계정입니다.');
+  return { message: '계정을 저장했습니다. 이제 다른 기기에서도 이 이메일로 이어서 할 수 있습니다.', user, token: signToken(user) };
+}));
+
+router.post('/guest/delete', verifyToken, handle('서버 오류로 계정을 삭제하지 못했습니다.', async (req) => {
+  const me = (await db.query('SELECT id, is_guest FROM users WHERE id = $1', [req.user.userId])).rows[0];
+  if (!me) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+  if (!me.is_guest) throw new HttpError(400, '저장된 계정은 이메일과 비밀번호로 삭제해 주십시오.');
+  await deleteUserData(me.id);
+  return { message: '계정과 모든 게임 데이터를 삭제했습니다.' };
+}));
+
+// -------------------------------
 // 내 정보 조회: GET /api/auth/me
 // -------------------------------
 // 새로고침 후에도 로그인 상태를 유지하기 위해, 저장해둔 토큰이 아직
 // 유효한지 확인하고 사용자 정보를 다시 받아오는 용도로 씁니다.
 router.get('/me', verifyToken, handle('서버 오류가 발생했습니다.', async (req) => {
   const result = await db.query(
-    'SELECT id, email, nickname, active_mode, transcend_count, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id = $1',
+    'SELECT id, email, nickname, active_mode, transcend_count, is_guest, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id = $1',
     [req.user.userId]
   );
   if (result.rows.length === 0) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
@@ -440,6 +540,8 @@ async function loadMe(userId) {
     [userId]
   );
   if (!result.rows[0]) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+  // 게스트는 이메일이 없으므로 먼저 계정을 저장해야 합니다
+  if (!result.rows[0].email) throw new HttpError(400, '먼저 설정 → 계정 저장에서 이메일을 연결해 주십시오.');
   return result.rows[0];
 }
 
@@ -544,6 +646,17 @@ function escapeHtmlText(str) {
 }
 
 // -------------------------------
+// 계정과 모든 게임 데이터 삭제 (일반 · 게스트 공통)
+async function deleteUserData(userId) {
+  await withTransaction(async (client) => {
+    // users를 참조하는 테이블부터 지웁니다. (나중에 생긴 표는 ON DELETE CASCADE로 함께 지워짐)
+    for (const table of ['guestbook_reports', 'guestbook_entries', 'user_items', 'user_discoveries', 'rebirth_history', 'box_claims']) {
+      await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+    }
+    await client.query('DELETE FROM users WHERE id = $1', [userId]);
+  });
+}
+
 // 계정 삭제: POST /api/auth/delete-account
 // -------------------------------
 // 요청 형태: { "email": "...", "password": "..." }
@@ -568,13 +681,7 @@ router.post('/delete-account', deleteLimiter, handle('서버 오류로 계정을
   const isMatch = await bcrypt.compare(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
   if (!user || !isMatch) throw new HttpError(401, '이메일 또는 비밀번호가 올바르지 않습니다.');
 
-  await withTransaction(async (client) => {
-    // users를 참조하는 테이블부터 지웁니다.
-    for (const table of ['guestbook_reports', 'guestbook_entries', 'user_items', 'user_discoveries', 'rebirth_history', 'box_claims']) {
-      await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [user.id]);
-    }
-    await client.query('DELETE FROM users WHERE id = $1', [user.id]);
-  });
+  await deleteUserData(user.id);
 
   return { message: '계정과 모든 게임 데이터를 삭제했습니다.' };
 }));
