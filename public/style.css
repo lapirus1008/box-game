@@ -2786,3 +2786,36 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 /* 강화 항목 이름 아래 한 줄 설명 (예: 창고가 무엇인지) */
 .shop-hint{ font-size:11px; color:var(--ink-dim); margin:1px 0 2px; line-height:1.45; }
 .tip-note{ margin:8px 0 0; padding:8px 10px; border-radius:8px; background:var(--bg); font-size:12px; line-height:1.5; color:var(--ink-dim); text-align:center; }
+
+/* 로그인 화면: 상자 그림 + 한 줄 설명, 이메일 로그인은 접어 둠 (누르면 펼침) */
+.auth-chest{ display:block; width:132px; height:132px; margin:-6px auto -8px; object-fit:contain; filter:drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
+#authScreen .subtitle{ font-size:15px; line-height:1.6; color:var(--ink); }
+.email-open-btn{ display:none; margin:14px auto 0; font-size:13px; }
+#authScreen.auth-collapsed .email-open-btn{ display:block; }
+#authScreen.auth-collapsed #loginForm, #authScreen.auth-collapsed #signupForm, #authScreen.auth-collapsed .switch-line,
+#authScreen.auth-collapsed .guest-divider{ display:none !important; }
+
+/* 초반(첫 환생 전)에는 환생 관련 칸을 숨기거나 한 줄로 */
+#rebirthBox.not-yet{ display:none !important; }
+#prestigeBox.early .prestige-rule, #prestigeBox.early #perkList{ display:none; }
+.settings-account .email-state{ align-self:flex-start; }
+.toggle-state{ display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:800; vertical-align:middle; }
+.toggle-state.on{ background:rgba(46,196,170,.18); color:var(--teal); }
+.toggle-state.off{ background:rgba(255,255,255,.08); color:var(--ink-dim); }
+/* 자동 합성: 꺼져 있으면 "켜기"를 눈에 띄게, 켜져 있으면 "끄기"는 수수하게 */
+.shop-btn[data-autocraft].off{ background:var(--teal); border:none; color:#0B1220; }
+.shop-btn[data-autocraft].on{ background:transparent; border:1px solid var(--ink-dim); color:var(--ink-dim); }
+/* 상자 자리: 키 큰 화면에서도 상자가 아래 게이지·버튼에 붙어 있게 (남는 공간은 상자 위로) */
+.chest-stage{ justify-content:flex-end !important; }
+.chest-anchor{ position:relative; width:100%; display:flex; flex-direction:column; align-items:center; padding-top:38px; }
+.chest-anchor .tap-pops{ position:absolute; inset:0; }
+#gameScreen .chest-anchor .result-box{ position:absolute; top:0; left:0; right:0; margin:0 auto; }
+.chest-anchor .tap-coach{ top:0; }
+@media (max-height:700px){ .chest-anchor{ padding-top:30px; } }
+/* 키 큰 화면은 상자를 조금 더 크게 */
+@media (min-height:780px){
+  .chest.has-art .chest-art{ width:260px; height:260px; }
+  .chest-stage .chest-wrap{ margin:26px 0 34px; }
+}
+/* 랭킹 시즌 버튼: 옆으로 더 있다는 것이 보이게 오른쪽 끝을 흐리게 */
+.season-chips{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); padding-right:24px; }

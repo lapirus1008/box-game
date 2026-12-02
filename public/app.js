@@ -301,6 +301,10 @@ function showAuthError(message){
 }
 function clearAuthError(){ authError.style.display = 'none'; }
 
+document.getElementById('emailOpenBtn').addEventListener('click', () => {
+  authScreen.classList.remove('auth-collapsed');
+  document.getElementById('loginEmail').focus();
+});
 document.getElementById('switchToSignup').addEventListener('click', () => {
   document.getElementById('loginForm').classList.add('hidden');
   document.getElementById('signupForm').classList.remove('hidden');
@@ -822,6 +826,8 @@ async function refreshStatus(){
     if (typeof data.rebirthCount === 'number') {
       cachedRebirthCount = data.rebirthCount;
       document.getElementById('rebirthCount').textContent = cachedRebirthCount;
+      // 가방의 환생 칸은 첫 환생 뒤에 (그 전엔 홈의 레이스 카드로 충분)
+      document.getElementById('rebirthBox').classList.toggle('not-yet', cachedRebirthCount === 0);
     }
 
     renderTick();
@@ -1932,11 +1938,12 @@ function renderUpgradeScreen(){
   craftRow.className = 'shop-row';
   craftRow.innerHTML = `
     <div class="shop-info">
-      <div class="shop-title">${ac.emoji} ${ac.name}</div>
+      <div class="shop-title">${ac.emoji} ${ac.name}${ac.unlocked ? ` <span class="toggle-state ${ac.enabled ? 'on' : 'off'}">${ac.enabled ? '켜짐' : '꺼짐'}</span>` : ''}</div>
       <div class="shop-desc">${ac.desc}</div>
     </div>
+    <!-- 버튼에는 "누르면 할 일"을, 지금 상태는 이름 옆 표시로 (켜짐/꺼짐이 상태인지 버튼인지 헷갈리지 않게) -->
     <button class="shop-btn ${ac.unlocked ? (ac.enabled ? 'on' : 'off') : ''}" data-autocraft="1"
-      data-cost="${ac.unlocked ? '' : ac.cost}" data-enabled="${ac.enabled}">${!ac.unlocked ? `${formatGold(ac.cost)}G` : (ac.enabled ? '켜짐' : '꺼짐')}</button>
+      data-cost="${ac.unlocked ? '' : ac.cost}" data-enabled="${ac.enabled}">${!ac.unlocked ? `${formatGold(ac.cost)}G` : (ac.enabled ? '끄기' : '켜기')}</button>
   `;
   autoList.appendChild(craftRow);
   renderAutoOpenTimer();
@@ -1946,7 +1953,10 @@ function renderUpgradeScreen(){
   const p = lastStatus.prestige;
   prestigeBox.classList.toggle('hidden', !p || !p.enabled);
   if (p && p.enabled) {
-    document.getElementById('prestigeInfo').textContent = `보유 포인트 ${p.points}개`;
+    // 아직 포인트·특성이 없으면 설명과 특성 목록은 접고 한 줄만 (초반에 못 쓰는 것은 잘 안 보이게)
+    const early = p.points === 0 && p.perks.every(k => k.level === 0);
+    prestigeBox.classList.toggle('early', early);
+    document.getElementById('prestigeInfo').textContent = early ? '환생하면 포인트로 영구 특성을 살 수 있습니다' : `보유 포인트 ${p.points}개`;
     document.getElementById('prestigeNext').textContent = p.pointsOnRebirth > 0
       ? `지금 환생하면 +${p.pointsOnRebirth}개 · 이번 판 ${formatGold(p.runGoldEarned)}G 획득`
       : `이번 판 ${formatGold(p.runGoldEarned)} / ${formatGold(p.nextPointAt)}G 달성 시 첫 포인트`;
@@ -2009,7 +2019,7 @@ function renderAutoOpenTimer(){
   if (!textEl || !lastStatus || !lastStatus.autoOpen) return;
   const ao = lastStatus.autoOpen;
   const remainingMs = ao.remainingMs;
-  textEl.textContent = `${formatDuration(Math.floor(remainingMs / 1000))} 남음`;
+  textEl.textContent = remainingMs > 0 ? `${formatHoursText(remainingMs)} 남음` : '남은 시간 없음';
   document.getElementById('autoOpenBar').style.width = `${Math.min(100, (remainingMs / ao.maxMs) * 100)}%`;
 }
 
@@ -4838,6 +4848,7 @@ document.getElementById('openGuestSaveBtn').addEventListener('click', openGuestS
 document.getElementById('appGateSaveBtn').addEventListener('click', openGuestSave);
 document.getElementById('appGateAdminBtn').addEventListener('click', () => {
   hideAppGate();
+  authScreen.classList.remove('auth-collapsed');
   appGateAdminLogin = true;
 });
 document.getElementById('guestSaveCloseBtn').addEventListener('click', () => document.getElementById('guestSaveOverlay').classList.remove('show'));

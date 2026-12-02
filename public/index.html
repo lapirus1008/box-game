@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202p">
+<link rel="stylesheet" href="style.css?v=20261202r">
 </head>
 <body>
 
@@ -395,9 +395,11 @@
 </div>
 
   <!-- 로그인 / 회원가입 화면 -->
-  <div class="card" id="authScreen">
+  <!-- 처음 보는 사람이 바로 알 수 있게: 상자 그림 + 한 줄 설명. 이메일 로그인은 접어 두고 "가입 없이 바로 시작"을 크게 -->
+  <div class="card auth-collapsed" id="authScreen">
+    <img class="auth-chest" src="art/chest/closed.webp" alt="" draggable="false">
     <h1>시간의 상자</h1>
-    <p class="subtitle">상자를 열어 아이템을 모으십시오<br>🏆 기록모드로 환생·랭킹 경쟁 / 📖 수집모드로 도감을 영구 수집</p>
+    <p class="subtitle">상자를 두드려 열고<br>신화 100종을 모으는 방치형 수집 게임</p>
 
     <!-- 저장된 로그인으로 들어가는 중. 서버가 잠들어 있으면 깨우는 동안 재미있는 문구가 돌아갑니다 -->
     <div class="auto-login-box hidden" id="autoLoginBox">
@@ -426,6 +428,7 @@
       <button type="button" class="btn-primary guest-start-btn" id="guestStartBtn">가입 없이 바로 시작</button>
       <p class="guest-start-note" id="guestStartNote">이 기기에 저장됩니다. 나중에 설정에서 계정을 저장하면 다른 기기에서도 이어서 할 수 있습니다.</p>
       <p class="guest-divider"><span>또는 이메일로</span></p>
+      <button type="button" class="link-btn email-open-btn" id="emailOpenBtn">이메일로 로그인 · 회원가입</button>
     </div>
 
     <form id="loginForm">
@@ -525,6 +528,8 @@
 
     <!-- 상자: 두드려서 엽니다 (쌓인 상자가 있으면 1번에 1개, 없으면 게이지가 차면 1개). 얻은 것은 상자 위로 떠오름 -->
     <div class="chest-stage">
+    <!-- 상자 기준 자리: 떠오르는 아이템 · 처음 안내 · 결과 한 줄이 상자 위에 붙어 다니게 -->
+    <div class="chest-anchor">
     <div class="tap-pops" id="tapPops" aria-live="polite"></div>
     <div class="tap-coach hidden" id="tapCoach">상자를 두드려 보십시오</div>
     <!-- 방금 연 결과 (상자 바로 위 한 줄, 자리를 차지하지 않게 겹쳐 둠) -->
@@ -550,6 +555,7 @@
       </div>
     </div>
 
+    </div>
     <!-- 쌓인 상자가 있으면 상자 바로 아래에 "N개 모두 열기" (상자와 겹치지 않게 아래 칸) -->
     <button class="open-all-btn hidden" id="openAllBtn">모두 열기</button>
     </div>
@@ -625,7 +631,7 @@
       </div>
     </details>
 
-    <div class="rebirth-box record-only">
+    <div class="rebirth-box record-only" id="rebirthBox">
       <p class="rebirth-top"><span>⏱ 이번 판 <strong id="playtimeDisplay">00:00:00</strong> · 환생 <span id="rebirthCount">0</span>회</span></p>
       <p class="rebirth-top"><span>🌀 환생 진행도</span><span id="rebirthProgressText" style="color:var(--gold);">0 / 300,000G</span></p>
       <button class="btn-primary hidden" id="rebirthBtn" disabled style="margin-bottom:8px;">✨ 환생하기 (300,000G)</button>
@@ -785,11 +791,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202p"></script>
-<script src="profanity.js?v=20261202p"></script>
-<script src="fx.js?v=20261202p"></script>
-<script src="icons.js?v=20261202p"></script>
-<script src="app.js?v=20261202p"></script>
+<script src="art/manifest.js?v=20261202r"></script>
+<script src="profanity.js?v=20261202r"></script>
+<script src="fx.js?v=20261202r"></script>
+<script src="icons.js?v=20261202r"></script>
+<script src="app.js?v=20261202r"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {
