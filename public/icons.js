@@ -15,7 +15,7 @@
   const ICON_MAP = {
     // 재화 · 기본
     '💰': 'ui/gold', '🪙': 'ui/gold', '💎': 'ui/shard', '📦': 'ui/box', '🎁': 'ui/golden',
-    '✨': 'ui/sparkle', '🌟': 'ui/sparkle', '⚡': 'ui/bolt', '🔊': null, '⏳': 'ui/hourglass', '⌛': 'ui/hourglass',
+    '✨': 'ui/sparkle', '🌟': 'ui/sparkle', '⚡': 'ui/bolt', '🔊': null, '💾': null, '⏳': 'ui/hourglass', '⌛': 'ui/hourglass',
     '⏱': 'ui/clock', '⏰': 'ui/clock', '📅': 'ui/calendar', '🗓': 'ui/calendar', '⚙': 'ui/gear',
     '🔒': 'ui/lock', '🔓': 'ui/unlock', '🔨': 'ui/hammer', '⚒': 'ui/hammer', '🛠': 'ui/anvil',
     '🏷': 'ui/tag', '🍀': 'ui/clover', '🌸': 'ui/blossom', '🔥': 'ui/flame', '🌌': 'ui/galaxy',
