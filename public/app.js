@@ -2991,10 +2991,10 @@ document.getElementById('exitQuitBtn').addEventListener('click', () => {
 const GUIDE_STEPS = [
   { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다.' },
   { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
-  { target: () => currentMode === 'collection' ? '#collectionHero' : '#rebirthGoalBox',
+  { target: () => currentMode === 'collection' ? '#tabBar [data-tab="dex"]' : '#rebirthGoalBox',
     title: () => currentMode === 'collection' ? '📖 수집모드 목표' : '🏁 기록모드 목표',
     text: () => currentMode === 'collection'
-      ? '신화 100종 도감을 채우는 모드. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
+      ? '신화 100종 도감을 채우는 모드. 도감 탭에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
       : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
   { target: '#quickRow', title: '바로가기', text: '출석 보상, 오늘의 신화, 골드로 상자 구매, 미션을 여기서 엽니다. 받을 것이 있으면 점이 표시됩니다.' },
   { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·충전 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },

@@ -2759,7 +2759,9 @@ body.in-game #gameScreen:not(.hidden) > *{ flex-shrink:0; }
 #gameScreen .gold-row{ grid-template-columns:auto 1fr auto; padding:8px 12px; }
 #gameScreen .gold-row .gold-rate{ grid-column:2; grid-row:1; text-align:right; }
 #gameScreen .gold-row .help-btn{ grid-column:3; grid-row:1; }
-#gameScreen .choice-box-btn{ margin-top:8px; padding:7px 12px; }
+/* 홈: 도감 카드 숨김 (도감 탭에 같은 내용). 신화 선택 상자 버튼만 받을 게 있을 때 위에 */
+#gameScreen #collectionHero{ display:none !important; }
+#gameScreen .choice-box-btn{ margin:0 0 8px; padding:8px 12px; }
 @media (max-height:700px){
   #gameScreen .skill-bar-head{ display:none; }
   #gameScreen .skill-bar{ padding:6px 8px; }
