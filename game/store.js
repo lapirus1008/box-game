@@ -48,6 +48,7 @@ const CLAIM_COLUMNS = [
   'mythic_shards', 'mythic_awaken', 'daily_missions',
   'skill_cooldowns', 'skill_buffs',
   'box_enhance',
+  'tap_progress', 'last_tap_at',
 ];
 const MYTHIC_KEYS = MYTHICS.map(m => m.key);
 
@@ -383,7 +384,11 @@ async function settle(client, userId, mode) {
   let autoOpened = null;
   const newSealed = [];
 
-  const autoActive = claim.auto_open_enabled && autoOpenRemainingMs > 0;
+  // 자동 개봉은 자리를 비웠을 때(직전 동기화가 2분보다 오래전)만 돕니다.
+  // 접속해 있는 동안에는 충전이 쌓이고, 사용자가 상자를 두드려 직접 엽니다 (POST /tap). 켜기·끄기는 없앴습니다.
+  const prevActive = claim.last_active_at ? new Date(claim.last_active_at) : null;
+  const wasAway = !prevActive || now - prevActive > ONLINE_MISSION_GAP_MS;
+  const autoActive = wasAway && autoOpenRemainingMs > 0;
   if (autoActive) {
     // 자동 개봉 시간이 남아 있는 구간에 충전된 상자(+이미 쌓여 있던 상자)를 엽니다.
     // 시간이 중간에 다 떨어졌다면, 그 뒤로 충전된 상자는 평소처럼 쌓입니다.
@@ -421,9 +426,8 @@ async function settle(client, userId, mode) {
     charges = Math.min(stats.maxCharges, charges + gained);
   }
 
-  const stillAuto = claim.auto_open_enabled && autoOpenRemainingMs > 0;
   // 보관 시간을 넘겼거나 충전이 꽉 찬 상태라면 타이머를 지금부터 다시 시작합니다.
-  const newLastCalc = (chargeElapsedMs > stats.storageMs || (!stillAuto && charges >= stats.maxCharges))
+  const newLastCalc = (chargeElapsedMs > stats.storageMs || charges >= stats.maxCharges)
     ? now
     : new Date(lastCalc.getTime() + gained * stats.chargeIntervalMs);
 
@@ -502,7 +506,7 @@ async function settle(client, userId, mode) {
     auto_open_remaining_ms: autoOpenRemainingMs,
     last_active_at: now,
   };
-  const nextChargeInMs = (stillAuto || charges < stats.maxCharges)
+  const nextChargeInMs = charges < stats.maxCharges
     ? stats.chargeIntervalMs - (now - newLastCalc)
     : null;
 

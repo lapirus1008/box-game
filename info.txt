@@ -37,6 +37,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── 007_codex_from_collection_and_run_splits.sql  신화 도감을 수집모드 발견 기록으로 계산 + 기록모드 구간 기록
 │   └── … 014_collector_research.sql  수집가의 연구(수집모드 장기 강화) 컬럼 추가
 │   └── … 015_box_enhance_and_transcend.sql  상자 강화 단계 · 초월 횟수 컬럼 추가
+│   └── … 024_tap.sql  두드리기 게이지 · 마지막으로 두드린 시각 (POST /api/box/tap)
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)

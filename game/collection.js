@@ -89,7 +89,7 @@ function getDismantlable(owned) {
 // -------------------------------
 const MISSION_POOL = [
   { key: 'golden',   emoji: '🎁', text: '황금 상자 {goal}번 터치',        goal: 3,  shards: 15 },
-  { key: 'tapOpen',  emoji: '📦', text: '상자를 눌러 직접 열기 {goal}번', goal: 5,  shards: 10 },
+  { key: 'tapOpen',  emoji: '📦', text: '상자를 두드려 직접 열기 {goal}개', goal: 30,  shards: 10 },
   // 합성: 직접 합성 + 접속 중에 일어난 자동 합성 (자리 비운 동안의 자동 합성은 제외)
   { key: 'craft',    emoji: '⚙️', text: '합성 {goal}번 (접속 중)',        goal: 15, shards: 10 },
   { key: 'buy',      emoji: '💰', text: '골드로 상자 구매 {goal}번',      goal: 3,  shards: 10 },

@@ -20,7 +20,7 @@ const OUT = path.join(__dirname, '..', 'store', 'screenshots');
 const FONT = path.join(__dirname, '..', 'public', 'fonts', 'pretendard', 'pretendard.css');
 
 const SHOTS = [
-  { file: '1-main.png', title: '상자를 열어 보물을 모으십시오', sub: '접속하지 않아도 골드가 쌓이는 방치형 수집' },
+  { file: '1-main.png', title: '상자를 두드려 보물을 모으십시오', sub: '자리를 비워도 상자가 열리고 골드가 쌓입니다' },
   { file: '2-mythic.png', title: '신화 100종, 종류마다 다른 연출', sub: '매일 오전 9시 오늘의 신화 10종이 바뀝니다' },
   { file: '3-codex.png', title: '신화 도감을 영원히 채우십시오', sub: '모은 만큼 칭호가 오르고 세트 효과가 붙습니다' },
   { file: '4-lobby.png', title: '광장에서 함께 레이드', sub: '거대 황금 상자를 90초 안에 함께 여십시오' },
@@ -58,7 +58,7 @@ async function main() {
     await p.evaluate(() => document.querySelectorAll('.info-overlay.show, #awayOverlay.show').forEach(e => e.classList.remove('show')));
     const skip = p.getByRole('button', { name: '건너뛰기' });
     if (await skip.count() && await skip.first().isVisible()) await skip.first().click();
-    await p.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.classList.remove('show'); });
+    await p.evaluate(() => { const t = document.querySelector('.toast'); if (t) t.classList.remove('show'); const c = document.getElementById('tapCoach'); if (c) c.classList.add('hidden'); });
   };
   await clean();
   const raw = {};
@@ -66,8 +66,10 @@ async function main() {
 
   // 1 홈: 상자 열기 연출 (전설)
   await tab('home');
-  await p.evaluate(() => playChestOpen([{ rarity: 'legendary' }]));
-  await p.waitForTimeout(260);
+  // 두드리기 몇 번 → 열린 상자 위로 아이템이 튀어나오는 순간
+  const box = await p.locator('#chest').boundingBox();
+  for (let i = 0; i < 4; i++) { await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await p.waitForTimeout(110); }
+  await p.waitForTimeout(520);
   raw['1-main.png'] = await p.screenshot();
   await p.waitForTimeout(1500);
 

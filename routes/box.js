@@ -65,6 +65,10 @@ const {
   INCOME_BOOST_MULTIPLIER,
   ACHIEVEMENTS,
   ITEM_EFFECTS,
+  TAPS_PER_BOX,
+  TAP_MAX_PER_SEC,
+  TAP_BURST,
+  TAP_MAX_PER_REQUEST,
 } = require('../game/config');
 const {
   rollWithPity,
@@ -300,7 +304,7 @@ function progressionResponse(mode, save) {
       };
     }),
     autoOpen: {
-      enabled: claim.auto_open_enabled,
+      enabled: true, // 자리 비움 자동 개봉은 늘 켜져 있음 (켜기·끄기 없음)
       remainingMs: autoOpenRemainingMs,
       maxMs: stats.storageMs,
       costPerHour: getAutoOpenCostPerHour(save.income.perMinuteIncome, stats.autoOpenDiscountPercent),
@@ -797,9 +801,6 @@ router.post('/mode', handle('서버 오류로 모드를 전환하지 못했습�
 
 // 충전으로 상자를 열 수 있는지 확인합니다.
 function assertCanOpen(save, quantity) {
-  if (save.claim.auto_open_enabled && Number(save.claim.auto_open_remaining_ms) > 0) {
-    throw new HttpError(400, '자동 개봉 중에는 충전된 상자가 자동으로 열립니다.', chargeResponse(save.chargeInfo));
-  }
   if (save.chargeInfo.charges < quantity) {
     if (quantity === 1) {
       throw new HttpError(429, '충전된 상자가 없습니다. 잠시 후 다시 시도해 주십시오.', {
@@ -935,6 +936,58 @@ router.post('/choose-mythic', handle('서버 오류로 신화를 받지 못했�
 }));
 
 // -------------------------------
+// 두드리기: POST /api/box/tap { taps } (접속 중 직접 하는 플레이)
+// - 쌓인 상자가 있으면 한 번에 1개씩 열고, 없으면 게이지(tap_progress)를 채워 TAPS_PER_BOX번마다 1개를 엽니다.
+// - 화면은 두드린 횟수를 모아서 보냅니다. 너무 빠른 횟수는 서버가 잘라냅니다 (초당 TAP_MAX_PER_SEC + TAP_BURST)
+// -------------------------------
+router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니다.', async (req) => {
+  const userId = req.user.userId;
+  const requested = parseInt(req.body.taps, 10);
+  if (!Number.isInteger(requested) || requested < 1) throw new HttpError(400, '두드린 횟수가 올바르지 않습니다.');
+
+  return withSave(userId, async (client, mode, save) => {
+    const now = save.now;
+    const lastTap = save.claim.last_tap_at ? new Date(save.claim.last_tap_at) : null;
+    const sinceMs = lastTap ? Math.max(0, now - lastTap) : 60 * 1000;
+    const allowed = Math.min(requested, TAP_MAX_PER_REQUEST, Math.floor(sinceMs / 1000 * TAP_MAX_PER_SEC) + TAP_BURST);
+
+    const charges = save.chargeInfo.charges;
+    const fromStock = Math.min(allowed, charges);
+    const progressTotal = (Number(save.claim.tap_progress) || 0) + (allowed - fromStock);
+    const fromTaps = Math.floor(progressTotal / TAPS_PER_BOX);
+    const tapProgress = progressTotal % TAPS_PER_BOX;
+    const quantity = fromStock + fromTaps;
+
+    const fields = { tap_progress: tapProgress, last_tap_at: now };
+    let rolled = null;
+    if (quantity > 0) {
+      rolled = rollBoxes(save.claim.mythic_pity, quantity, store.rollContextOf(save));
+      fields.box_charges = charges - fromStock;
+      fields.mythic_pity = rolled.pity;
+    }
+    await store.updateClaim(client, userId, mode, fields);
+    if (rolled) {
+      await store.addItems(client, userId, mode, rolled.counts);
+      await store.saveStats(client, userId, mode, save.claim, store.boxStatDeltas(quantity, rolled.counts));
+      await store.bumpMission(client, userId, mode, save.claim, save.day, 'tapOpen', quantity);
+    }
+
+    return {
+      mode,
+      accepted: allowed,
+      quantity,
+      tapProgress,
+      tapsPerBox: TAPS_PER_BOX,
+      ...pityResponse(save, rolled ? rolled.pity : save.claim.mythic_pity, rolled ? rolled.pityTriggered : false),
+      totalTreasure: save.claim.total_treasure,
+      obtained: rolled ? toObtainedList(rolled.counts) : [],
+      ...chargeResponse(save.chargeInfo, fromStock),
+      ...autoEventResponse(save),
+    };
+  });
+}));
+
+// -------------------------------
 // 쌓인 상자 모두 열기: POST /api/box/open-all (상자를 누르면 충전된 만큼 한 번에 엽니다)
 // -------------------------------
 router.post('/open-all', handle('서버 오류로 상자를 열지 못했습니다.', async (req) => {
@@ -952,7 +1005,7 @@ router.post('/open-all', handle('서버 오류로 상자를 열지 못했습니�
     });
     await store.addItems(client, userId, mode, counts);
     await store.saveStats(client, userId, mode, save.claim, store.boxStatDeltas(quantity, counts));
-    await store.bumpMission(client, userId, mode, save.claim, save.day, 'tapOpen');
+    await store.bumpMission(client, userId, mode, save.claim, save.day, 'tapOpen', quantity);
 
     return {
       message: `상자 ${quantity}개를 열었습니다!`,
@@ -1107,10 +1160,11 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
 function schedulePushFull(userId, save) {
   const now = save.now.getTime();
   const info = save.chargeInfo;
-  const autoOpening = save.claim.auto_open_enabled && Number(save.claim.auto_open_remaining_ms) > 0;
+  // 자리를 비우면 자동 개봉 시간이 먼저 쓰이고, 그 뒤부터 충전이 쌓입니다
+  const autoMs = Math.max(0, Number(save.claim.auto_open_remaining_ms) || 0);
   const interval = save.stats.chargeIntervalMs;
-  const chargesFullAt = (!autoOpening && info.charges < info.maxCharges && info.nextChargeInMs != null)
-    ? new Date(now + info.nextChargeInMs + (info.maxCharges - info.charges - 1) * interval)
+  const chargesFullAt = (info.charges < info.maxCharges && info.nextChargeInMs != null)
+    ? new Date(now + autoMs + info.nextChargeInMs + (info.maxCharges - info.charges - 1) * interval)
     : null;
   push.scheduleFull(userId, { storageFullAt: new Date(now + save.stats.storageMs), chargesFullAt })
     .catch(err => console.error('[PUSH] 예약 실패', err.message));
@@ -1157,6 +1211,8 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       sealed: sealedResponse(save),
       seasonBest: isRecordMode ? await findMyRank(client, userId, save.season) : null,
       ...chargeResponse(save.chargeInfo),
+      tapProgress: Number(save.claim.tap_progress) || 0,
+      tapsPerBox: TAPS_PER_BOX,
       chargeIntervalMs: save.stats.chargeIntervalMs,
       totalTreasure: claim.total_treasure,
       mythicPity: claim.mythic_pity,

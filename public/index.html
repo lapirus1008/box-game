@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202f">
+<link rel="stylesheet" href="style.css?v=20261202g">
 </head>
 <body>
 
@@ -37,6 +37,78 @@
     <button id="pushTestBtn" class="hidden">시험 알림 보내기</button>
     <button id="pushDisableBtn" class="hidden">이 기기 알림 끄기</button>
     <button id="pushCloseBtn">닫기</button>
+  </div>
+</div>
+
+<!-- 홈 바로가기 창들 (홈은 간단하게, 자세한 것은 여기서) -->
+<div id="mythicInfoOverlay" class="info-overlay">
+  <div class="away-card home-sheet">
+    <p class="away-eyebrow">🔮 오늘의 신화</p>
+    <!-- 시즌 + 오늘의 규칙 + 오늘의 신화 10종 (누르면 수집모드는 도감, 기록모드는 가방) -->
+    <button class="season-banner hidden" id="seasonBanner">
+      <span class="season-banner-top">
+        <span>🗓 <strong id="seasonBannerNo">시즌</strong> · 오늘의 신화</span>
+        <span class="season-countdown" id="seasonCountdown"></span>
+      </span>
+      <span class="season-rule" id="seasonRule"></span>
+      <span class="season-banner-icons" id="seasonBannerIcons"></span>
+      <span class="season-banner-sub" id="seasonBannerSub"></span>
+    </button>
+    <div class="pity-box" id="pityBox">
+      <div class="pity-top"><span>🌸 신화 천장 <small class="pity-hint" id="pityHint"></small></span><span class="pity-count" id="pityText">0 / 3,000</span></div>
+      <div class="pity-bar-wrap"><div class="pity-bar-fill" id="pityBarFill"></div></div>
+    </div>
+    <button id="mythicInfoCloseBtn">닫기</button>
+  </div>
+</div>
+
+<div id="buyBoxOverlay" class="info-overlay">
+  <div class="away-card home-sheet">
+    <!-- 충전과는 별개로 골드를 내고 상자를 바로 구매해서 여는 곳 -->
+    <div class="bulk-open-box">
+      <p class="gold-open-title">💰 골드로 상자 구매 <button class="help-btn mini" id="boxPriceHelpBtn" aria-label="상자 가격 설명">?</button></p>
+      <div id="goldOpenPanel">
+        <div class="bulk-open-row">
+          <input type="number" id="buyBoxQty" value="1" min="1" step="1">
+          <button id="maxBuyQtyBtn">최대로</button>
+          <button id="buyBoxBtn" style="background:var(--gold); color:#1A1305;">구매해서 열기</button>
+        </div>
+        <p id="buyBoxCostText" style="font-size:11px; color:var(--ink-dim); margin:0; text-align:center;">개당 75G</p>
+      </div>
+    </div>
+    <button id="buyBoxCloseBtn">닫기</button>
+  </div>
+</div>
+
+<div id="missionOverlay" class="info-overlay">
+  <div class="away-card home-sheet">
+    <p class="away-eyebrow">🏅 오늘의 미션 · 업적</p>
+    <!-- 오늘의 미션 · 업적 (수집모드): 따로 메뉴 없이 홈에서 접었다 펴서 보고 바로 받기 -->
+    <div class="home-missions collection-only" id="homeMissions">
+      <button class="home-missions-head" id="homeMissionsToggle" aria-expanded="false">
+        <span>📅 오늘의 미션 · 업적</span>
+        <span class="home-missions-summary" id="homeMissionsSummary"></span>
+        <span class="home-missions-arrow">▾</span>
+      </button>
+      <div class="home-missions-body" id="homeMissionsBody">
+        <div class="craft-result" id="achievementResult"></div>
+        <!-- 오늘의 미션 (매일 오전 9시 교체, 자동 개봉·자동 합성으로는 채워지지 않음) -->
+        <div class="mission-box" id="missionBox"></div>
+        <h3 class="dex-heading">🏅 업적</h3>
+        <div class="achievement-list" id="achievementList"></div>
+      </div>
+    </div>
+    <button id="missionCloseBtn">닫기</button>
+  </div>
+</div>
+
+<div id="raceInfoOverlay" class="info-overlay">
+  <div class="away-card home-sheet">
+    <p class="away-eyebrow">🏁 기록 레이스</p>
+    <p class="home-sheet-text">30만G를 가장 빨리 모으는 레이스입니다. 다 모으면 환생하고 기록이 시즌 랭킹에 올라갑니다. 환생할수록 특성이 쌓여 다음 판이 빨라집니다.</p>
+    <p class="pace-line hidden" id="paceLine"></p>
+    <p class="hero-foot" id="prestigeHint"></p>
+    <button id="raceInfoCloseBtn">닫기</button>
   </div>
 </div>
 
@@ -414,20 +486,19 @@
     <!-- 기록모드: 30만G까지 달리는 레이스 (타이머 · 목표 진행 · 최고 기록과 비교) -->
     <div class="mode-hero record-hero record-only" id="rebirthGoalBox">
       <div class="hero-head">
-        <span class="hero-title">🏁 기록 레이스<small>30만G를 가장 빨리 모으기</small></span>
+        <span class="hero-title">🏁 30만G 모으기 레이스</span>
         <span class="hero-big" id="heroRunTimer">00:00:00</span>
+        <button class="help-btn mini hero-info" id="raceInfoBtn" aria-label="레이스 설명">?</button>
       </div>
       <div class="goal-bar-wrap"><div class="goal-bar-fill" id="rebirthGoalBar"></div></div>
       <p class="hero-line"><span id="rebirthGoalText">0 / 30만G</span><span id="seasonBestLine"></span></p>
-      <p class="pace-line hidden" id="paceLine"></p>
-      <p class="hero-foot" id="prestigeHint"></p>
     </div>
     <button class="btn-primary record-only hidden" id="mainRebirthBtn" disabled style="margin:0 0 12px;">✨ 환생하기! (300,000G)</button>
 
     <!-- 수집모드: 신화 100종 도감 채우기 (영구 · 칭호) -->
     <div class="mode-hero collection-hero collection-only" id="collectionHero">
       <div class="hero-head">
-        <span class="hero-title">📖 신화 도감<small>환생 없이 영원히 모으기</small></span>
+        <span class="hero-title">📖 신화 도감 채우기</span>
         <span class="hero-big"><span id="heroCodexCount">0</span><small> / 100</small></span>
       </div>
       <div class="goal-bar-wrap"><div class="goal-bar-fill" id="heroCodexBar"></div></div>
@@ -449,8 +520,19 @@
       <span class="sealed-cta">열기</span>
     </button>
 
+    <!-- 상자: 두드려서 엽니다 (쌓인 상자가 있으면 1번에 1개, 없으면 게이지가 차면 1개). 얻은 것은 상자 위로 떠오름 -->
+    <div class="chest-stage">
+    <div class="tap-pops" id="tapPops" aria-live="polite"></div>
+    <div class="tap-coach hidden" id="tapCoach">상자를 두드려 보십시오</div>
+    <!-- 방금 연 결과 (상자 바로 위 한 줄, 자리를 차지하지 않게 겹쳐 둠) -->
+    <div class="result-box" id="resultBox">
+      <img class="result-icon hidden" id="treasureIcon" alt="">
+      <div class="rarity-badge" id="rarityBadge"></div>
+      <div class="treasure-name" id="treasureName"></div>
+      <div class="treasure-detail" id="treasureDetail"></div>
+    </div>
     <div class="chest-wrap">
-      <div class="chest" id="chest">
+      <div class="chest" id="chest" role="button" aria-label="상자 두드리기">
         <div class="chest-shadow"></div>
         <div class="chest-glow"></div>
         <div class="chest-rays"></div>
@@ -465,9 +547,14 @@
       </div>
     </div>
 
-    <div class="status-text" id="statusText">불러오는 중...</div>
-    <div class="charge-bar-wrap"><div class="charge-bar-fill" id="chargeBarFill"></div></div>
-    <p class="next-charge" id="nextChargeText"></p>
+    </div>
+
+    <div class="tap-gauge" id="tapGauge"><div class="tap-gauge-fill" id="tapGaugeFill"></div><span class="tap-gauge-text" id="statusText">불러오는 중...</span></div>
+    <div class="charge-line">
+      <span class="next-charge" id="nextChargeText"></span>
+      <button class="open-all-btn hidden" id="openAllBtn">모두 열기</button>
+    </div>
+
 
     <!-- 신화 스킬: 효과 종류별 신화를 가지면 열리는 능력 (누르면 사용, 대기시간 있음) -->
     <div class="skill-bar" id="skillBar">
@@ -488,61 +575,21 @@
       <button class="email-nudge-close" id="emailNudgeClose" aria-label="닫기">✕</button>
     </div>
 
-    <!-- 오늘의 미션 · 업적 (수집모드): 따로 메뉴 없이 홈에서 접었다 펴서 보고 바로 받기 -->
-    <div class="home-missions collection-only" id="homeMissions">
-      <button class="home-missions-head" id="homeMissionsToggle" aria-expanded="false">
-        <span>📅 오늘의 미션 · 업적</span>
-        <span class="home-missions-summary" id="homeMissionsSummary"></span>
-        <span class="home-missions-arrow">▾</span>
-      </button>
-      <div class="home-missions-body hidden" id="homeMissionsBody">
-        <div class="craft-result" id="achievementResult"></div>
-        <!-- 오늘의 미션 (매일 오전 9시 교체, 자동 개봉·자동 합성으로는 채워지지 않음) -->
-        <div class="mission-box" id="missionBox"></div>
-        <h3 class="dex-heading">🏅 업적</h3>
-        <div class="achievement-list" id="achievementList"></div>
-      </div>
+
+
+
+
+
+
+
+
+    <!-- 홈 아래 바로가기: 자세한 내용은 눌러서 창으로 (홈은 스크롤 없이 상자에 집중) -->
+    <div class="quick-row" id="quickRow">
+      <button class="quick-btn" id="qAttendBtn"><span class="q-ic">📅</span><span class="q-label">출석</span><i class="q-dot hidden" id="qAttendDot"></i></button>
+      <button class="quick-btn" id="qMythicBtn"><span class="q-ic">🔮</span><span class="q-label">오늘의 신화</span></button>
+      <button class="quick-btn" id="qBuyBtn"><span class="q-ic">💰</span><span class="q-label">상자 구매</span></button>
+      <button class="quick-btn collection-only" id="qMissionBtn"><span class="q-ic">🏅</span><span class="q-label">미션</span><i class="q-dot hidden" id="qMissionDot"></i></button>
     </div>
-
-    <div class="result-box" id="resultBox">
-      <img class="result-icon hidden" id="treasureIcon" alt="">
-      <div class="rarity-badge" id="rarityBadge"></div>
-      <div class="treasure-name" id="treasureName"></div>
-      <div id="treasureDetail" style="font-size:13px; color:var(--ink-dim);"></div>
-    </div>
-
-    <div class="pity-box" id="pityBox">
-      <div class="pity-top"><span>🌸 신화 천장 <small class="pity-hint" id="pityHint"></small></span><span class="pity-count" id="pityText">0 / 3,000</span></div>
-      <div class="pity-bar-wrap"><div class="pity-bar-fill" id="pityBarFill"></div></div>
-    </div>
-
-    <!-- 시즌 + 오늘의 규칙 + 오늘의 신화 10종 (누르면 수집모드는 도감, 기록모드는 가방) -->
-    <button class="season-banner hidden" id="seasonBanner">
-      <span class="season-banner-top">
-        <span>🗓 <strong id="seasonBannerNo">시즌</strong> · 오늘의 신화</span>
-        <span class="season-countdown" id="seasonCountdown"></span>
-      </span>
-      <span class="season-rule" id="seasonRule"></span>
-      <span class="season-banner-icons" id="seasonBannerIcons"></span>
-      <span class="season-banner-sub" id="seasonBannerSub"></span>
-    </button>
-
-
-
-    <!-- 충전된 상자는 위의 상자를 누르면 한 번에 모두 열립니다.
-         아래는 충전과는 별개로 골드를 내고 상자를 바로 구매해서 여는 곳입니다. -->
-    <div class="bulk-open-box">
-      <p class="gold-open-title">💰 골드로 상자 구매 <button class="help-btn mini" id="boxPriceHelpBtn" aria-label="상자 가격 설명">?</button></p>
-      <div id="goldOpenPanel">
-        <div class="bulk-open-row">
-          <input type="number" id="buyBoxQty" value="1" min="1" step="1">
-          <button id="maxBuyQtyBtn">최대로</button>
-          <button id="buyBoxBtn" style="background:var(--gold); color:#1A1305;">구매해서 열기</button>
-        </div>
-        <p id="buyBoxCostText" style="font-size:11px; color:var(--ink-dim); margin:0; text-align:center;">개당 75G</p>
-      </div>
-    </div>
-
     <!-- 화면 이동은 아래 고정 탭 바(tabBar)로 합니다. 이 버튼들은 탭 바가 내부에서 누르는 용도로만 남겨둡니다. -->
     <div class="nav-grid hidden">
       <button class="nav-tile" id="openCollectionBtn">🎒 가방·도감</button>
@@ -735,11 +782,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202f"></script>
-<script src="profanity.js?v=20261202f"></script>
-<script src="fx.js?v=20261202f"></script>
-<script src="icons.js?v=20261202f"></script>
-<script src="app.js?v=20261202f"></script>
+<script src="art/manifest.js?v=20261202g"></script>
+<script src="profanity.js?v=20261202g"></script>
+<script src="fx.js?v=20261202g"></script>
+<script src="icons.js?v=20261202g"></script>
+<script src="app.js?v=20261202g"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

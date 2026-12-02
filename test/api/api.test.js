@@ -343,3 +343,40 @@ test('앱 전용: 설정을 로그인 없이 받고, 운영자 이메일 계정�
   const g = await api('POST', '/auth/guest', null, {});
   assert.equal((await api('GET', '/auth/me', g.data.token)).data.user.web_ok, false);
 });
+
+test('두드리기: 쌓인 상자는 1번에 1개, 없으면 20번마다 1개, 너무 빠르면 잘림', async () => {
+  const u = await newUser();
+  // 쌓인 상자 5개 → 3번 두드리면 3개 열림
+  await setClaim(u.id, 'record', 'box_charges = 5, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NULL');
+  let r = await api('POST', '/box/tap', u.token, { taps: 3 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.quantity, 3);
+  assert.equal(r.data.charges, 2);
+  assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 3);
+  // 쌓인 상자 없음 → 25번 두드리면 1개 열리고 게이지 5
+  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute'");
+  r = await api('POST', '/box/tap', u.token, { taps: 25 });
+  assert.equal(r.data.quantity, 1);
+  assert.equal(r.data.tapProgress, 5);
+  assert.equal((await api('GET', '/box/status', u.token)).data.tapProgress, 5);
+  // 방금 두드렸는데 바로 60번 → 몰아친 12번 정도만 인정
+  r = await api('POST', '/box/tap', u.token, { taps: 60 });
+  assert.ok(r.data.accepted <= 14, `인정 ${r.data.accepted}`);
+  assert.equal((await api('POST', '/box/tap', u.token, { taps: 0 })).status, 400);
+});
+
+test('자동 개봉은 자리를 비웠을 때만: 접속 중이면 충전이 쌓이고, 비웠다 오면 대신 열림', async () => {
+  const u = await newUser();
+  const past = "NOW() - interval '10 minutes'";
+  // 접속 중 (30초 전 동기화): 자동 개봉 시간이 있어도 열지 않음
+  await setClaim(u.id, 'record', `auto_open_remaining_ms = 3600000, auto_open_enabled = FALSE, box_charges = 0, last_charge_calculated_at = NOW() - interval '30 seconds', last_income_collected_at = NOW() - interval '30 seconds', last_active_at = NOW() - interval '30 seconds'`);
+  let s = await api('GET', '/box/status', u.token);
+  assert.equal(s.status, 200);
+  assert.ok(!s.data.autoOpened, '접속 중엔 자동 개봉 없음');
+  assert.equal((await claim(u.id, 'record')).box_charges, 2);
+  // 10분 자리 비움 (꺼 둔 상태였어도 자동 개봉은 늘 켜짐)
+  await setClaim(u.id, 'record', `box_charges = 0, last_charge_calculated_at = ${past}, last_income_collected_at = ${past}, last_active_at = ${past}`);
+  s = await api('GET', '/box/status', u.token);
+  assert.ok(s.data.autoOpened && s.data.autoOpened.count >= 39, JSON.stringify(s.data.autoOpened));
+  assert.ok(Number((await claim(u.id, 'record')).auto_open_remaining_ms) <= 3600000 - 590000);
+});
