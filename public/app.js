@@ -1895,7 +1895,7 @@ function renderUpgradeScreen(){
   autoOpenRow.innerHTML = `
     <div class="shop-info">
       <div class="shop-title">⏳ 자리 비움 자동 개봉 <span class="shop-level" id="autoOpenRemainingText"></span></div>
-      <div class="shop-desc">접속하지 않은 동안 쌓이는 상자를 대신 엽니다 · 최대 ${formatHoursText(ao.maxMs)}(보관 시간)까지</div>
+      <div class="shop-desc">접속하지 않은 동안 쌓이는 상자를 대신 엽니다.<br>최대 ${formatHoursText(ao.maxMs)} = ${storagePartsText(ao)}</div>
       <div class="time-bar-wrap"><div class="time-bar-fill" id="autoOpenBar"></div></div>
     </div>
     <div class="shop-actions">
@@ -1974,6 +1974,16 @@ function formatHoursText(ms){
   const m = totalMinutes % 60;
   if (h === 0) return `${m}분`;
   return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
+}
+
+// 최대 보관 시간이 어디서 왔는지 (예: "창고 5시간 + 신화·아이템 효과 2시간 10분")
+function storagePartsText(ao){
+  const p = ao.storageParts;
+  if (!p) return '보관 시간';
+  const parts = [`창고 ${formatHoursText(p.upgradeMs)}`];
+  if (p.perkMs > 0) parts.push(`환생 특성 ${formatHoursText(p.perkMs)}`);
+  if (p.effectMs > 0) parts.push(`신화·아이템 효과 ${formatHoursText(p.effectMs)}`);
+  return parts.join(' + ');
 }
 
 // 강화 화면의 자동 개봉 남은 시간 표시 (매 틱마다 갱신)
@@ -2509,11 +2519,13 @@ async function loadCodex(){
     headEl.innerHTML = `
       <div class="codex-progress"><span>🌟 신화 도감 <strong>${data.obtained}</strong> / ${data.total}</span><span class="codex-bonus">${rank.emoji} ${escapeHtml(rank.name)}</span></div>
       <div class="goal-bar-wrap"><div class="goal-bar-fill codex-bar" style="width:${pct}%"></div></div>
-      <p class="codex-rule">${nextText}<br>
-      칭호는 랭킹에서 닉네임 옆에 표시<br>
-      매일 오전 9시 신화 10종 교체 · 놓치면 10일 뒤 재등장<br>
-      천장은 아직 없는 신화부터 지급</p>`;
+      <p class="codex-rule">${nextText} <button class="help-btn mini" id="codexRuleBtn" aria-label="도감 설명">?</button></p>`;
 
+    document.getElementById('codexRuleBtn').addEventListener('click', () => askConfirm({
+      title: '📖 신화 도감',
+      text: '칭호는 랭킹에서 닉네임 옆에 표시됩니다.\n매일 오전 9시에 신화 10종이 바뀌고, 놓친 신화는 10일 뒤 다시 나옵니다.\n신화 천장에 닿으면 아직 없는 신화부터 드립니다.',
+      ok: '확인', cancel: null,
+    }));
     lastCodex = data;
     renderShardBar();
     renderSetPanel(data);
@@ -2600,7 +2612,7 @@ function renderShardBar(){
       <button class="shard-btn" id="dismantleBtn" ${c.dismantle.count ? '' : 'disabled'}>🔨 중복 분해${c.dismantle.count ? ` (${c.dismantle.count}개 → 💎${c.dismantle.shards})` : ''}</button>
       <button class="shard-btn" id="shardShopBtn" ${c.shards >= c.choiceBoxPrice ? '' : 'disabled'}>🎁 선택 상자 (💎${c.choiceBoxPrice})</button>
     </div>
-    <p class="shard-hint">신화는 3개까지 효과가 겹칩니다.<br>넘는 중복은 분해해서 조각으로<br>조각은 미션 보상으로도 획득</p>`;
+`;
 }
 document.getElementById('shardBar').addEventListener('click', async (e) => {
   const btn = e.target.closest('#dismantleBtn, #shardShopBtn');

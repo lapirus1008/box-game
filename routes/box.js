@@ -87,6 +87,7 @@ const {
   getUpgradeCost,
   describeUpgradeEffect,
   getPerkLevel,
+  getStorageMs,
   getPerkCost,
   getBoxPrice,
   getBoxPurchaseCost,
@@ -307,6 +308,12 @@ function progressionResponse(mode, save) {
       enabled: true, // 자리 비움 자동 개봉은 늘 켜져 있음 (켜기·끄기 없음)
       remainingMs: autoOpenRemainingMs,
       maxMs: stats.storageMs,
+      // 최대 시간(보관 시간)이 어디서 왔는지: 창고 강화 + 환생 특성 + 아이템·신화·세트 효과
+      storageParts: {
+        upgradeMs: getStorageMs(claim.upgrade_capacity),
+        perkMs: getStorageMs(claim.upgrade_capacity, getPerkLevel(claim, 'storage')) - getStorageMs(claim.upgrade_capacity),
+        effectMs: stats.storageMs - getStorageMs(claim.upgrade_capacity, getPerkLevel(claim, 'storage')),
+      },
       costPerHour: getAutoOpenCostPerHour(save.income.perMinuteIncome, stats.autoOpenDiscountPercent),
       discountPercent: stats.autoOpenDiscountPercent,
     },

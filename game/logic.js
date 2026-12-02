@@ -448,6 +448,7 @@ module.exports = {
   getMaxAffordableBoxes,
   expectedIncomePerBox,
   getPerkLevel,
+  getStorageMs,
   getAutoOpenCostPerHour,
   formatHours,
   getPrestigePointsForRun,
