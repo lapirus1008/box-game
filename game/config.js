@@ -181,7 +181,7 @@ const UPGRADES = [
     maxLevel: (CHARGE_INTERVAL_MS - MIN_CHARGE_INTERVAL_MS) / CHARGE_SPEED_MS_PER_LEVEL },
   // hint: 강화 화면에서 이름 아래 한 줄 설명
   { key: 'capacity',    column: 'upgrade_capacity',     name: '창고',      emoji: '📦', baseCost: 800,  maxLevel: 20,
-    hint: '접속하지 않은 동안 골드·상자가 쌓이는 최대 시간. 자리 비움 자동 개봉도 이 시간까지' },
+    hint: '게임을 꺼 둬도 이 시간까지는 골드와 상자가 계속 쌓입니다. 넘으면 더 쌓이지 않습니다.' },
   { key: 'luck',        column: 'upgrade_luck',         name: '행운',      emoji: '🍀', baseCost: 2000, maxLevel: 10 },
   // 수집모드 전용 골드 사용처: 도감을 다 채운 뒤 쌓이는 수십억~수백억 골드를 꾸준히 쓰는 장기 강화.
   // 레벨마다 가격이 ×1.25씩 올라서(10억 → Lv.20 약 870억 → Lv.40 약 7.5조) 사실상 끝이 없습니다.

@@ -2819,3 +2819,10 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 }
 /* 랭킹 시즌 버튼: 옆으로 더 있다는 것이 보이게 오른쪽 끝을 흐리게 */
 .season-chips{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); padding-right:24px; }
+
+/* 기록모드에서 도감 탭: 수집모드 안내 */
+.dex-record-note{ margin:0 0 12px; padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid #2C3F6B; text-align:center; }
+.dex-record-note p{ margin:0 0 10px; font-size:13px; line-height:1.6; color:var(--ink-dim); }
+/* 가방 아이템 설명: ★이 무엇인지 */
+.tip-star-note{ margin:2px 0 6px; font-size:10.5px; line-height:1.45; color:var(--ink-dim); }
+.tip-actions button{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

@@ -1446,7 +1446,7 @@ for (const [overlayId, closeId] of Object.entries(HOME_SHEETS)) {
     if (overlayId === 'missionOverlay') homeMissionsOpen = false;
   });
 }
-document.getElementById('qAttendBtn').addEventListener('click', () => openAttendance());
+document.getElementById('openAttendBtn').addEventListener('click', () => { settingsOverlay.classList.remove('show'); openAttendance(); });
 document.getElementById('qMythicBtn').addEventListener('click', () => document.getElementById('mythicInfoOverlay').classList.add('show'));
 document.getElementById('qBuyBtn').addEventListener('click', () => document.getElementById('buyBoxOverlay').classList.add('show'));
 document.getElementById('qMissionBtn').addEventListener('click', () => {
@@ -1637,7 +1637,7 @@ function showItemTip(key){
   } else {
     const canCraft = item.count >= CRAFT_COST && isCraftable(item) && !item.locked;
     const craftLabel = item.locked ? '🔒 잠김'
-      : item.count < CRAFT_COST ? `⚒ 합성 (${CRAFT_COST - item.count}개 더 필요)` : `⚒ 합성 (${CRAFT_COST}개 → 1개)`;
+      : item.count < CRAFT_COST ? `${CRAFT_COST - item.count}개 더 모으면 합성` : `⚒ 합성 (${CRAFT_COST}개 → 1개)`;
     // 전설·신화는 합성하지 않으므로 잠금·합성 버튼 대신 이유를 보여줍니다 (잠금은 합성 재료로 쓰이지 않게 지키는 기능이라 필요 없음)
     const actions = isCraftable(item)
       ? `<div class="tip-actions">
@@ -1658,6 +1658,7 @@ function showItemTip(key){
         <span class="tip-rarity ${item.rarity}">${RARITY_LABEL[item.rarity] || ''}</span>
       </div>
       <div class="tip-stars">${renderStars(item.stars, item.maxStars)}${item.nextStarAt ? `<small> 다음 ★ ${formatGold(item.count)}/${formatGold(item.nextStarAt)}</small>` : ''}</div>
+      <p class="tip-star-note">★ 같은 아이템 10·30·100·300개마다 +1<br>★마다 이 아이템 수입 +10%</p>
       <div class="tip-lines">${lines.map(l => `<div>${l}</div>`).join('')}</div>
       ${item.effect ? `<p class="tip-sub">${item.effect.mythic
         ? `효과는 1개분만 적용${currentMode === 'collection' ? ` · 각성 ★마다 +20% (지금 ★${item.effect.awaken})` : ''}`
@@ -1782,6 +1783,10 @@ function showCollectionTab(which){
 function showBagTab(){ showCollectionTab('run'); }
 
 // 가방·도감 화면 탭 전환
+document.getElementById('dexToCollectionBtn').addEventListener('click', async () => {
+  await switchMode('collection');
+  goTab('dex');
+});
 document.getElementById('modeTabRun').addEventListener('click', () => showCollectionTab('run'));
 document.getElementById('modeTabCollection').addEventListener('click', () => showCollectionTab('dex'));
 
@@ -2703,6 +2708,7 @@ function openAwaken(key){
   document.getElementById('awakenOverlay').classList.add('show');
 }
 document.getElementById('codexGroups').addEventListener('click', (e) => {
+  if (currentMode !== 'collection') return; // 각성은 수집모드에서만
   const card = e.target.closest('[data-awaken-key]');
   if (card) openAwaken(card.dataset.awakenKey);
 });
@@ -3009,6 +3015,15 @@ window.addEventListener('popstate', () => {
     armBackGuard();
     return;
   }
+  // 목록에 없는 창(미션·출석·오늘의 신화·상자 구매·알림 설정 등)도 열려 있으면 그 창만 닫습니다.
+  // 창 안의 "…CloseBtn" 버튼이 있으면 그것을 눌러 닫고(닫을 때 하는 일까지), 없으면 그냥 숨김
+  const anyOpen = [...document.querySelectorAll('.info-overlay.show, .overlay.show, #mythicPopup.show')].pop();
+  if (anyOpen) {
+    const closeBtn = anyOpen.querySelector('[id$="CloseBtn"]');
+    if (closeBtn) closeBtn.click(); else anyOpen.classList.remove('show');
+    armBackGuard();
+    return;
+  }
   if (currentTab !== 'home') {
     goTab('home');
     armBackGuard();
@@ -3039,7 +3054,7 @@ const GUIDE_STEPS = [
     text: () => currentMode === 'collection'
       ? '신화 100종 도감을 채우는 모드. 도감 탭에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
       : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
-  { target: '#quickRow', title: '바로가기', text: '출석 보상, 오늘의 신화, 골드로 상자 구매, 미션을 여기서 엽니다. 받을 것이 있으면 점이 표시됩니다.' },
+  { target: '#quickRow', title: '바로가기', text: '오늘의 신화, 골드로 상자 구매, 미션을 여기서 엽니다. 출석 보상은 설정에 있고, 받을 것이 있으면 빨간 점이 표시됩니다.' },
   { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·상자 생성 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
   { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다.' },
 ];
@@ -3130,7 +3145,7 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
 document.getElementById('settingsCloseBtn').addEventListener('click', () => settingsOverlay.classList.remove('show'));
 // 설정 창이 닫히면(어떻게 닫히든) 빨간 점은 본 것으로 → 7일 동안 숨김
 new MutationObserver(() => {
-  if (settingsOverlay.classList.contains('show') || !document.getElementById('settingsBtn').classList.contains('has-dot')) return;
+  if (settingsOverlay.classList.contains('show') || !guestDotOn) return;
   try { localStorage.setItem(SETTINGS_DOT_KEY, String(Date.now())); } catch (e) { /* 무시 */ }
   renderEmailState();
 }).observe(settingsOverlay, { attributes: true, attributeFilter: ['class'] });
@@ -4369,6 +4384,13 @@ const EMAIL_NUDGE_KEY = 'boxGameEmailNudgeHiddenUntil';
 
 // 설정의 빨간 점: 설정을 열어 본 시각을 기억해 두고 7일 동안은 다시 띄우지 않습니다
 const SETTINGS_DOT_KEY = 'boxGameSettingsDotSeenAt';
+// 설정 단추의 빨간 점 = 손님 계정 저장 알림(열어 보면 7일 숨김) 또는 오늘 받을 출석 보상
+let guestDotOn = false;
+let attendDotOn = false;
+function updateSettingsDot(){
+  document.getElementById('settingsBtn').classList.toggle('has-dot', guestDotOn || attendDotOn);
+  document.getElementById('openAttendBtn').classList.toggle('has-dot', attendDotOn);
+}
 function settingsDotSeenRecently(){
   try { return Date.now() - (Number(localStorage.getItem(SETTINGS_DOT_KEY)) || 0) < 7 * 86400000; } catch (e) { return true; }
 }
@@ -4389,13 +4411,14 @@ function renderEmailState(){
     try { hidden = Number(localStorage.getItem(EMAIL_NUDGE_KEY)) || 0; } catch (e) { /* 무시 */ }
     document.getElementById('emailNudge').classList.toggle('hidden', Date.now() < hidden);
     // 손님: 계정 저장을 알리는 빨간 점 (설정 단추 + 설정 안의 "계정 저장"). 설정을 한 번 열어 보면 7일 동안 숨김
-    const dot = !settingsDotSeenRecently();
-    document.getElementById('settingsBtn').classList.toggle('has-dot', dot);
-    document.getElementById('openGuestSaveBtn').classList.toggle('has-dot', dot);
+    guestDotOn = !settingsDotSeenRecently();
+    document.getElementById('openGuestSaveBtn').classList.toggle('has-dot', guestDotOn);
+    updateSettingsDot();
     return;
   }
-  document.getElementById('settingsBtn').classList.remove('has-dot');
+  guestDotOn = false;
   document.getElementById('openGuestSaveBtn').classList.remove('has-dot');
+  updateSettingsDot();
   const verified = Boolean(currentUser && currentUser.email_verified);
   const state = document.getElementById('settingsEmailState');
   state.textContent = verified ? '✅ 인증됨' : '⚠️ 인증 안 됨';
@@ -4556,7 +4579,10 @@ function renderAttendance(a){
   cachedAttendance = a;
   banner.classList.remove('hidden');
   banner.classList.toggle('ready', !a.claimedToday);
-  document.getElementById('qAttendDot').classList.toggle('hidden', a.claimedToday);
+  // 출석은 설정 안에 있음: 받을 게 있으면 설정 단추와 "출석 보상"에 빨간 점
+  attendDotOn = !a.claimedToday;
+  document.getElementById('attendSettingsState').textContent = a.claimedToday ? `오늘 받음 · ${a.streak}일 연속` : `오늘 ${a.cycleDay}일차 받기 · ${a.rewards[a.cycleDay - 1].text}`;
+  updateSettingsDot();
   const today = a.rewards[a.cycleDay - 1];
   if (a.claimedToday) {
     const next = a.rewards[a.cycleDay % a.rewards.length];
