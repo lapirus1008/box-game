@@ -275,7 +275,7 @@ function formatHours(ms) {
 function describeUpgradeEffect(key, level) {
   switch (key) {
     case 'income':      return `수입 +${level * INCOME_BONUS_PERCENT_PER_LEVEL}%`;
-    case 'chargeSpeed': return `충전 ${getChargeIntervalMs(level) / 1000}초마다`;
+    case 'chargeSpeed': return `${getChargeIntervalMs(level) / 1000}초마다 1개`;
     case 'capacity':    return `최대 ${formatHours(getStorageMs(level))}`;
     case 'luck':        return `희귀 이상 등장률 +${level * LUCK_PERCENT_PER_LEVEL}%`;
     case 'research':    return `전체 수입 +${level * RESEARCH_INCOME_PERCENT_PER_LEVEL}%`;
@@ -332,7 +332,7 @@ function describeItemEffect(type, value) {
     case 'incomePercent':  return `전체 수입 +${value}%`;
     case 'upgradeDiscount':  return `강화 비용 -${value}%`;
     case 'autoOpenDiscount': return `자동 개봉 가격 -${value}%`;
-    case 'chargeSpeed':      return `충전 속도 +${value}%`;
+    case 'chargeSpeed':      return `상자 생성 속도 +${value}%`;
     default:               return '';
   }
 }
