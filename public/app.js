@@ -3108,6 +3108,12 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
   settingsOverlay.classList.add('show');
 });
 document.getElementById('settingsCloseBtn').addEventListener('click', () => settingsOverlay.classList.remove('show'));
+// 설정 창이 닫히면(어떻게 닫히든) 빨간 점은 본 것으로 → 7일 동안 숨김
+new MutationObserver(() => {
+  if (settingsOverlay.classList.contains('show') || !document.getElementById('settingsBtn').classList.contains('has-dot')) return;
+  try { localStorage.setItem(SETTINGS_DOT_KEY, String(Date.now())); } catch (e) { /* 무시 */ }
+  renderEmailState();
+}).observe(settingsOverlay, { attributes: true, attributeFilter: ['class'] });
 // 설정 안의 버튼을 누르면 창을 닫고 진행합니다(확인창·계정 삭제 창이 그 위에 뜨도록).
 ['installAppBtn', 'resetRunBtn', 'logoutBtn', 'openDeleteAccountBtn', 'openBlockListBtn', 'openEmailVerifyBtn', 'openEmailChangeBtn'].forEach(id =>
   document.getElementById(id).addEventListener('click', () => settingsOverlay.classList.remove('show'), true));
@@ -4341,6 +4347,12 @@ let emailMode = 'verify';  // 'verify' | 'change'
 let emailStep = 1;         // 1: 코드 받기 · 2: 코드 입력
 const EMAIL_NUDGE_KEY = 'boxGameEmailNudgeHiddenUntil';
 
+// 설정의 빨간 점: 설정을 열어 본 시각을 기억해 두고 7일 동안은 다시 띄우지 않습니다
+const SETTINGS_DOT_KEY = 'boxGameSettingsDotSeenAt';
+function settingsDotSeenRecently(){
+  try { return Date.now() - (Number(localStorage.getItem(SETTINGS_DOT_KEY)) || 0) < 7 * 86400000; } catch (e) { return true; }
+}
+
 function renderEmailState(){
   const guest = Boolean(currentUser && currentUser.is_guest);
   // 게스트: 이메일 관련 항목 대신 "계정 저장", 홈 안내도 계정 저장으로
@@ -4356,10 +4368,14 @@ function renderEmailState(){
     let hidden = 0;
     try { hidden = Number(localStorage.getItem(EMAIL_NUDGE_KEY)) || 0; } catch (e) { /* 무시 */ }
     document.getElementById('emailNudge').classList.toggle('hidden', Date.now() < hidden);
-    document.getElementById('settingsBtn').classList.add('has-dot'); // 손님: 계정 저장 전까지 설정에 점
+    // 손님: 계정 저장을 알리는 빨간 점 (설정 단추 + 설정 안의 "계정 저장"). 설정을 한 번 열어 보면 7일 동안 숨김
+    const dot = !settingsDotSeenRecently();
+    document.getElementById('settingsBtn').classList.toggle('has-dot', dot);
+    document.getElementById('openGuestSaveBtn').classList.toggle('has-dot', dot);
     return;
   }
   document.getElementById('settingsBtn').classList.remove('has-dot');
+  document.getElementById('openGuestSaveBtn').classList.remove('has-dot');
   const verified = Boolean(currentUser && currentUser.email_verified);
   const state = document.getElementById('settingsEmailState');
   state.textContent = verified ? '✅ 인증됨' : '⚠️ 인증 안 됨';
