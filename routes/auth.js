@@ -295,6 +295,9 @@ router.get('/me', verifyToken, handle('서버 오류가 발생했습니다.', as
     [req.user.userId]
   );
   if (result.rows.length === 0) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+  // 웹에서도 들어갈 수 있는 계정 (APP_ONLY일 때 운영자만 웹 허용)
+  const admin = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  result.rows[0].web_ok = Boolean(admin && result.rows[0].email && result.rows[0].email.toLowerCase() === admin);
 
   // 들어올 때마다 유효기간을 새로 늘린 토큰을 함께 돌려줍니다(자주 하는 사람은 다시 로그인할 일이 없게).
   return { user: result.rows[0], token: signToken(result.rows[0]) };

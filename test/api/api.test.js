@@ -38,7 +38,7 @@ test.before(async () => {
   if (!exists.rows[0].t) await pool.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'base_schema.sql'), 'utf8'));
   server = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test' },
+    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid' },
   });
   server.stdout.on('data', d => { serverLog += d; });
   server.stderr.on('data', d => { serverLog += d; });
@@ -328,4 +328,18 @@ test('의견 보내기: 저장되고 하루 5번까지', async () => {
   assert.equal((await api('POST', '/feedback', u.token, { message: '여섯 번째' })).status, 429);
   const r = await pool.query('SELECT COUNT(*)::int AS n FROM feedback WHERE user_id = $1', [u.id]);
   assert.equal(r.rows[0].n, 5);
+});
+
+test('앱 전용: 설정을 로그인 없이 받고, 운영자 이메일 계정만 웹 허용(web_ok)', async () => {
+  const cfg = await api('GET', '/config');
+  assert.equal(cfg.status, 200);
+  assert.equal(cfg.data.appOnly, true);
+  assert.match(cfg.data.playUrl, /^https:\/\/play\.google\.com\//);
+  const u = await newUser();
+  assert.equal((await api('GET', '/auth/me', u.token)).data.user.web_ok, false);
+  const a = await api('POST', '/auth/signup', null, { email: 'admin@test.invalid', password: 'test1234', nickname: '운영자시험' });
+  assert.ok(a.data.token, JSON.stringify(a.data));
+  assert.equal((await api('GET', '/auth/me', a.data.token)).data.user.web_ok, true); // 대소문자 무시
+  const g = await api('POST', '/auth/guest', null, {});
+  assert.equal((await api('GET', '/auth/me', g.data.token)).data.user.web_ok, false);
 });
