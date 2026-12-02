@@ -1383,8 +1383,8 @@ function renderTapGauge(){
     text.textContent = `두드려서 열기 ${cachedTapProgress} / ${cachedTapsPerBox}`;
   }
   const openAllBtn = document.getElementById('openAllBtn');
-  openAllBtn.classList.toggle('hidden', stock < 2);
-  if (stock >= 2) openAllBtn.textContent = `${formatGold(stock)}개 모두 열기`;
+  openAllBtn.classList.toggle('hidden', stock < 1);
+  if (stock >= 1) openAllBtn.textContent = `${formatGold(stock)}개 모두 열기`;
 }
 
 // 쌓인 상자 모두 열기 (오래 비웠다 오면 상자가 많이 쌓여 있을 때)
@@ -1585,7 +1585,7 @@ async function loadCollection(showLoadingText = true){
       const cls = [
         'inv-slot', item.rarity,
         item.count === 0 ? 'is-empty' : '',
-        item.locked ? 'is-locked' : '',
+        item.locked && isCraftable(item) ? 'is-locked' : '',
         canCraft ? 'can-craft' : '',
         item.key === openTipKey ? 'selected' : '',
       ].join(' ');
@@ -1593,7 +1593,7 @@ async function loadCollection(showLoadingText = true){
         ${itemIconHtml(item.key, 'inv-icon', !known)}
         ${item.count > 0 ? `<span class="inv-count">${formatGold(item.count)}</span>` : ''}
         ${item.stars > 0 ? `<span class="inv-stars">${'★'.repeat(item.stars)}</span>` : ''}
-        ${item.locked ? '<span class="inv-lock">🔒</span>' : ''}
+        ${item.locked && isCraftable(item) ? '<span class="inv-lock">🔒</span>' : ''}
         ${canCraft ? '<span class="inv-up" title="합성 가능">▲</span>' : ''}
       </button>`;
     }).join('');
@@ -1626,8 +1626,17 @@ function showItemTip(key){
     tip.innerHTML = `<div class="tip-name">???</div><p class="tip-flavor">아직 발견하지 못한 아이템입니다</p>`;
   } else {
     const canCraft = item.count >= CRAFT_COST && isCraftable(item) && !item.locked;
-    const craftLabel = !isCraftable(item) ? (item.rarity === 'mythic' ? '최고 등급' : '합성 불가')
-      : item.locked ? '🔒 잠김' : `⚒ 합성 (${CRAFT_COST}개 → 1개)`;
+    const craftLabel = item.locked ? '🔒 잠김'
+      : item.count < CRAFT_COST ? `⚒ 합성 (${CRAFT_COST - item.count}개 더 필요)` : `⚒ 합성 (${CRAFT_COST}개 → 1개)`;
+    // 전설·신화는 합성하지 않으므로 잠금·합성 버튼 대신 이유를 보여줍니다 (잠금은 합성 재료로 쓰이지 않게 지키는 기능이라 필요 없음)
+    const actions = isCraftable(item)
+      ? `<div class="tip-actions">
+        <button class="tip-lock" data-tip-lock="${item.locked ? 'off' : 'on'}">${item.locked ? '🔓 잠금 해제' : '🔒 잠금'}</button>
+        <button class="tip-craft" data-tip-craft ${canCraft ? '' : 'disabled'}>${craftLabel}</button>
+      </div>`
+      : `<p class="tip-note">${item.rarity === 'mythic'
+        ? '신화는 가장 높은 등급이라 합성하지 않습니다.'
+        : '전설은 합성할 수 없습니다. 신화는 상자에서만 나옵니다.'}</p>`;
     const lines = [
       `<span>보유</span><strong>${formatGold(item.count)}개</strong>`,
       `<span>분당 수입</span><strong>+${formatGold(item.incomePerMinute || 0)}G</strong>`,
@@ -1644,10 +1653,7 @@ function showItemTip(key){
         ? `효과는 1개분만 적용${currentMode === 'collection' ? ` · 각성 ★마다 +20% (지금 ★${item.effect.awaken})` : ''}`
         : `1개당 ${escapeHtml(item.effect.per)} · 최대 ${item.effect.maxCount}개까지 겹침`}</p>` : ''}
       <p class="tip-flavor">${escapeHtml(item.flavor || '')}</p>
-      <div class="tip-actions">
-        <button class="tip-lock" data-tip-lock="${item.locked ? 'off' : 'on'}">${item.locked ? '🔓 잠금 해제' : '🔒 잠금'}</button>
-        <button class="tip-craft" data-tip-craft ${canCraft ? '' : 'disabled'}>${craftLabel}</button>
-      </div>`;
+      ${actions}`;
   }
   // 칸 기준으로 위치 잡기 (가방 화면 기준 좌표)
   tip.classList.remove('hidden', 'below');
@@ -1780,11 +1786,11 @@ document.getElementById('craftAllBtn').addEventListener('click', async function(
     if (!res.ok || data.totalCrafts === 0) {
       showToast(data.message, !res.ok);
     } else {
-      const summary = data.results.map(r => {
-        const obtainedText = r.obtained.map(o => `${o.emoji}${o.name}${o.count > 1 ? `x${o.count}` : ''}`).join(', ');
-        return `${r.consumedName} ${r.craftCount}세트 → ${obtainedText}`;
-      }).join(' / ');
-      showToast(`⚡ 총 ${data.totalCrafts}번 합성! (${summary})`);
+      // 한눈에: "합성 12번 · 전설 1 · 영웅 3 · 희귀 5" (어떤 아이템인지 같은 자잘한 내용은 생략)
+      const byRarity = {};
+      data.results.forEach(r => r.obtained.forEach(o => { byRarity[o.rarity] = (byRarity[o.rarity] || 0) + o.count; }));
+      const parts = RARITY_ORDER_UI.filter(r => byRarity[r]).map(r => `${RARITY_LABEL[r]} ${formatGold(byRarity[r])}`);
+      showToast(`합성 ${formatGold(data.totalCrafts)}번 · ${parts.join(' · ')}`);
     }
     await loadCollection(false);
   } finally {
@@ -1870,6 +1876,7 @@ function renderUpgradeScreen(){
     row.innerHTML = `
       <div class="shop-info">
         <div class="shop-title">${u.emoji} ${u.name} <span class="shop-level">Lv.${u.level}/${u.maxLevel}</span></div>
+        ${u.hint ? `<div class="shop-hint">${escapeHtml(u.hint)}</div>` : ''}
         <div class="shop-desc">${isMax ? `${u.effect} · 최대 레벨` : `${u.effect} → <strong>${u.nextEffect}</strong>`}</div>
       </div>
       <button class="shop-btn${!isMax && u.cost < u.baseCost ? ' skill-sale' : ''}" data-upgrade="${u.key}" data-cost="${isMax ? '' : u.cost}" ${isMax ? 'disabled' : ''}>${upgradePriceHtml(u, isMax)}</button>
@@ -1901,7 +1908,7 @@ function renderUpgradeScreen(){
   autoOpenRow.innerHTML = `
     <div class="shop-info">
       <div class="shop-title">⏳ 자리 비움 자동 개봉 <span class="shop-level" id="autoOpenRemainingText"></span></div>
-      <div class="shop-desc">접속하지 않은 동안 쌓이는 상자를 대신 엽니다.<br>최대 ${formatHoursText(ao.maxMs)} = ${storagePartsText(ao)}</div>
+      <div class="shop-desc">접속하지 않은 동안 쌓이는 상자를 대신 엽니다. 산 시간만큼 쓰입니다.<br>최대 ${formatHoursText(ao.maxMs)} = ${storagePartsText(ao)}</div>
       <div class="time-bar-wrap"><div class="time-bar-fill" id="autoOpenBar"></div></div>
     </div>
     <div class="shop-actions">

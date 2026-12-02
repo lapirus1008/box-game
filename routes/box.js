@@ -300,6 +300,7 @@ function progressionResponse(mode, save) {
       return {
         key: upgrade.key,
         name: upgrade.name,
+        hint: upgrade.hint || null,
         emoji: upgrade.emoji,
         level,
         maxLevel: upgrade.maxLevel,
@@ -1648,7 +1649,7 @@ router.post('/craft-all', handle('서버 오류로 일괄 합성에 실패했습
         consumedKey: r.sourceKey,
         consumedName: TREASURE_BY_KEY.get(r.sourceKey).name,
         craftCount: r.craftCount,
-        obtained: toObtainedList(r.obtained, ['name', 'emoji']),
+        obtained: toObtainedList(r.obtained, ['name', 'emoji', 'rarity']),
       })),
     };
   });
