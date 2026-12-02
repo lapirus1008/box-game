@@ -114,7 +114,7 @@ const MASTERY_INCOME_BONUS_PERCENT_PER_STAR = 10; // ★ 1개당 그 아이템�
 //       pity(신화 천장 감소 개수) · storageMinutes(보관 시간 분) · incomePercent(전체 수입 %)
 // 잠금(🔒)한 아이템은 합성 재료로 쓰이지 않아서 효과를 지킬 수 있습니다.
 // 희귀·영웅의 효과(행운·황금 상자·상자 할인)는 신화로 옮겨서, 신화를 뽑는 의미를 키웠습니다.
-// 신화는 모양마다 효과가 정해져 있고 단계(1~4)에 따라 수치만 다릅니다. 같은 신화는 3개까지 겹칩니다.
+// 신화는 모양마다 효과가 정해져 있고 단계(1~4)에 따라 수치만 다릅니다. 같은 신화는 1개분만, 각성 ★마다 +20%.
 // 여러 아이템의 같은 효과는 더해지되, 효과 종류마다 아래 EFFECT_TYPE_CAPS 를 넘지 않습니다.
 // 추가 효과: upgradeDiscount(강화 비용 -%) · autoOpenDiscount(자동 개봉 가격 -%) · chargeSpeed(충전 속도 +%)
 const ITEM_EFFECTS = {

@@ -142,3 +142,23 @@ test('푸시: 밤 11시~아침 8시(한국)는 아침 8시로 미룸', () => {
   assert.equal(outsideQuietHours(kst(23, 30)).toISOString(), new Date(Date.UTC(2026, 11, 2, 23)).toISOString(), '밤 11시 반 → 다음 날 8시');
   assert.equal(outsideQuietHours(kst(3)).toISOString(), kst(8).toISOString(), '새벽 3시 → 그날 8시');
 });
+
+test('신화 효과: 같은 신화는 1개분만, 각성 ★마다 그 신화 효과 +20% (★5 = 2배, ★10 = 3배)', () => {
+  const { getItemEffects } = require('../../game/logic');
+  const { ITEM_EFFECTS } = require('../../game/config');
+  const key = 'frost_crown';
+  const e = ITEM_EFFECTS[key];
+  const base = getItemEffects({ [key]: 1 })[e.type];
+  assert.equal(base, e.perItem);
+  assert.equal(getItemEffects({ [key]: 3 })[e.type], e.perItem, '여러 개 있어도 1개분');
+  assert.equal(getItemEffects({ [key]: 1 }, { [key]: 5 })[e.type], e.perItem * 2);
+  assert.equal(getItemEffects({ [key]: 1 }, { [key]: 10 })[e.type], e.perItem * 3);
+  assert.equal(getItemEffects({}, { [key]: 10 })[e.type], 0, '없으면 각성해도 효과 없음');
+});
+
+test('중복 신화: 2개째부터 분해 대상', () => {
+  const { getDismantlable } = require('../../game/collection');
+  const d = getDismantlable({ frost_crown: 3, flame_sun: 1 });
+  assert.equal(d.count, 2);
+  assert.deepEqual(d.list.map(x => x.key), ['frost_crown']);
+});

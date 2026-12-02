@@ -871,6 +871,9 @@ function handleAutoEvents(data){
   if (data.autoOpened && data.autoOpened.sealed > 0) {
     lines.push(`🔮 신화 상자 +${data.autoOpened.sealed} 도착! 위 버튼으로 개봉`);
   }
+  if (data.autoDismantled && data.autoDismantled.count > 0) {
+    lines.push(`💎 중복 신화 ${data.autoDismantled.count}개 → 신화 조각 +${data.autoDismantled.shards}`);
+  }
   if (data.autoCrafted && data.autoCrafted.count > 0) {
     lines.push(`⚙️ 자동 합성 ${data.autoCrafted.count}번`);
   }
@@ -1635,7 +1638,9 @@ function showItemTip(key){
       </div>
       <div class="tip-stars">${renderStars(item.stars, item.maxStars)}${item.nextStarAt ? `<small> 다음 ★ ${formatGold(item.count)}/${formatGold(item.nextStarAt)}</small>` : ''}</div>
       <div class="tip-lines">${lines.map(l => `<div>${l}</div>`).join('')}</div>
-      ${item.effect ? `<p class="tip-sub">1개당 ${escapeHtml(item.effect.per)} · 최대 ${item.effect.maxCount}개까지 겹침</p>` : ''}
+      ${item.effect ? `<p class="tip-sub">${item.effect.mythic
+        ? `효과는 1개분만 적용${currentMode === 'collection' ? ` · 각성 ★마다 +20% (지금 ★${item.effect.awaken})` : ''}`
+        : `1개당 ${escapeHtml(item.effect.per)} · 최대 ${item.effect.maxCount}개까지 겹침`}</p>` : ''}
       <p class="tip-flavor">${escapeHtml(item.flavor || '')}</p>
       <div class="tip-actions">
         <button class="tip-lock" data-tip-lock="${item.locked ? 'off' : 'on'}">${item.locked ? '🔓 잠금 해제' : '🔒 잠금'}</button>
@@ -1835,7 +1840,6 @@ document.getElementById('toggleRebirthHistoryBtn').addEventListener('click', asy
 document.getElementById('openUpgradeBtn').addEventListener('click', async () => {
   gameScreen.classList.add('hidden');
   upgradeScreen.classList.remove('hidden');
-  document.getElementById('upgradeResult').style.display = 'none';
   renderUpgradeScreen();
   await refreshStatus();
 });
@@ -2008,11 +2012,9 @@ function updateUpgradeAffordability(){
   });
 }
 
+// 강화 화면의 결과(구매·자동 합성 켜기/끄기 등)는 화면 위에 잠깐 뜨는 알림으로 (버튼처럼 보이는 글 상자 대신)
 function showUpgradeResult(message, isError){
-  const el = document.getElementById('upgradeResult');
-  el.style.display = 'block';
-  el.style.color = isError ? 'var(--danger)' : 'var(--gold)';
-  el.textContent = message;
+  if (message) showToast(message, isError);
 }
 
 async function postShopAction(path, body, btn){
@@ -2540,7 +2542,7 @@ async function loadCodex(){
           ${i.awaken ? `<span class="awaken-badge">★${i.awaken}</span>` : ''}
           ${itemIconHtml(i.key, 'codex-icon', !i.obtained)}
           <div class="codex-name">${i.obtained ? escapeHtml(i.name) : '???'}</div>
-          <div class="codex-effect">${effectStackHtml(i.effect.per)}</div>
+          <div class="codex-effect">${effectStackHtml(i.effectNow || i.effect.per)}</div>
         </div>`).join('');
       return `<section class="codex-group ${g.isCurrent ? 'current' : ''}">
         <div class="codex-group-head"><strong>${have}/${g.items.length}</strong>${when}</div>
@@ -2609,27 +2611,16 @@ function renderShardBar(){
   bar.innerHTML = `
     <div class="shard-top"><span>💎 신화 조각 <strong>${formatGold(c.shards)}</strong></span><span class="shard-stars">각성 ★${c.stars}</span></div>
     <div class="shard-actions">
-      <button class="shard-btn" id="dismantleBtn" ${c.dismantle.count ? '' : 'disabled'}>🔨 중복 분해${c.dismantle.count ? ` (${c.dismantle.count}개 → 💎${c.dismantle.shards})` : ''}</button>
       <button class="shard-btn" id="shardShopBtn" ${c.shards >= c.choiceBoxPrice ? '' : 'disabled'}>🎁 선택 상자 (💎${c.choiceBoxPrice})</button>
     </div>
 `;
 }
 document.getElementById('shardBar').addEventListener('click', async (e) => {
-  const btn = e.target.closest('#dismantleBtn, #shardShopBtn');
+  // 중복 신화는 정산 때 저절로 조각이 되므로 분해 버튼은 없앴습니다. 여기서는 조각 상점만
+  const btn = e.target.closest('#shardShopBtn');
   if (!btn || btn.disabled) return;
-  if (btn.id === 'dismantleBtn') {
-    const d = lastStatus.collection.dismantle;
-    const ok = await askConfirm({
-      title: '🔨 중복 신화 분해',
-      text: `3개를 넘는 신화 ${d.count}개 → 💎 ${formatGold(d.shards)}\n효과는 그대로 유지되고, 분해한 만큼 수입만 조금 줄어듭니다.`,
-      ok: '분해',
-    });
-    if (!ok) return;
-  }
   btn.disabled = true;
-  const { ok, data } = btn.id === 'dismantleBtn'
-    ? await collectionPost('/api/box/dismantle')
-    : await collectionPost('/api/box/shard-shop', { item: 'choiceBox' });
+  const { ok, data } = await collectionPost('/api/box/shard-shop', { item: 'choiceBox' });
   showToast(data.message, !ok);
   await refreshStatus();
   renderShardBar();
@@ -2677,7 +2668,7 @@ function openAwaken(key){
   document.getElementById('awakenIcon').innerHTML = itemIconHtml(key, 'awaken-icon');
   document.getElementById('awakenName').textContent = item.name;
   document.getElementById('awakenStars').innerHTML = `${'★'.repeat(level)}<span class="off">${'★'.repeat(max - level)}</span>`;
-  document.getElementById('awakenEffect').textContent = `${item.effect.per} · 각성 ★마다 전체 수입 +${lastCodex.awakenIncomePercent}%`;
+  document.getElementById('awakenEffect').textContent = `지금 효과 ${item.effectNow || item.effect.per}\n각성 ★마다 효과 +${lastCodex.awakenEffectPercent}% · ★10이면 3배`;
   const btn = document.getElementById('awakenBtn');
   if (level >= max) {
     document.getElementById('awakenCost').textContent = '최고 단계 달성!';
@@ -2801,7 +2792,7 @@ function renderGuestbookEntry(e){
   const title = e.title ? `<span class="rank-title" title="${escapeHtml(e.title.name)}">${e.title.emoji}</span>` : '';
   const action = e.isMine
     ? `<button class="link-btn" data-gb-delete="${e.id}">삭제</button>`
-    : `<button class="link-btn" data-gb-report="${e.id}">신고</button><button class="link-btn" data-gb-block="${e.authorId}" data-gb-name="${escapeHtml(e.nickname)}">차단</button>`;
+    : `<span class="gb-actions"><button class="link-btn" data-gb-report="${e.id}">신고</button><button class="link-btn" data-gb-block="${e.authorId}" data-gb-name="${escapeHtml(e.nickname)}">차단</button></span>`;
   return `
     <div class="guestbook-entry${e.isMine ? ' mine' : ''}">
       <div class="guestbook-meta"><strong>${title}${escapeHtml(e.nickname)}${transcendBadgeHtml(e.title && e.title.transcend)}</strong><small>${formatTimeAgo(e.createdAt)}</small>${action}</div>
