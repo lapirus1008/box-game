@@ -207,7 +207,12 @@ const WAITING_LINES = [
   '✨ 황금 상자 광내는 중...',
 ];
 (async function tryAutoLogin(){
-  if (!authToken) return;
+  if (!authToken) {
+    // 토큰이 없어도 이 기기에 손님 계정이 있으면 그것으로 들어옵니다 (아래 게스트 코드가 읽힌 뒤)
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (!guestCreds()) return;
+    try { if (!(await guestRelogin())) return; } catch (e) { return; }
+  }
   const box = document.getElementById('autoLoginBox');
   const text = document.getElementById('autoLoginText');
   authScreen.classList.add('auto-login');
@@ -242,6 +247,8 @@ const WAITING_LINES = [
       if (res.status === 401 || res.status === 404) {
         localStorage.removeItem('boxGameToken');
         authToken = null;
+        // 토큰이 만료된 손님 계정이면 저장된 비밀값으로 다시 들어와서 이어서 확인
+        if (await guestRelogin().catch(() => false)) continue;
         stop();
         return;
       }
@@ -469,7 +476,8 @@ function resetGameResultUI(){
   document.getElementById('rankingHistoryList')?.classList.add('hidden');
 }
 
-document.getElementById('logoutBtn').addEventListener('click', () => {
+// 로그아웃 (게스트 비밀값은 지우지 않음 → 첫 화면에서 "이어하기"로 다시 들어옴)
+function performLogout(){
   authToken = null;
   currentUser = null;
   localStorage.removeItem('boxGameToken');
@@ -488,11 +496,20 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
   blockedIds = new Set();
   resetAuthForms();
   authScreen.classList.remove('hidden');
+}
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  if (currentUser && currentUser.is_guest) {
+    const ok = await askConfirm({ title: '로그아웃', text: '아직 계정을 저장하지 않았습니다.\n이 기기에서는 첫 화면의 "이어하기"로 다시 들어올 수 있습니다.\n앱을 지우거나 기기를 바꾸면 되찾을 수 없습니다.', ok: '로그아웃' });
+    if (!ok) return;
+  }
+  performLogout();
 });
+
 
 // 로그인 화면을 처음 상태로: 로그인 창을 보여주고, 입력칸(특히 비밀번호)을 모두 비웁니다.
 // (회원가입 직후 로그아웃하면 회원가입 창과 입력값이 그대로 남아 있었습니다)
 function resetAuthForms(){
+  if (typeof renderGuestStart === 'function') renderGuestStart(); // 로그아웃 뒤 "이어하기" 표시
   ['loginEmail', 'loginPassword', 'signupNickname', 'signupEmail', 'signupPassword',
     'forgotEmail', 'forgotCode', 'forgotNewPassword'].forEach(id => {
     document.getElementById(id).value = '';
@@ -2910,7 +2927,7 @@ document.getElementById('openGuideBtn').addEventListener('click', () => {
 const settingsOverlay = document.getElementById('settingsOverlay');
 document.getElementById('settingsBtn').addEventListener('click', () => {
   document.getElementById('settingsNickname').textContent = currentUser ? currentUser.nickname : '';
-  document.getElementById('settingsEmail').textContent = currentUser ? currentUser.email : '';
+  document.getElementById('settingsEmail').textContent = currentUser ? (currentUser.is_guest ? '손님 계정 · 이 기기에만 저장됨' : currentUser.email) : '';
   renderEmailState();
   settingsOverlay.classList.add('show');
 });
@@ -2957,7 +2974,17 @@ updateInstallButton();
 // -------------------------------
 // 계정 삭제 (스토어 정책: 앱 안에서 계정을 지울 수 있어야 함)
 // -------------------------------
-document.getElementById('openDeleteAccountBtn').addEventListener('click', () => {
+document.getElementById('openDeleteAccountBtn').addEventListener('click', async () => {
+  // 게스트는 비밀번호가 없으므로 확인만 받고 삭제
+  if (currentUser && currentUser.is_guest) {
+    const sure = await askConfirm({ title: '⚠️ 계정 삭제', text: '모든 기록이 즉시 삭제되고 복구할 수 없습니다.', ok: '영구 삭제', danger: true });
+    if (!sure) return;
+    const res = await authFetch('/api/auth/guest/delete', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    showToast(data.message || '삭제하지 못했습니다.', !res.ok);
+    if (res.ok) { clearGuestCreds(); settingsOverlay.classList.remove('show'); performLogout(); }
+    return;
+  }
   document.getElementById('deleteAccountPassword').value = '';
   document.getElementById('deleteAccountError').style.display = 'none';
   document.getElementById('deleteAccountOverlay').classList.add('show');
@@ -2986,7 +3013,7 @@ document.getElementById('deleteAccountForm').addEventListener('submit', async (e
     }
     document.getElementById('deleteAccountOverlay').classList.remove('show');
     showToast(data.message);
-    document.getElementById('logoutBtn').click();
+    performLogout();
   } catch (err) {
     errorEl.textContent = '서버에 연결할 수 없습니다.';
     errorEl.style.display = 'block';
@@ -4139,6 +4166,22 @@ let emailStep = 1;         // 1: 코드 받기 · 2: 코드 입력
 const EMAIL_NUDGE_KEY = 'boxGameEmailNudgeHiddenUntil';
 
 function renderEmailState(){
+  const guest = Boolean(currentUser && currentUser.is_guest);
+  // 게스트: 이메일 관련 항목 대신 "계정 저장", 홈 안내도 계정 저장으로
+  document.body.classList.toggle('is-guest', guest);
+  document.getElementById('openGuestSaveBtn').classList.toggle('hidden', !guest);
+  document.getElementById('openEmailChangeBtn').classList.toggle('hidden', guest);
+  document.getElementById('settingsEmailState').classList.toggle('hidden', guest);
+  document.getElementById('emailNudgeOpen').innerHTML = guest
+    ? '💾 계정을 저장하면 기기를 바꾸거나 앱을 지워도 이어서 할 수 있습니다 <strong>· 저장하기</strong>'
+    : '📧 이메일을 인증하면 비밀번호를 잊어도 찾을 수 있습니다 <strong>· 첫 인증 💎20</strong>';
+  if (guest) {
+    document.getElementById('openEmailVerifyBtn').classList.add('hidden');
+    let hidden = 0;
+    try { hidden = Number(localStorage.getItem(EMAIL_NUDGE_KEY)) || 0; } catch (e) { /* 무시 */ }
+    document.getElementById('emailNudge').classList.toggle('hidden', Date.now() < hidden);
+    return;
+  }
   const verified = Boolean(currentUser && currentUser.email_verified);
   const state = document.getElementById('settingsEmailState');
   state.textContent = verified ? '✅ 인증됨' : '⚠️ 인증 안 됨';
@@ -4176,7 +4219,7 @@ function openEmailOverlay(mode){
 }
 document.getElementById('openEmailVerifyBtn').addEventListener('click', () => openEmailOverlay('verify'));
 document.getElementById('openEmailChangeBtn').addEventListener('click', () => openEmailOverlay('change'));
-document.getElementById('emailNudgeOpen').addEventListener('click', () => openEmailOverlay('verify'));
+document.getElementById('emailNudgeOpen').addEventListener('click', () => (currentUser && currentUser.is_guest ? openGuestSave() : openEmailOverlay('verify')));
 document.getElementById('emailNudgeClose').addEventListener('click', () => {
   try { localStorage.setItem(EMAIL_NUDGE_KEY, String(Date.now() + 7 * 24 * 60 * 60 * 1000)); } catch (e) { /* 무시 */ }
   document.getElementById('emailNudge').classList.add('hidden');
@@ -4514,5 +4557,105 @@ document.addEventListener('click', (e) => {
   const overlay = e.target;
   if (overlay.classList && overlay.classList.contains('info-overlay') && OVERLAY_TAP_CLOSE.includes(overlay.id)) {
     overlay.classList.remove('show');
+  }
+});
+
+// -------------------------------
+// 게스트 플레이 (routes/auth.js /guest*)
+// 기기에 { id, secret }을 저장해 두고, 토큰이 없거나 만료되면 이것으로 다시 들어옵니다.
+// -------------------------------
+const GUEST_KEY = 'boxGameGuest';
+function guestCreds(){
+  try { const g = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); return g && g.id && g.secret ? g : null; } catch (e) { return null; }
+}
+function clearGuestCreds(){
+  try { localStorage.removeItem(GUEST_KEY); } catch (e) { /* 무시 */ }
+  renderGuestStart();
+}
+function renderGuestStart(){
+  const has = Boolean(guestCreds());
+  document.getElementById('guestStartBtn').textContent = has ? '이어하기 (손님 계정)' : '가입 없이 바로 시작';
+  document.getElementById('guestStartNote').textContent = has
+    ? '이 기기에 저장된 손님 계정으로 이어서 합니다.'
+    : '이 기기에 저장됩니다. 나중에 설정에서 계정을 저장하면 다른 기기에서도 이어서 할 수 있습니다.';
+}
+function applyLogin(data){
+  authToken = data.token;
+  localStorage.setItem('boxGameToken', data.token);
+  currentUser = data.user;
+}
+// 저장된 게스트로 다시 들어오기. 성공하면 true
+async function guestRelogin(){
+  const g = guestCreds();
+  if (!g) return false;
+  const res = await fetch(`${API_BASE}/api/auth/guest/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(g),
+  });
+  if (res.status === 401) { clearGuestCreds(); return false; } // 이미 계정을 저장했거나 삭제됨
+  if (!res.ok) return false;
+  applyLogin(await res.json());
+  return true;
+}
+document.getElementById('guestStartBtn').addEventListener('click', async function(){
+  this.disabled = true;
+  clearAuthError();
+  try {
+    if (guestCreds()) {
+      if (await guestRelogin()) { enterGame(); return; }
+      if (guestCreds()) { showAuthError('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주십시오.'); return; }
+    }
+    const res = await fetch(`${API_BASE}/api/auth/guest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    if (!res.ok) { showAuthError(data.message || '시작하지 못했습니다.'); return; }
+    try { localStorage.setItem(GUEST_KEY, JSON.stringify(data.guest)); } catch (e) { /* 무시 */ }
+    applyLogin(data);
+    enterGame();
+  } catch (err) {
+    showAuthError('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주십시오.');
+  } finally {
+    this.disabled = false;
+    renderGuestStart();
+  }
+});
+renderGuestStart();
+
+// 계정 저장 (게스트 → 이메일 계정)
+function openGuestSave(){
+  document.getElementById('guestSaveNickname').value = currentUser ? currentUser.nickname : '';
+  document.getElementById('guestSaveEmail').value = '';
+  document.getElementById('guestSavePassword').value = '';
+  document.getElementById('guestSaveError').style.display = 'none';
+  settingsOverlay.classList.remove('show');
+  document.getElementById('guestSaveOverlay').classList.add('show');
+}
+document.getElementById('openGuestSaveBtn').addEventListener('click', openGuestSave);
+document.getElementById('guestSaveCloseBtn').addEventListener('click', () => document.getElementById('guestSaveOverlay').classList.remove('show'));
+document.getElementById('guestSaveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('guestSaveSubmitBtn');
+  const errorEl = document.getElementById('guestSaveError');
+  btn.disabled = true;
+  try {
+    const res = await authFetch('/api/auth/guest/upgrade', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nickname: document.getElementById('guestSaveNickname').value,
+        email: document.getElementById('guestSaveEmail').value.trim(),
+        password: document.getElementById('guestSavePassword').value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) { errorEl.textContent = data.message; errorEl.style.display = 'block'; return; }
+    applyLogin(data);
+    clearGuestCreds();
+    document.getElementById('guestSaveOverlay').classList.remove('show');
+    renderEmailState();
+    showToast(data.message);
+    if (window.FX) { FX.sound('success'); }
+  } catch (err) {
+    errorEl.textContent = '서버에 연결할 수 없습니다.';
+    errorEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
   }
 });

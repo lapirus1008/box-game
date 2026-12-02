@@ -282,3 +282,41 @@ test('푸시: 구독하면 상태를 받을 때 다음 "가득" 알림 시각이
   assert.equal((await api('POST', '/push/unsubscribe', u.token, { endpoint: sub.endpoint })).status, 200);
   assert.equal((await pool.query('SELECT 1 FROM push_subscriptions WHERE user_id = $1', [u.id])).rowCount, 0);
 });
+
+test('게스트: 가입 없이 시작 → 비밀값으로 다시 들어옴 → 계정 저장 → 이메일로 로그인', async () => {
+  const g = await api('POST', '/auth/guest', null, {});
+  assert.equal(g.status, 201, JSON.stringify(g.data));
+  assert.ok(g.data.token && g.data.guest.secret);
+  assert.equal(g.data.user.is_guest, true);
+  const id = g.data.guest.id;
+  // 게임 진행 가능
+  assert.equal((await api('GET', '/box/status', g.data.token)).status, 200);
+  await setClaim(id, 'record', 'total_treasure = 12345');
+  // 비밀값으로 재로그인 / 틀린 비밀값 거부
+  const re = await api('POST', '/auth/guest/login', null, { id, secret: g.data.guest.secret });
+  assert.equal(re.status, 200);
+  assert.equal((await api('POST', '/auth/guest/login', null, { id, secret: 'wrong' })).status, 401);
+  // 이메일 인증은 계정 저장 전엔 불가
+  assert.equal((await api('POST', '/auth/email/verify/send', re.data.token)).status, 400);
+  // 욕설 닉네임 거부
+  const email = `g${Date.now()}@test.invalid`;
+  assert.equal((await api('POST', '/auth/guest/upgrade', re.data.token, { email, password: 'pass1234', nickname: '시발놈' })).status, 400);
+  // 계정 저장 → 기록 유지 · 게스트 비밀값 무효
+  const up = await api('POST', '/auth/guest/upgrade', re.data.token, { email, password: 'pass1234', nickname: '저장한손님' });
+  assert.equal(up.status, 200, JSON.stringify(up.data));
+  assert.equal(up.data.user.is_guest, false);
+  assert.equal((await api('POST', '/auth/guest/login', null, { id, secret: g.data.guest.secret })).status, 401);
+  const login = await api('POST', '/auth/login', null, { email, password: 'pass1234' });
+  assert.equal(login.status, 200);
+  assert.equal(Number((await claim(id, 'record')).total_treasure) >= 12345, true, '기록 유지');
+  assert.equal((await api('POST', '/auth/guest/upgrade', login.data.token, { email: `x${email}`, password: 'pass1234' })).status, 400, '이미 저장된 계정');
+});
+
+test('게스트: 계정 삭제는 비밀번호 없이 (게스트만)', async () => {
+  const g = await api('POST', '/auth/guest', null, {});
+  const del = await api('POST', '/auth/guest/delete', g.data.token);
+  assert.equal(del.status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM users WHERE id = $1', [g.data.guest.id])).rowCount, 0);
+  const u = await newUser();
+  assert.equal((await api('POST', '/auth/guest/delete', u.token)).status, 400, '일반 계정은 이 경로로 삭제 불가');
+});

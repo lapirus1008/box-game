@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202a">
+<link rel="stylesheet" href="style.css?v=20261202c">
 </head>
 <body>
 
@@ -102,6 +102,7 @@
       <button class="settings-item" id="chatFilterBtn" aria-pressed="true">🚫 욕설 가리기<small id="chatFilterState">켜짐</small></button>
       <button class="settings-item" id="openBlockListBtn">🚫 차단 목록<small>차단한 사람 보기 · 차단 해제</small></button>
       <p class="settings-group">계정</p>
+      <button class="settings-item guest-only hidden" id="openGuestSaveBtn">💾 계정 저장<small>이메일을 연결하면 기기를 바꾸거나 앱을 지워도 이어서 할 수 있습니다</small></button>
       <button class="settings-item" id="openEmailVerifyBtn">📧 이메일 인증<small>비밀번호를 잊었을 때 찾을 수 있게 · 첫 인증 💎20</small></button>
       <button class="settings-item" id="openEmailChangeBtn">✏️ 이메일 변경<small>새 주소로 받은 코드를 확인하면 바뀝니다</small></button>
       <a class="settings-item" href="privacy.html" target="_blank" rel="noopener">📄 개인정보처리방침</a>
@@ -254,6 +255,25 @@
 </div>
 
 <!-- 계정 삭제 -->
+<div id="guestSaveOverlay" class="info-overlay">
+  <div class="away-card email-card">
+    <p class="away-eyebrow">💾 계정 저장</p>
+    <p class="forgot-desc">이메일과 비밀번호를 연결하면 지금까지의 기록을 그대로 다른 기기·앱에서도 이어서 할 수 있습니다.</p>
+    <form id="guestSaveForm" novalidate>
+      <label for="guestSaveNickname">닉네임 (2~20자)</label>
+      <input type="text" id="guestSaveNickname" maxlength="20" autocomplete="nickname">
+      <label for="guestSaveEmail">이메일</label>
+      <input type="email" id="guestSaveEmail" autocomplete="email">
+      <small class="field-hint">비밀번호를 잊었을 때 이 주소로 찾습니다. 정확히 입력해 주십시오.</small>
+      <label for="guestSavePassword">비밀번호 (4자 이상)</label>
+      <input type="password" id="guestSavePassword" autocomplete="new-password" minlength="4">
+      <div class="error-msg" id="guestSaveError"></div>
+      <button type="submit" class="btn-primary" id="guestSaveSubmitBtn">계정 저장</button>
+    </form>
+    <button id="guestSaveCloseBtn">닫기</button>
+  </div>
+</div>
+
 <div id="deleteAccountOverlay" class="info-overlay">
   <div class="away-card">
     <p class="away-eyebrow">⚠️ 계정 삭제</p>
@@ -302,6 +322,13 @@
       <p class="auto-login-note hidden" id="autoLoginNote">오랜만의 접속은 서버를 깨우느라 최대 1분 정도 걸립니다</p>
     </div>
     <div class="error-msg" id="authError"></div>
+
+    <!-- 게스트 플레이: 가입 없이 바로 시작 (기기에 저장, 나중에 설정 → 계정 저장) -->
+    <div class="guest-start" id="guestStartBox">
+      <button type="button" class="btn-primary guest-start-btn" id="guestStartBtn">가입 없이 바로 시작</button>
+      <p class="guest-start-note" id="guestStartNote">이 기기에 저장됩니다. 나중에 설정에서 계정을 저장하면 다른 기기에서도 이어서 할 수 있습니다.</p>
+      <p class="guest-divider"><span>또는 이메일로</span></p>
+    </div>
 
     <form id="loginForm">
       <label for="loginEmail">이메일</label>
@@ -683,11 +710,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202a"></script>
-<script src="profanity.js?v=20261202a"></script>
-<script src="fx.js?v=20261202a"></script>
-<script src="icons.js?v=20261202a"></script>
-<script src="app.js?v=20261202a"></script>
+<script src="art/manifest.js?v=20261202c"></script>
+<script src="profanity.js?v=20261202c"></script>
+<script src="fx.js?v=20261202c"></script>
+<script src="icons.js?v=20261202c"></script>
+<script src="app.js?v=20261202c"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {
