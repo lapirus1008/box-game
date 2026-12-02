@@ -3,6 +3,21 @@ const CHEST_IMG = (window.GameIcons && GameIcons.artSrc('chest/closed')) || 'ico
 
 const API_BASE = 'https://box-game-6y1g.onrender.com';
 
+// ===== 앱 전용 (서버 APP_ONLY=1이면 웹 브라우저에서는 "앱으로 받기" 안내만) =====
+// 앱(TWA)으로 열면 첫 화면의 referrer가 android-app://패키지 입니다. 한 번 앱으로 열린 기기는 기억합니다
+// (TWA는 이 기기 크롬과 저장소를 같이 써서, 알림을 눌러 새 창으로 열려도 통과). 화면에서만 막는 가벼운 장치입니다.
+const APP_PACKAGE = 'com.lapirus.boxgame';
+const IN_APP = (() => {
+  try {
+    if (document.referrer.startsWith(`android-app://${APP_PACKAGE}`)) localStorage.setItem('boxGameInApp', '1');
+    return localStorage.getItem('boxGameInApp') === '1';
+  } catch (e) { return false; }
+})();
+const APP_CONFIG = { appOnly: false, playUrl: `https://play.google.com/store/apps/details?id=${APP_PACKAGE}` };
+// 서버가 잠들어 있으면 늦게 오므로, 못 받으면 막지 않고 진행합니다
+const configReady = fetch(`${API_BASE}/api/config`).then(r => r.json()).then(c => Object.assign(APP_CONFIG, c)).catch(() => {});
+let appGateAdminLogin = false; // "운영자 로그인"을 눌러 로그인 화면을 연 상태
+
 // 지금 화면 파일의 버전 (index.html이 붙인 app.js?v=…). 배포되면 public/version.json과 달라집니다.
 const APP_VERSION = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || 'dev';
 
@@ -210,6 +225,8 @@ const WAITING_LINES = [
   '✨ 황금 상자 광내는 중...',
 ];
 (async function tryAutoLogin(){
+  await Promise.race([configReady, new Promise(r => setTimeout(r, 4000))]);
+  if (!authToken && !guestCreds() && appGateActive()) { showAppGate(); return; }
   if (!authToken) {
     // 토큰이 없어도 이 기기에 손님 계정이 있으면 그것으로 들어옵니다 (아래 게스트 코드가 읽힌 뒤)
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -644,7 +661,39 @@ function renderMyNickname(){
   document.getElementById('userNickname').innerHTML =
     escapeHtml(currentUser.nickname || currentUser.email) + transcendBadgeHtml(currentUser.transcend_count);
 }
+function appGateActive(){ return APP_CONFIG.appOnly && !IN_APP; }
+
+// 앱 전용 안내를 보여줍니다 (로그인 화면 자리에)
+function showAppGate(message){
+  document.getElementById('appGatePlayBtn').href = APP_CONFIG.playUrl;
+  document.getElementById('appGateGuest').classList.toggle('hidden', !(currentUser && currentUser.is_guest));
+  if (message) document.getElementById('appGateText').textContent = message;
+  appGateAdminLogin = false;
+  authScreen.classList.remove('hidden');
+  authScreen.classList.add('gated');
+  document.getElementById('appGate').classList.remove('hidden');
+}
+function hideAppGate(){
+  authScreen.classList.remove('gated');
+  document.getElementById('appGate').classList.add('hidden');
+}
+
 function enterGame(){
+  if (!appGateActive()) { enterGameNow(); return; }
+  // 웹 브라우저: 운영자 계정만 통과. 로그인 응답에는 표시가 없어서 /me로 한 번 더 확인
+  (async () => {
+    if (!(currentUser && currentUser.web_ok) && authToken) {
+      try {
+        const res = await authFetch('/api/auth/me');
+        if (res.ok) currentUser = (await res.json()).user;
+      } catch (e) { /* 아래에서 안내 */ }
+    }
+    if (currentUser && currentUser.web_ok) { hideAppGate(); enterGameNow(); return; }
+    showAppGate(appGateAdminLogin && currentUser && !currentUser.is_guest ? '웹에서는 운영자 계정만 들어갈 수 있습니다. 앱에서 이 계정으로 로그인하십시오.' : null);
+  })();
+}
+
+function enterGameNow(){
   renderMyNickname();
   renderEmailState();
   loadBlocks();
@@ -4632,6 +4681,11 @@ function openGuestSave(){
   document.getElementById('guestSaveOverlay').classList.add('show');
 }
 document.getElementById('openGuestSaveBtn').addEventListener('click', openGuestSave);
+document.getElementById('appGateSaveBtn').addEventListener('click', openGuestSave);
+document.getElementById('appGateAdminBtn').addEventListener('click', () => {
+  hideAppGate();
+  appGateAdminLogin = true;
+});
 document.getElementById('guestSaveCloseBtn').addEventListener('click', () => document.getElementById('guestSaveOverlay').classList.remove('show'));
 document.getElementById('guestSaveForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -4654,6 +4708,7 @@ document.getElementById('guestSaveForm').addEventListener('submit', async (e) =>
     document.getElementById('guestSaveOverlay').classList.remove('show');
     renderEmailState();
     showToast(data.message);
+    if (authScreen.classList.contains('gated')) showAppGate('계정을 저장했습니다. 앱을 받아 이 이메일로 로그인하면 이어서 하실 수 있습니다.');
     if (window.FX) { FX.sound('success'); }
   } catch (err) {
     errorEl.textContent = '서버에 연결할 수 없습니다.';

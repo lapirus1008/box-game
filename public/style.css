@@ -2633,3 +2633,13 @@ body.in-game > .card:not(#lobbyScreen){
 #feedbackText{ width:100%; padding:12px 14px; border-radius:10px; border:1px solid #2C3F6B; background:var(--bg); color:var(--ink); font-family:inherit; font-size:14px; line-height:1.5; resize:vertical; }
 #feedbackOverlay .field-hint{ display:block; text-align:right; margin:4px 0 10px; }
 #feedbackOverlay button{ margin-bottom:8px; }
+
+/* 앱 전용 안내 (APP_ONLY) — 보이는 동안 로그인 화면의 나머지는 숨김 */
+#authScreen.gated > :not(h1):not(#appGate){ display:none !important; }
+.app-gate{ text-align:center; padding:8px 0 4px; }
+.app-gate-icon{ width:96px; height:96px; border-radius:22px; display:block; margin:6px auto 14px; box-shadow:0 8px 24px rgba(0,0,0,.45); }
+.app-gate-title{ margin:0 0 10px; font-size:17px; word-break:keep-all; text-wrap:balance; font-weight:800; color:var(--ink); }
+.app-gate-text{ word-break:keep-all; margin:0 0 14px; font-size:13px; line-height:1.6; color:var(--ink-dim); }
+.app-gate-btn{ display:block; text-decoration:none; text-align:center; box-sizing:border-box; padding:14px; border-radius:12px; font-size:16px; font-weight:700; }
+.app-gate-guest{ margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,.08); }
+.app-gate-admin{ margin-top:22px; background:none; border:0; color:var(--ink-dim); font-size:12px; text-decoration:underline; cursor:pointer; }

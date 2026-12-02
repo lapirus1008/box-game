@@ -44,6 +44,17 @@ app.get('/ping', (req, res) => {
   res.json({ status: 'ok', serverTime: new Date() });
 });
 
+// 화면 설정 (로그인 전에 읽음)
+// - APP_ONLY=1 (Render 환경변수): 웹 브라우저에서는 게임 대신 "앱으로 받기" 안내만 보입니다.
+//   앱(TWA) 안이거나 운영자(ADMIN_EMAIL) 계정이면 그대로 들어갑니다. 화면에서만 막는 가벼운 장치입니다.
+// - PLAY_URL: 안내 화면의 Google Play 주소 (없으면 기본 패키지 주소)
+app.get('/api/config', (req, res) => {
+  res.json({
+    appOnly: process.env.APP_ONLY === '1',
+    playUrl: process.env.PLAY_URL || 'https://play.google.com/store/apps/details?id=com.lapirus.boxgame',
+  });
+});
+
 // 4. 기본 상태 확인용 라우트
 // 브라우저에서 http://localhost:3000/health 로 접속하면 이 코드가 실행됩니다.
 app.get('/health', async (req, res) => {
