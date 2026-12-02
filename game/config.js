@@ -9,6 +9,13 @@ const { MYTHICS, MYTHIC_EFFECT_STACK } = require('./mythics');
 // -------------------------------
 const CHARGE_INTERVAL_MS = 15 * 1000; // 충전 1개가 쌓이는 데 걸리는 시간 (업그레이드 전 기본값)
 const MAX_BOX_CHARGES = 100;          // 충전은 최대 이만큼만 쌓입니다 (업그레이드 전 기본값)
+// 두드리기 (접속 중 직접 하는 플레이, POST /api/box/tap)
+// 쌓인 상자가 있으면 한 번 두드릴 때 1개씩 열고, 없으면 두드린 만큼 게이지가 차서 TAPS_PER_BOX번마다 1개를 엽니다.
+// 초당 TAP_MAX_PER_SEC번까지만 셉니다(+ 처음 몰아친 TAP_BURST번). 기본 충전(15초에 1개)의 약 4배, 충전 강화가 끝난 뒤엔 비슷한 속도
+const TAPS_PER_BOX = 20;
+const TAP_MAX_PER_SEC = 6;
+const TAP_BURST = 12;
+const TAP_MAX_PER_REQUEST = 60;
 const BASE_INCOME_PER_MINUTE = 60;    // 누구나 기본으로 받는 분당 골드
 
 // 아이템 1개당 분당 골드. 모든 아이템이 골드를 벌어서, 상자를 열수록 수입이 오릅니다.
@@ -286,6 +293,10 @@ const COLLECTOR_RANKS = [
 ];
 
 module.exports = {
+  TAPS_PER_BOX,
+  TAP_MAX_PER_SEC,
+  TAP_BURST,
+  TAP_MAX_PER_REQUEST,
   PRESTIGE_LEFTOVER_SHARDS_PER_POINT,
   BOX_PRICE_REF_INCOME,
   BOX_PRICE_EXPONENT,

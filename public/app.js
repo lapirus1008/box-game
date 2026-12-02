@@ -39,8 +39,7 @@ let cachedCharges = 0;
 let cachedMaxCharges = MAX_BOX_CHARGES;
 let cachedNextChargeAt = null;
 let cachedChargeIntervalMs = DEFAULT_CHARGE_INTERVAL_MS;
-let cachedAutoOpen = false;        // 지금 자동 개봉이 돌아가는 중인지 (켜짐 + 남은 시간 있음)
-let cachedAutoOpenEndsAt = null;   // 남은 자동 개봉 시간이 끝나는 시각 (화면 카운트다운용)
+let cachedAutoOpenMs = 0;          // 자리 비움 자동 개봉 남은 시간 (접속 중에는 줄지 않음)
 // 골드는 서버가 마지막으로 정산한 값(cachedGold, 정산 시각) + 그 뒤로 흐른 시간 × 분당 수입으로 실시간 표시합니다.
 let cachedGold = 0;
 let cachedLastIncomeCollectedAt = null;
@@ -605,22 +604,12 @@ function openModePicker(){
 document.querySelectorAll('[data-pick-mode]').forEach(btn => btn.addEventListener('click', async () => {
   modePickerOverlay.classList.remove('show');
   if (btn.dataset.pickMode !== currentMode) await switchMode(btn.dataset.pickMode);
-  maybeStartGuide();
 }));
 document.getElementById('modePickerCloseBtn').addEventListener('click', () => {
   modePickerOverlay.classList.remove('show');
-  maybeStartGuide();
 });
 document.getElementById('switchModeBtn').addEventListener('click', openModePicker);
 document.getElementById('modeBadge').addEventListener('click', openModePicker);
-// 계정마다 처음 한 번은 모드 설명을 보여줍니다.
-function maybeShowModeIntro(){
-  const key = `boxGameModeIntro:${currentUser && currentUser.id}`;
-  let seen = false;
-  try { seen = Boolean(localStorage.getItem(key)); localStorage.setItem(key, '1'); } catch (e) { seen = true; }
-  if (!seen) openModePicker(); // 모드를 고르고 나면 화면 가이드가 이어집니다
-  else setTimeout(maybeStartGuide, 1500);
-}
 
 // -------------------------------
 // 아래 고정 탭 바: 홈 · 가방 · 도감(수집모드) · 강화 · 업적 · 랭킹
@@ -708,11 +697,12 @@ function enterGameNow(){
   applyModeUI(currentUser.active_mode || 'record');
 
   refreshStatus();
-  maybeShowModeIntro();
+  showTapCoachIfNew();
   clearInterval(statusInterval);
   statusInterval = setInterval(renderTick, 200);
   clearInterval(resyncInterval);
-  resyncInterval = setInterval(refreshStatus, 15000);
+  // 화면이 가려져 있으면 동기화하지 않습니다. 서버가 "자리 비움"으로 보고 자동 개봉을 돌리게 (2분 뒤부터)
+  resyncInterval = setInterval(() => { if (!document.hidden) refreshStatus(); }, 15000);
 }
 
 async function authFetch(path, options = {}){
@@ -799,7 +789,8 @@ async function refreshStatus(){
     if (data.rebirthGoldRequired) applyRebirthGoal(data.rebirthGoldRequired);
     renderItemEffects(data.itemEffects);
     applyAutoOpen(data.autoOpen);
-    applyChargeInfo(data);
+    // 두드리기 응답을 기다리는 중이면 충전 수는 그 응답으로 맞춥니다 (서로 덮어써서 숫자가 튀지 않게)
+    if (!tapInFlight && pendingTaps === 0) { applyChargeInfo(data); applyTapInfo(data); }
     if (typeof data.pityReduction === 'number') cachedPityReduction = data.pityReduction;
     updatePityUI(data.mythicPity, data.mythicPityLimit);
 
@@ -840,13 +831,12 @@ async function refreshStatus(){
 
 function applyAutoOpen(autoOpen){
   if (!autoOpen) return;
-  cachedAutoOpen = autoOpen.enabled && autoOpen.remainingMs > 0;
-  cachedAutoOpenEndsAt = cachedAutoOpen ? new Date(adjustedNow().getTime() + autoOpen.remainingMs) : null;
+  // 자동 개봉은 자리를 비웠을 때만 돌아서, 접속 중에는 남은 시간이 줄지 않습니다
+  cachedAutoOpenMs = autoOpen.remainingMs;
 }
 
 function autoOpenRemainingMs(){
-  if (!cachedAutoOpenEndsAt) return 0;
-  return Math.max(0, cachedAutoOpenEndsAt - adjustedNow());
+  return Math.max(0, cachedAutoOpenMs);
 }
 
 function applyChargeInfo(data){
@@ -947,16 +937,8 @@ function renderTick(){
   const chest = document.getElementById('chest');
 
   // 충전 로컬 시뮬레이션: 다음 충전 시각이 지났으면 1개씩 늘려줌
-  if (cachedAutoOpen && autoOpenRemainingMs() <= 0) {
-    cachedAutoOpen = false; // 자동 개봉 시간이 다 됨 → 이제부터는 충전이 쌓임
-    refreshStatus();
-  }
-  if (cachedAutoOpen) {
-    // 자동 개봉 중에는 충전되는 즉시 서버가 열어주므로, 다음 상자까지의 타이머만 돌립니다.
-    while (cachedNextChargeAt && adjustedNow() >= cachedNextChargeAt) {
-      cachedNextChargeAt = new Date(cachedNextChargeAt.getTime() + cachedChargeIntervalMs);
-    }
-  } else if (cachedCharges < cachedMaxCharges && cachedNextChargeAt) {
+  // (자동 개봉은 자리를 비웠을 때만 서버가 하므로, 접속 중에는 늘 충전이 쌓입니다)
+  if (cachedCharges < cachedMaxCharges && cachedNextChargeAt) {
     while (cachedNextChargeAt && adjustedNow() >= cachedNextChargeAt && cachedCharges < cachedMaxCharges) {
       cachedCharges++;
       cachedNextChargeAt = new Date(cachedNextChargeAt.getTime() + cachedChargeIntervalMs);
@@ -964,32 +946,17 @@ function renderTick(){
     if (cachedCharges >= cachedMaxCharges) cachedNextChargeAt = null;
   }
 
-  const canOpen = cachedCharges >= 1 && !cachedAutoOpen;
-  // 자동 개봉 중에는 상자가 열리는 모습이 보이도록 흐리게 하지 않습니다.
-  chest.style.opacity = (canOpen || cachedAutoOpen) ? '1' : '0.6';
-  chest.classList.toggle('ready', canOpen);
-  chest.style.pointerEvents = (canOpen && !isOpening) ? 'auto' : 'none';
+  chest.classList.toggle('ready', cachedCharges - pendingStockTaps > 0);
+  statusText.classList.toggle('ready', cachedCharges - pendingStockTaps > 0);
+  renderTapGauge();
 
-  if (cachedAutoOpen) {
-    statusText.textContent = `⏳ 자동 개봉 중 · ${formatDuration(Math.floor(autoOpenRemainingMs() / 1000))}`;
-    statusText.classList.add('ready');
-  } else if (canOpen) {
-    statusText.textContent = `📦 상자 ${cachedCharges}개 · 눌러서 모두 열기`;
-    statusText.classList.add('ready');
-  } else {
-    statusText.classList.remove('ready');
-    statusText.textContent = '상자 충전 중';
-  }
-
-  document.getElementById('chargeBarFill').style.width = `${(cachedCharges / cachedMaxCharges) * 100}%`;
-
-  // 다음 충전까지 몇 초 남았는지 표시 (꽉 찼으면 안내 문구로 대체)
+  // 저절로 쌓이는 상자: 다음 충전까지 몇 초 (꽉 찼으면 안내)
   const nextChargeText = document.getElementById('nextChargeText');
-  if (!cachedAutoOpen && cachedCharges >= cachedMaxCharges) {
-    nextChargeText.textContent = `충전 가득 (${cachedMaxCharges}/${cachedMaxCharges})`;
+  if (cachedCharges >= cachedMaxCharges) {
+    nextChargeText.textContent = `저절로 쌓인 상자 가득 (${cachedMaxCharges}개)`;
   } else if (cachedNextChargeAt) {
     const secondsLeft = Math.max(0, Math.ceil((cachedNextChargeAt - adjustedNow()) / 1000));
-    nextChargeText.textContent = `충전 ${cachedCharges}/${cachedMaxCharges} · 다음 ${secondsLeft}초`;
+    nextChargeText.textContent = `${secondsLeft}초 뒤 상자 1개가 저절로 쌓입니다`;
   }
 
   // 플레이타임 (기록모드 레이스 카드의 큰 타이머도 같은 값)
@@ -1288,43 +1255,195 @@ function showOpenResult(title, obtained){
 
 const RARITY_LABEL = { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설', mythic: '신화' };
 
-// 상자를 누르면 충전된 상자를 한 번에 모두 엽니다.
-document.getElementById('chest').addEventListener('click', async function(){
-  if (cachedCharges < 1 || isOpening || cachedAutoOpen) return;
-  isOpening = true;
-  this.style.pointerEvents = 'none';
-  // 서버 응답을 기다리는 동안 상자가 들썩입니다 (응답이 오면 열림)
-  this.classList.add('shaking');
-  if (window.FX) { FX.sound('tap'); FX.vibrate('tap'); }
+// -------------------------------
+// 두드리기 (접속 중 직접 하는 플레이, routes/box.js POST /tap)
+// - 쌓인 상자가 있으면 두드릴 때마다 1개씩 열리고, 없으면 게이지가 차서 tapsPerBox번마다 1개가 열립니다.
+// - 두드린 횟수를 모아서 짧은 간격으로 서버에 보냅니다. 화면은 먼저 반응하고(게이지·흔들림), 결과는 서버 응답으로 보여줌
+// -------------------------------
+let cachedTapProgress = 0;
+let cachedTapsPerBox = 20;
+let pendingTaps = 0;
+let pendingStockTaps = 0;   // 보낼 두드리기 중 쌓인 상자를 연 횟수 (응답이 오기 전 화면 계산용)
+let tapInFlight = false;
+let tapFlushTimer = null;
+const TAP_FLUSH_MS = 280;
 
+function applyTapInfo(data){
+  if (typeof data.tapsPerBox === 'number') cachedTapsPerBox = data.tapsPerBox;
+  if (typeof data.tapProgress === 'number') cachedTapProgress = (data.tapProgress + (pendingTaps - pendingStockTaps)) % cachedTapsPerBox;
+}
+
+function onChestTap(e){
+  if (e) e.preventDefault();
+  const chest = document.getElementById('chest');
+  // 흔들림은 매번 처음부터
+  chest.classList.remove('bump');
+  void chest.offsetWidth;
+  chest.classList.add('bump');
+  if (window.FX) { FX.sound('tap'); FX.vibrate('tap'); }
+  hideTapCoach();
+  if (cachedCharges - pendingStockTaps > 0) {
+    pendingStockTaps++;
+  } else {
+    cachedTapProgress++;
+    if (cachedTapProgress >= cachedTapsPerBox) cachedTapProgress = 0;
+  }
+  pendingTaps++;
+  renderTapGauge();
+  if (!tapFlushTimer) tapFlushTimer = setTimeout(flushTaps, TAP_FLUSH_MS);
+}
+
+async function flushTaps(){
+  tapFlushTimer = null;
+  if (tapInFlight || pendingTaps === 0) return;
+  const taps = pendingTaps;
+  pendingTaps = 0;
+  pendingStockTaps = 0;
+  tapInFlight = true;
   try {
+    const res = await authFetch('/api/box/tap', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taps }),
+    });
+    const data = await res.json();
+    if (!res.ok) { refreshStatus(); return; }
+    syncServerTime(data.serverTime);
+    applyChargeInfo(data);
+    applyTapInfo(data);
+    setGold(data.totalTreasure);
+    if (data.quantity > 0) {
+      playChestOpen(data.obtained);
+      spawnTapPops(data.obtained);
+      showOpenResult(data.quantity > 1 ? `상자 ${data.quantity}개` : '상자 1개', data.obtained);
+      updatePityUI(data.mythicPity, data.mythicPityLimit);
+      checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
+      markFirstOpen();
+    }
+    if (data.accepted < taps) cachedTapProgress = data.tapProgress; // 너무 빨라 잘린 몫은 버림
+    handleAutoEvents(data);
+    renderTick();
+  } catch (err) {
+    // 연결이 끊겨도 두드린 것은 버리고 상태를 다시 맞춥니다 (다음 동기화 때)
+  } finally {
+    tapInFlight = false;
+    if (pendingTaps > 0 && !tapFlushTimer) tapFlushTimer = setTimeout(flushTaps, TAP_FLUSH_MS);
+  }
+}
+
+// 얻은 아이템이 상자 위로 떠오릅니다 (높은 등급 먼저, 최대 3개)
+function spawnTapPops(obtained){
+  const layer = document.getElementById('tapPops');
+  const list = [...(obtained || [])].sort((a, b) => RARITY_ORDER_UI.indexOf(a.rarity) - RARITY_ORDER_UI.indexOf(b.rarity)).slice(0, 3);
+  list.forEach((o, i) => {
+    const el = document.createElement('div');
+    el.className = `tap-pop ${o.rarity}`;
+    // 빠르게 두드려 여러 번 떠올라도 겹치지 않게 좌우로 흩뿌림
+    el.style.setProperty('--dx', `${(i - (list.length - 1) / 2) * 70 + (Math.random() * 120 - 60)}px`);
+    el.style.animationDelay = `${i * 70}ms`;
+    const src = window.GameIcons ? GameIcons.itemArtSrc(o.key) : '';
+    el.innerHTML = `${src ? `<img src="${src}" alt="">` : ''}<span>${escapeHtml(o.name)}${o.count > 1 ? ` ×${o.count}` : ''}</span>`;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1500 + i * 70);
+  });
+  while (layer.children.length > 9) layer.firstChild.remove();
+}
+
+// 두드리기 게이지 · 안내 문구
+function renderTapGauge(){
+  const stock = Math.max(0, cachedCharges - pendingStockTaps);
+  const fill = document.getElementById('tapGaugeFill');
+  const text = document.getElementById('statusText');
+  const gauge = document.getElementById('tapGauge');
+  gauge.classList.toggle('stock', stock > 0);
+  if (stock > 0) {
+    fill.style.width = '100%';
+    text.textContent = `쌓인 상자 ${stock}개 · 두드릴 때마다 1개`;
+  } else {
+    fill.style.width = `${(cachedTapProgress / cachedTapsPerBox) * 100}%`;
+    text.textContent = `두드려서 열기 ${cachedTapProgress} / ${cachedTapsPerBox}`;
+  }
+  document.getElementById('openAllBtn').classList.toggle('hidden', stock < 2);
+}
+
+// 쌓인 상자 모두 열기 (오래 비웠다 오면 상자가 많이 쌓여 있을 때)
+async function openAllCharges(){
+  if (cachedCharges < 1 || isOpening) return;
+  isOpening = true;
+  const btn = document.getElementById('openAllBtn');
+  btn.disabled = true;
+  const chest = document.getElementById('chest');
+  chest.classList.add('shaking');
+  try {
+    await flushTaps();
     const res = await authFetch('/api/box/open-all', { method: 'POST' });
     const data = await res.json();
     if (!res.ok){ refreshStatus(); return; }
-
     syncServerTime(data.serverTime);
     applyChargeInfo(data);
     setGold(data.totalTreasure);
     playChestOpen(data.obtained);
-    showOpenResult(`📦 상자 ${data.quantity}개 오픈`, data.obtained);
+    spawnTapPops(data.obtained);
+    showOpenResult(`상자 ${data.quantity}개`, data.obtained);
     updatePityUI(data.mythicPity, data.mythicPityLimit);
     checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
+    markFirstOpen();
     renderTick();
     refreshStatus();
   } catch (err) {
     refreshStatus();
   } finally {
     isOpening = false;
-    this.classList.remove('shaking');
+    btn.disabled = false;
+    chest.classList.remove('shaking');
   }
+}
+
+document.getElementById('chest').addEventListener('pointerdown', onChestTap);
+// 키보드(Enter·Space)로도 두드리기
+document.getElementById('chest').tabIndex = 0;
+document.getElementById('chest').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') onChestTap(e); });
+document.getElementById('openAllBtn').addEventListener('click', openAllCharges);
+
+// -------------------------------
+// 홈 바로가기 (출석 · 오늘의 신화 · 상자 구매 · 미션) 와 기록 레이스 설명 창
+// -------------------------------
+const HOME_SHEETS = { mythicInfoOverlay: 'mythicInfoCloseBtn', buyBoxOverlay: 'buyBoxCloseBtn', missionOverlay: 'missionCloseBtn', raceInfoOverlay: 'raceInfoCloseBtn' };
+for (const [overlayId, closeId] of Object.entries(HOME_SHEETS)) {
+  document.getElementById(closeId).addEventListener('click', () => {
+    document.getElementById(overlayId).classList.remove('show');
+    if (overlayId === 'missionOverlay') homeMissionsOpen = false;
+  });
+}
+document.getElementById('qAttendBtn').addEventListener('click', () => openAttendance());
+document.getElementById('qMythicBtn').addEventListener('click', () => document.getElementById('mythicInfoOverlay').classList.add('show'));
+document.getElementById('qBuyBtn').addEventListener('click', () => document.getElementById('buyBoxOverlay').classList.add('show'));
+document.getElementById('qMissionBtn').addEventListener('click', () => {
+  homeMissionsOpen = true;
+  document.getElementById('achievementResult').style.display = 'none';
+  renderAchievements();
+  document.getElementById('missionOverlay').classList.add('show');
 });
+document.getElementById('raceInfoBtn').addEventListener('click', () => document.getElementById('raceInfoOverlay').classList.add('show'));
+// 화면으로 돌아오면 바로 동기화 (자리 비운 동안 자동 개봉된 것 보여주기)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && document.body.classList.contains('in-game')) refreshStatus();
+});
+
+// 처음 하는 사람: 상자 위에 "두드려 보십시오" 안내 (첫 상자를 열면 사라짐)
+function tapCoachKey(){ return `boxGameTapCoach:${currentUser && currentUser.id}`; }
+function tapCoachDone(){ try { return Boolean(localStorage.getItem(tapCoachKey())); } catch (e) { return true; } }
+function showTapCoachIfNew(){ document.getElementById('tapCoach').classList.toggle('hidden', tapCoachDone()); }
+function hideTapCoach(){ document.getElementById('tapCoach').classList.add('hidden'); }
+function markFirstOpen(){
+  if (tapCoachDone()) return;
+  try { localStorage.setItem(tapCoachKey(), '1'); } catch (e) { /* 무시 */ }
+  setTimeout(() => showToast('아이템이 매분 골드를 벌어 줍니다. 골드로 강화하고 상자를 더 살 수 있습니다.'), 900);
+}
 
 // -------------------------------
 // 환생 / 초심으로 돌아가기
 // -------------------------------
 async function performRebirth(btnEl){
   btnEl.disabled = true;
-  const onMainScreen = !gameScreen.classList.contains('hidden');
   try {
     const res = await authFetch('/api/box/rebirth', { method: 'POST' });
     const data = await res.json();
@@ -1339,15 +1458,7 @@ async function performRebirth(btnEl){
           : `최고 기록보다 ${formatDuration(Math.floor((data.durationMs - data.previousBestMs) / 1000))} 느림`;
       const recordText = `기록: ${formatDuration(Math.floor(data.durationMs / 1000))} · ${vsBest} · 환생 포인트 +${data.prestigeGained} (보유 ${data.prestigePoints}개 → 강화의 환생 상점에서 특성 구매 시 다음 판이 더 빨라집니다)`;
       const msg = `✨ ${data.rebirthNumber}번째 환생! ${recordText}`;
-      if (onMainScreen) {
-        document.getElementById('rarityBadge').textContent = '';
-        setResultIcon(null);
-        document.getElementById('treasureName').textContent = `✨ ${data.rebirthNumber}번째 환생 달성!`;
-        document.getElementById('treasureDetail').textContent = recordText;
-        document.getElementById('resultBox').style.display = 'block';
-      } else {
-        showToast(msg);
-      }
+      showToast(msg);
       cachedRunStartedAt = new Date(data.runStartedAt);
       cachedRebirthCount = data.rebirthNumber;
       document.getElementById('rebirthCount').textContent = cachedRebirthCount;
@@ -1756,17 +1867,17 @@ function renderUpgradeScreen(){
     autoList.insertAdjacentHTML('afterbegin', `<p class="discount-note">⏳ 신화 효과로 자동 개봉 가격 -${lastStatus.autoOpen.discountPercent}% 적용 중</p>`);
   }
 
-  // 자동 개봉 시간: 남은 시간 / 최대(보관 시간), +1시간 · 가득 채우기 · 켜기/끄기
+  // 자리 비움 자동 개봉 시간: 남은 시간 / 최대(보관 시간), +1시간 · 가득 채우기 (켜기·끄기 없음, 접속 중엔 줄지 않음)
   const ao = lastStatus.autoOpen;
-  const remainingMs = ao.enabled ? autoOpenRemainingMs() : ao.remainingMs;
+  const remainingMs = ao.remainingMs;
   const spaceMs = Math.max(0, ao.maxMs - remainingMs);
   const fillCost = Math.ceil(ao.costPerHour * spaceMs / 3600000);
   const autoOpenRow = document.createElement('div');
   autoOpenRow.className = 'shop-row shop-row-wide';
   autoOpenRow.innerHTML = `
     <div class="shop-info">
-      <div class="shop-title">⏳ 자동 개봉 시간 <span class="shop-level" id="autoOpenRemainingText"></span></div>
-      <div class="shop-desc">구매한 시간 동안 충전되는 상자 자동 개봉 · 최대 ${formatHoursText(ao.maxMs)}(보관 시간)까지</div>
+      <div class="shop-title">⏳ 자리 비움 자동 개봉 <span class="shop-level" id="autoOpenRemainingText"></span></div>
+      <div class="shop-desc">접속하지 않은 동안 쌓이는 상자를 대신 엽니다 · 최대 ${formatHoursText(ao.maxMs)}(보관 시간)까지</div>
       <div class="time-bar-wrap"><div class="time-bar-fill" id="autoOpenBar"></div></div>
     </div>
     <div class="shop-actions">
@@ -1775,9 +1886,6 @@ function renderUpgradeScreen(){
       </button>
       <button class="shop-btn shop-btn-stack" data-autoopen="max" data-cost="${spaceMs > 0 ? fillCost : ''}" ${spaceMs > 0 ? '' : 'disabled'}>
         <span>가득 채우기</span><small>${spaceMs > 0 ? `${formatGold(fillCost)}G` : '가득 참'}</small>
-      </button>
-      <button class="shop-btn shop-btn-stack shop-toggle ${ao.enabled ? 'on' : 'off'}" data-autoopen-toggle="${ao.enabled}">
-        <span>${ao.enabled ? '켜짐' : '꺼짐'}</span><small>${ao.enabled ? '누르면 끄기' : '누르면 켜기'}</small>
       </button>
     </div>
   `;
@@ -1836,9 +1944,6 @@ function renderUpgradeScreen(){
       postShopAction('/api/box/auto-open', { hours }, btn);
     });
   });
-  autoList.querySelectorAll('[data-autoopen-toggle]').forEach(btn => {
-    btn.addEventListener('click', () => postShopAction('/api/box/auto-open', { enabled: btn.dataset.autoopenToggle !== 'true' }, btn));
-  });
   autoList.querySelectorAll('[data-autocraft]').forEach(btn => {
     btn.addEventListener('click', () => postShopAction('/api/box/auto-craft', { enabled: btn.dataset.enabled !== 'true' }, btn));
   });
@@ -1858,7 +1963,7 @@ function renderAutoOpenTimer(){
   const textEl = document.getElementById('autoOpenRemainingText');
   if (!textEl || !lastStatus || !lastStatus.autoOpen) return;
   const ao = lastStatus.autoOpen;
-  const remainingMs = ao.enabled ? autoOpenRemainingMs() : ao.remainingMs;
+  const remainingMs = ao.remainingMs;
   textEl.textContent = `${formatDuration(Math.floor(remainingMs / 1000))} 남음`;
   document.getElementById('autoOpenBar').style.width = `${Math.min(100, (remainingMs / ao.maxMs) * 100)}%`;
 }
@@ -2092,6 +2197,7 @@ function renderHomeMissions(){
     summary.textContent = `오늘 ${done}/${c.missions.list.length}`;
   } else summary.textContent = '';
   document.getElementById('homeMissions').classList.toggle('has-claim', claimable > 0);
+  document.getElementById('qMissionDot').classList.toggle('hidden', !(claimable > 0));
   if (homeMissionsOpen) renderAchievements();
 }
 document.getElementById('homeMissionsToggle').addEventListener('click', function(){
@@ -2586,7 +2692,10 @@ function applySkills(skills){
     boxDiscount: skills.active.boxDiscount ? { value: skills.active.boxDiscount.value, until: new Date(skills.active.boxDiscount.until).getTime() } : null,
     upgradeDiscount: skills.active.upgradeDiscount,
   };
-  document.getElementById('skillRow').innerHTML = skills.list.map(s => `
+  // 아직 못 여는 스킬은 홈에 보이지 않게 (열린 것만, 하나도 없으면 스킬 칸 자체를 숨김)
+  const unlocked = skills.list.filter(s => s.unlocked);
+  document.getElementById('skillBar').classList.toggle('hidden', unlocked.length === 0);
+  document.getElementById('skillRow').innerHTML = unlocked.map(s => `
     <button class="skill-btn ${s.unlocked ? '' : 'locked'}" data-skill="${s.type}" aria-label="${escapeHtml(s.name)}">
       <span class="skill-emoji" data-fb="${s.unlocked ? escapeHtml(s.name) : '잠김'}">${s.unlocked ? s.emoji : '🔒'}</span>
       ${s.unlocked ? `<span class="skill-tier">${TIER_MARKS[s.tier - 1]}</span>` : ''}
@@ -2876,34 +2985,26 @@ document.getElementById('exitQuitBtn').addEventListener('click', () => {
 });
 
 // -------------------------------
-// 처음 하는 사람을 위한 화면 가이드 (계정마다 한 번 · 설정 → 게임 가이드로 다시 보기)
+// 화면 가이드 (설정 → 게임 가이드). 처음 들어오면 대신 상자 위 "두드려 보십시오" 안내만 나옵니다
 // 실제 화면의 해당 부분을 밝게 비추고(나머지는 어둡게) 설명 말풍선을 띄웁니다.
 // -------------------------------
 const GUIDE_STEPS = [
-  { target: '#chest', title: '📦 상자 열기', text: '상자는 시간이 지나면 저절로 충전됩니다. 상자를 누르면 쌓인 상자가 한 번에 열립니다.' },
-  { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다. ? 를 누르면 수입 계산을 볼 수 있습니다.' },
+  { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다.' },
+  { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
   { target: () => currentMode === 'collection' ? '#collectionHero' : '#rebirthGoalBox',
     title: () => currentMode === 'collection' ? '📖 수집모드 목표' : '🏁 기록모드 목표',
     text: () => currentMode === 'collection'
-      ? '신화 100종 도감을 채우는 모드. 도감이 늘어날수록 칭호가 오르고, 칭호마다 원하는 신화를 고르는 선택 상자를 받습니다.'
-      : '30만 골드를 최대한 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다. 환생할수록 특성이 쌓여 더 빨라집니다.' },
-  { target: '#skillBar', title: '✨ 신화 스킬', text: '신화를 모으면 종류별 스킬이 열립니다. 누르면 바로 사용, 쓰고 나면 대기시간. 높은 단계 신화일수록 강해집니다.' },
-  { target: '#pityBox', title: '🌸 신화 천장', text: '상자를 열 때마다 게이지가 찹니다. 가득 차면 아직 없는 신화가 확정으로 나옵니다.' },
-  { target: '#seasonBanner', title: '🗓 오늘의 신화', text: '매일 오전 9시에 신화 10종이 바뀝니다. 오늘 놓친 신화는 10일 뒤 다시 등장합니다.' },
-  { target: '#tabBar [data-tab="bag"]', title: '🎒 가방 · 합성', text: '같은 아이템 3개를 모으면 한 등급 위로 합성할 수 있습니다. 등급이 높을수록 골드를 더 많이 법니다.' },
-  { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·충전 속도·창고·행운을 올립니다. 자동 개봉을 사 두면 자리를 비운 동안에도 상자가 열립니다.' },
-  { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다. 즐거운 수집 되십시오!' },
+      ? '신화 100종 도감을 채우는 모드. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
+      : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
+  { target: '#quickRow', title: '바로가기', text: '출석 보상, 오늘의 신화, 골드로 상자 구매, 미션을 여기서 엽니다. 받을 것이 있으면 점이 표시됩니다.' },
+  { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·충전 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
+  { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다.' },
 ];
 const guideLayer = document.getElementById('guideLayer');
 let guideSteps = [];
 let guideIndex = 0;
 const guideValue = (v) => (typeof v === 'function' ? v() : v);
 function guideKey(){ return `boxGameGuide:${currentUser && currentUser.id}`; }
-function maybeStartGuide(){
-  let seen = true;
-  try { seen = Boolean(localStorage.getItem(guideKey())); } catch (e) { /* 저장소를 못 쓰면 띄우지 않음 */ }
-  if (!seen) setTimeout(startGuide, 500);
-}
 function startGuide(){
   if (currentTab !== 'home') goTab('home');
   try { localStorage.setItem(guideKey(), '1'); } catch (e) { /* 무시 */ }
@@ -4232,8 +4333,10 @@ function renderEmailState(){
     let hidden = 0;
     try { hidden = Number(localStorage.getItem(EMAIL_NUDGE_KEY)) || 0; } catch (e) { /* 무시 */ }
     document.getElementById('emailNudge').classList.toggle('hidden', Date.now() < hidden);
+    document.getElementById('settingsBtn').classList.add('has-dot'); // 손님: 계정 저장 전까지 설정에 점
     return;
   }
+  document.getElementById('settingsBtn').classList.remove('has-dot');
   const verified = Boolean(currentUser && currentUser.email_verified);
   const state = document.getElementById('settingsEmailState');
   state.textContent = verified ? '✅ 인증됨' : '⚠️ 인증 안 됨';
@@ -4394,6 +4497,7 @@ function renderAttendance(a){
   cachedAttendance = a;
   banner.classList.remove('hidden');
   banner.classList.toggle('ready', !a.claimedToday);
+  document.getElementById('qAttendDot').classList.toggle('hidden', a.claimedToday);
   const today = a.rewards[a.cycleDay - 1];
   if (a.claimedToday) {
     const next = a.rewards[a.cycleDay % a.rewards.length];
@@ -4411,6 +4515,7 @@ function renderAttendance(a){
 
 // 하루 한 번만 자동으로 (같은 출석일에 다시 들어와도 또 띄우지 않음)
 function autoShowAttendance(a){
+  if (!tapCoachDone()) return; // 처음 온 사람은 상자를 먼저 열어 본 뒤에 (바로가기의 점으로는 바로 보임)
   const key = `${currentUser ? currentUser.id : ''}:${currentMode}:${a.total}:${a.cycleDay}`; // 모드마다 따로
   try { if (localStorage.getItem(ATTEND_AUTO_KEY) === key) return; } catch (e) { return; }
   if (attendAutoPending) return; // 이미 기다리는 중 (상태 갱신이 여러 번 와도 한 번만)
@@ -4604,7 +4709,7 @@ renderPushState();
 
 // 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
 // 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
-const OVERLAY_TAP_CLOSE = ['feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
+const OVERLAY_TAP_CLOSE = ['mythicInfoOverlay', 'buyBoxOverlay', 'missionOverlay', 'raceInfoOverlay', 'feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
 document.addEventListener('click', (e) => {
   const overlay = e.target;
   if (overlay.classList && overlay.classList.contains('info-overlay') && OVERLAY_TAP_CLOSE.includes(overlay.id)) {
