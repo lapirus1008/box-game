@@ -1658,7 +1658,7 @@ function showItemTip(key){
         <span class="tip-rarity ${item.rarity}">${RARITY_LABEL[item.rarity] || ''}</span>
       </div>
       <div class="tip-stars">${renderStars(item.stars, item.maxStars)}${item.nextStarAt ? `<small> 다음 ★ ${formatGold(item.count)}/${formatGold(item.nextStarAt)}</small>` : ''}</div>
-      <p class="tip-star-note">★ 같은 아이템 10·30·100·300개마다 +1<br>★마다 이 아이템 수입 +10%</p>
+      <p class="tip-star-note">같은 아이템 10·30·100·300개마다 ★ 하나<br>★마다 이 아이템 수입 +10%</p>
       <div class="tip-lines">${lines.map(l => `<div>${l}</div>`).join('')}</div>
       ${item.effect ? `<p class="tip-sub">${item.effect.mythic
         ? `효과는 1개분만 적용${currentMode === 'collection' ? ` · 각성 ★마다 +20% (지금 ★${item.effect.awaken})` : ''}`
