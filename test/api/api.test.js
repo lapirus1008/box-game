@@ -67,6 +67,8 @@ async function newUser() {
   const { status, data } = await api('POST', '/auth/signup', null, { email, password: 'test1234', nickname: `시험${seq}` });
   assert.ok(status === 200 || status === 201, JSON.stringify(data));
   assert.ok(data.token, `가입 실패: ${JSON.stringify(data)}`);
+  // 새 계정은 수집모드로 시작하지만, 기존 시험들은 기록모드 기준이라 기록모드로 바꿔 둡니다
+  await api('POST', '/box/mode', data.token, { mode: 'record' });
   return { token: data.token, id: data.user.id };
 }
 const claim = async (id, mode) => (await pool.query('SELECT * FROM box_claims WHERE user_id = $1 AND mode = $2', [id, mode])).rows[0];
@@ -440,4 +442,26 @@ test('닉네임 바꾸기: 검사 통과하면 바뀌고, 하루 한 번만', as
   // 손님도 가능
   const g = await api('POST', '/auth/guest', null, {});
   assert.equal((await api('POST', '/auth/nickname', g.data.token, { nickname: '손님새이름' })).status, 200);
+});
+
+test('처음 온 사람은 수집모드로 시작 (가입 · 손님 모두)', async () => {
+  const email = `m${Date.now()}@test.invalid`;
+  const su = await api('POST', '/auth/signup', null, { email, password: 'test1234', nickname: '모드시험' });
+  assert.equal(su.data.user.active_mode, 'collection');
+  assert.equal((await api('GET', '/box/status', su.data.token)).data.mode, 'collection');
+  const g = await api('POST', '/auth/guest', null, {});
+  assert.equal(g.data.user.active_mode, 'collection');
+});
+
+test('닉네임 바꾼 기록이 프로필에 보임', async () => {
+  const a = await newUser();
+  const b = await newUser();
+  const before = (await api('GET', `/social/profile/${a.id}`, b.token)).data;
+  assert.deepEqual(before.nicknameHistory, []);
+  await api('POST', '/auth/nickname', a.token, { nickname: '바뀐이름' });
+  const after = (await api('GET', `/social/profile/${a.id}`, b.token)).data;
+  assert.equal(after.nickname, '바뀐이름');
+  assert.equal(after.nicknameHistory.length, 1);
+  assert.equal(after.nicknameHistory[0].to, '바뀐이름');
+  assert.equal((await api('GET', '/social/profile/abc', b.token)).status, 400);
 });

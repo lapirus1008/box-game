@@ -127,9 +127,9 @@ router.post('/signup', signupLimiter, handle('서버 오류로 회원가입에 �
   try {
     newUser = await withTransaction(async (client) => {
       const result = await client.query(
-        `INSERT INTO users (email, password_hash, nickname, created_at)
-         VALUES ($1, $2, $3, NOW())
-         RETURNING id, email, nickname, (email_verified_at IS NOT NULL) AS email_verified`,
+        `INSERT INTO users (email, password_hash, nickname, created_at, active_mode)
+         VALUES ($1, $2, $3, NOW(), 'collection')
+         RETURNING id, email, nickname, active_mode, (email_verified_at IS NOT NULL) AS email_verified`,
         [email, passwordHash, nickname.trim()]
       );
       const user = result.rows[0];
@@ -137,7 +137,7 @@ router.post('/signup', signupLimiter, handle('서버 오류로 회원가입에 �
       // 5. 시작할 때 바로 체험해볼 수 있도록 초기 골드를 지급하고,
       //    last_opened_at을 아주 예전으로 넣어서 가입 직후 바로 상자를 열 수 있게 합니다.
       // 기록모드/수집모드는 완전히 독립된 세이브라, 가입 시점에 둘 다 만들어둡니다.
-      // (기본 활성 모드는 users.active_mode 컬럼의 DEFAULT 'record'를 따릅니다.)
+      // 새 계정은 수집모드부터 시작합니다 (처음 하는 사람에게 느긋한 모드가 쉬워서. 기록모드는 모드 버튼으로)
       // season: 지금 시즌으로 시작해야 첫 접속 때 "새 시즌 초기화"가 일어나지 않습니다.
       await createSaves(client, user.id);
       return user;
@@ -224,9 +224,9 @@ router.post('/guest', guestLimiter, handle('서버 오류로 시작하지 못했
   const nickname = `손님${String(crypto.randomInt(0, 10000)).padStart(4, '0')}`;
   const user = await withTransaction(async (client) => {
     const result = await client.query(
-      `INSERT INTO users (email, password_hash, nickname, created_at, is_guest, guest_secret_hash)
-       VALUES (NULL, NULL, $1, NOW(), TRUE, $2)
-       RETURNING id, email, nickname, is_guest, FALSE AS email_verified`,
+      `INSERT INTO users (email, password_hash, nickname, created_at, is_guest, guest_secret_hash, active_mode)
+       VALUES (NULL, NULL, $1, NOW(), TRUE, $2, 'collection')
+       RETURNING id, email, nickname, is_guest, active_mode, FALSE AS email_verified`,
       [nickname, hashGuestSecret(secret)]
     );
     await createSaves(client, result.rows[0].id);
@@ -306,7 +306,11 @@ router.post('/nickname', verifyToken, handle('서버 오류로 닉네임을 바�
     const hours = Math.ceil(waitMs / 3600000);
     throw new HttpError(400, `닉네임은 하루에 한 번 바꿀 수 있습니다. (${hours}시간 뒤 가능)`);
   }
-  await db.query('UPDATE users SET nickname = $2, nickname_changed_at = NOW() WHERE id = $1', [req.user.userId, nickname]);
+  await withTransaction(async (client) => {
+    await client.query('UPDATE users SET nickname = $2, nickname_changed_at = NOW() WHERE id = $1', [req.user.userId, nickname]);
+    await client.query('INSERT INTO nickname_history (user_id, old_nickname, new_nickname) VALUES ($1, $2, $3)',
+      [req.user.userId, cur.rows[0].nickname, nickname]);
+  });
   return { message: `닉네임을 "${nickname}"(으)로 바꿨습니다.`, nickname };
 }));
 
