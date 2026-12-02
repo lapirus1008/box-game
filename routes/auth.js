@@ -289,6 +289,27 @@ router.post('/guest/delete', verifyToken, handle('서버 오류로 계정을 삭
 // -------------------------------
 // 새로고침 후에도 로그인 상태를 유지하기 위해, 저장해둔 토큰이 아직
 // 유효한지 확인하고 사용자 정보를 다시 받아오는 용도로 씁니다.
+// -------------------------------
+// 닉네임 바꾸기: POST /api/auth/nickname { nickname } — 손님도 가능, 하루 한 번
+// -------------------------------
+const NICKNAME_CHANGE_GAP_MS = 24 * 60 * 60 * 1000;
+router.post('/nickname', verifyToken, handle('서버 오류로 닉네임을 바꾸지 못했습니다.', async (req) => {
+  const error = validateNickname(req.body.nickname);
+  if (error) throw new HttpError(400, error);
+  const nickname = req.body.nickname.trim();
+  const cur = await db.query('SELECT nickname, nickname_changed_at FROM users WHERE id = $1', [req.user.userId]);
+  if (cur.rows.length === 0) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+  if (cur.rows[0].nickname === nickname) throw new HttpError(400, '지금과 같은 닉네임입니다.');
+  const last = cur.rows[0].nickname_changed_at ? new Date(cur.rows[0].nickname_changed_at).getTime() : 0;
+  const waitMs = last + NICKNAME_CHANGE_GAP_MS - Date.now();
+  if (waitMs > 0) {
+    const hours = Math.ceil(waitMs / 3600000);
+    throw new HttpError(400, `닉네임은 하루에 한 번 바꿀 수 있습니다. (${hours}시간 뒤 가능)`);
+  }
+  await db.query('UPDATE users SET nickname = $2, nickname_changed_at = NOW() WHERE id = $1', [req.user.userId, nickname]);
+  return { message: `닉네임을 "${nickname}"(으)로 바꿨습니다.`, nickname };
+}));
+
 router.get('/me', verifyToken, handle('서버 오류가 발생했습니다.', async (req) => {
   const result = await db.query(
     'SELECT id, email, nickname, active_mode, transcend_count, is_guest, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id = $1',

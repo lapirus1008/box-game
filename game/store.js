@@ -48,7 +48,7 @@ const CLAIM_COLUMNS = [
   'mythic_shards', 'mythic_awaken', 'daily_missions',
   'skill_cooldowns', 'skill_buffs',
   'box_enhance',
-  'tap_progress', 'last_tap_at',
+  'tap_progress', 'last_tap_at', 'starter_step',
 ];
 const MYTHIC_KEYS = MYTHICS.map(m => m.key);
 

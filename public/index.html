@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202x">
+<link rel="stylesheet" href="style.css?v=20261202z">
 </head>
 <body>
 
@@ -178,6 +178,7 @@
       <button class="settings-item" id="chatFilterBtn" aria-pressed="true">🚫 욕설 가리기<small id="chatFilterState">켜짐</small></button>
       <button class="settings-item" id="openBlockListBtn">🚫 차단 목록<small>차단한 사람 보기 · 차단 해제</small></button>
       <p class="settings-group">계정</p>
+      <button class="settings-item" id="openNicknameBtn">✏️ 닉네임 바꾸기<small>랭킹·광장·방명록에 보이는 이름 · 하루 한 번</small></button>
       <button class="settings-item" id="openEmailVerifyBtn">📧 이메일 인증<small>비밀번호를 잊었을 때 찾을 수 있게 · 첫 인증 💎20</small></button>
       <button class="settings-item" id="openEmailChangeBtn">✏️ 이메일 변경<small>새 주소로 받은 코드를 확인하면 바뀝니다</small></button>
       <a class="settings-item" href="privacy.html" target="_blank" rel="noopener">📄 개인정보처리방침</a>
@@ -338,6 +339,21 @@
     <small class="field-hint" id="feedbackCount">0 / 1000</small>
     <button class="btn-primary" id="feedbackSendBtn">보내기</button>
     <button id="feedbackCloseBtn">닫기</button>
+  </div>
+</div>
+
+<!-- 닉네임 바꾸기 (설정 → 계정) -->
+<div id="nicknameOverlay" class="info-overlay">
+  <div class="away-card email-card">
+    <p class="away-eyebrow">✏️ 닉네임 바꾸기</p>
+    <form id="nicknameForm" novalidate>
+      <label for="nicknameInput">새 닉네임 (2~20자)</label>
+      <input type="text" id="nicknameInput" maxlength="20" autocomplete="nickname" enterkeyhint="done">
+      <small class="field-hint">한글·영문·숫자·공백·_ - . 만 쓸 수 있습니다. 하루에 한 번 바꿀 수 있습니다.</small>
+      <div class="error-msg" id="nicknameError"></div>
+      <button type="submit" class="btn-primary" id="nicknameSubmitBtn">바꾸기</button>
+    </form>
+    <button id="nicknameCloseBtn">닫기</button>
   </div>
 </div>
 
@@ -525,6 +541,14 @@
       <span class="sealed-icon">🔮</span>
       <span class="sealed-text"><strong>신화 상자 <span id="sealedCount">0</span>개</strong><small id="sealedSince">자리 비운 사이 도착</small></span>
       <span class="sealed-cta">열기</span>
+    </button>
+
+    <!-- 초보 미션: 다음에 할 일 한 줄 (다 끝나면 사라짐). 누르면 보상 받기 / 어디서 하는지 안내 -->
+    <button class="starter-bar hidden" id="starterBar">
+      <i class="sb-fill" id="starterFill"></i>
+      <span class="sb-step" id="starterStep">초보 미션 1/5</span>
+      <span class="sb-text" id="starterText"></span>
+      <span class="sb-cta" id="starterCta"></span>
     </button>
 
     <!-- 상자: 두드려서 엽니다 (쌓인 상자가 있으면 1번에 1개, 없으면 게이지가 차면 1개). 얻은 것은 상자 위로 떠오름 -->
@@ -749,6 +773,11 @@
         </div>
       </div>
 
+      <!-- 레이드 중에만: 스킬 "강타" (두드리는 피해의 6배, 12초마다) -->
+      <button class="lobby-skill-btn hidden" id="lobbySkillBtn" aria-label="강타">
+        <span class="lsb-name">강타</span><span class="lsb-sub">×6</span><span class="lsb-cd" id="lobbySkillCd"></span>
+      </button>
+
       <!-- 아래쪽 층: 채팅 (▾ 접기 / ▴ 펼치기) -->
       <div class="lobby-chat" id="lobbyChat">
         <button class="lobby-chat-toggle" id="lobbyChatToggle" aria-expanded="true">
@@ -796,11 +825,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202x"></script>
-<script src="profanity.js?v=20261202x"></script>
-<script src="fx.js?v=20261202x"></script>
-<script src="icons.js?v=20261202x"></script>
-<script src="app.js?v=20261202x"></script>
+<script src="art/manifest.js?v=20261202z"></script>
+<script src="profanity.js?v=20261202z"></script>
+<script src="fx.js?v=20261202z"></script>
+<script src="icons.js?v=20261202z"></script>
+<script src="app.js?v=20261202z"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

@@ -799,6 +799,7 @@ async function refreshStatus(){
     applyAutoOpen(data.autoOpen);
     // 두드리기 응답을 기다리는 중이면 충전 수는 그 응답으로 맞춥니다 (서로 덮어써서 숫자가 튀지 않게)
     if (!tapInFlight && pendingTaps === 0) { applyChargeInfo(data); applyTapInfo(data); }
+    if ('starter' in data) applyStarter(data.starter);
     if (typeof data.pityReduction === 'number') cachedPityReduction = data.pityReduction;
     updatePityUI(data.mythicPity, data.mythicPityLimit);
 
@@ -1296,8 +1297,10 @@ function applyTapInfo(data){
   if (typeof data.tapProgress === 'number') cachedTapProgress = (data.tapProgress + (pendingTaps - pendingStockTaps)) % cachedTapsPerBox;
 }
 
+let lastChestTapAt = 0;
 function onChestTap(e){
   if (e) e.preventDefault();
+  lastChestTapAt = Date.now();
   const chest = document.getElementById('chest');
   // 흔들림은 매번 처음부터
   chest.classList.remove('bump');
@@ -1341,6 +1344,7 @@ async function flushTaps(){
     applyTapInfo(data);
     setGold(data.totalTreasure);
     if (data.quantity > 0) {
+      bumpStarterBoxes(data.quantity);
       playChestOpen(data.obtained);
       spawnTapPops(data.obtained);
       showOpenResult(data.quantity > 1 ? `상자 ${data.quantity}개` : '상자 1개', data.obtained);
@@ -1416,6 +1420,7 @@ async function openAllCharges(){
     playChestOpen(data.obtained);
     spawnTapPops(data.obtained);
     showOpenResult(`상자 ${data.quantity}개`, data.obtained);
+    bumpStarterBoxes(data.quantity);
     updatePityUI(data.mythicPity, data.mythicPityLimit);
     checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
     markFirstOpen();
@@ -1459,6 +1464,54 @@ document.getElementById('raceInfoBtn').addEventListener('click', () => document.
 // 화면으로 돌아오면 바로 동기화 (자리 비운 동안 자동 개봉된 것 보여주기)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && document.body.classList.contains('in-game')) refreshStatus();
+});
+
+// -------------------------------
+// 초보 미션 (routes/box.js POST /starter, game/starter.js)
+// -------------------------------
+let cachedStarter = null;
+function applyStarter(st){
+  cachedStarter = st;
+  const bar = document.getElementById('starterBar');
+  bar.classList.toggle('hidden', !st);
+  if (!st) return;
+  document.getElementById('starterStep').textContent = `초보 미션 ${st.step}/${st.total}`;
+  document.getElementById('starterText').textContent = `${st.text} ${formatGold(Math.min(st.progress, st.goal))}/${formatGold(st.goal)}`;
+  document.getElementById('starterCta').textContent = st.claimable ? `받기 · 상자 ${st.rewardBoxes}개` : `보상 상자 ${st.rewardBoxes}개`;
+  document.getElementById('starterFill').style.width = `${Math.min(100, st.progress / st.goal * 100)}%`;
+  bar.classList.toggle('ready', st.claimable);
+}
+// 상자를 열 때마다 "상자 N개 열기" 진행을 바로 올려 보여줌 (서버 값은 다음 동기화 때 맞춤)
+function bumpStarterBoxes(n){
+  if (!cachedStarter || cachedStarter.stat !== 'boxes' || !(n > 0)) return;
+  cachedStarter.progress += n;
+  cachedStarter.claimable = cachedStarter.progress >= cachedStarter.goal;
+  applyStarter(cachedStarter);
+}
+document.getElementById('starterBar').addEventListener('click', async function(){
+  const st = cachedStarter;
+  if (!st) return;
+  if (!st.claimable) {
+    showToast(st.hint);
+    if (st.tab) goTab(st.tab);
+    return;
+  }
+  this.disabled = true;
+  try {
+    const res = await authFetch('/api/box/starter', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.message, true); refreshStatus(); return; }
+    playChestOpen(data.obtained);
+    spawnTapPops(data.obtained);
+    showOpenResult(`보상 상자 ${data.quantity}개`, data.obtained);
+    updatePityUI(data.mythicPity, data.mythicPityLimit);
+    checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
+    showToast(data.message);
+    applyStarter(data.starter);
+    refreshStatus();
+  } finally {
+    this.disabled = false;
+  }
 });
 
 // 처음 하는 사람: 상자 위에 "두드려 보십시오" 안내 (첫 상자를 열면 사라짐)
@@ -4377,12 +4430,49 @@ function addLobbyRaid(r){
   document.getElementById('lobbyRaidHud')?.classList.remove('hidden');
   document.getElementById('lobbyRaidResult')?.classList.add('hidden');
   updateLobbyRaidHud();
+  showLobbySkill(true);
 }
 function removeLobbyRaid(){
   if (lobbyRaid) lobbyRaid.el.remove();
   lobbyRaid = null;
   document.getElementById('lobbyRaidHud')?.classList.add('hidden');
+  showLobbySkill(false);
 }
+
+// ── 스킬 "강타": 레이드 중에만 보이는 버튼. 누르면 큰 피해, 사람마다 대기시간 (서버 lib/lobby.js skillRaid) ──
+let lobbySkillReadyAt = 0;
+let lobbySkillTimer = null;
+function showLobbySkill(on){
+  const btn = document.getElementById('lobbySkillBtn');
+  btn.classList.toggle('hidden', !on);
+  clearInterval(lobbySkillTimer);
+  lobbySkillTimer = on ? setInterval(renderLobbySkill, 200) : null;
+  if (on) renderLobbySkill();
+}
+function renderLobbySkill(){
+  const left = Math.max(0, lobbySkillReadyAt - Date.now());
+  const btn = document.getElementById('lobbySkillBtn');
+  btn.classList.toggle('cooling', left > 0);
+  btn.style.setProperty('--cd', left > 0 ? String(left / (lobbyPerks.skillCooldownMs || 12000)) : '0');
+  document.getElementById('lobbySkillCd').textContent = left > 0 ? Math.ceil(left / 1000) : '';
+  // 사거리 안이면 빛남
+  const me = lobbyPlayers.get(lobbyMe);
+  const near = me && lobbyRaid && lobbyDistPx(lobbyPosAt(me.motion), lobbyPosAt(lobbyRaid.motion)) <= lobbyTapRange(true) + (lobbyPerks.skillRangeBonusPx || 0);
+  btn.classList.toggle('near', Boolean(near) && left === 0);
+}
+document.getElementById('lobbySkillBtn').addEventListener('click', () => {
+  if (!lobbyRaid || Date.now() < lobbySkillReadyAt) return;
+  const me = lobbyPlayers.get(lobbyMe);
+  if (!me) return;
+  const box = lobbyPosAt(lobbyRaid.motion);
+  if (lobbyDistPx(lobbyPosAt(me.motion), box) > lobbyTapRange(true) + (lobbyPerks.skillRangeBonusPx || 0)) {
+    showToast('거대 황금 상자에 더 가까이 가서 쓰십시오');
+    return;
+  }
+  lobbySend({ t: 'rskill' });
+  lobbySkillReadyAt = Date.now() + (lobbyPerks.skillCooldownMs || 12000);
+  renderLobbySkill();
+});
 function updateLobbyRaidHud(){
   const hud = document.getElementById('lobbyRaidHud');
   if (!hud || !lobbyRaid) return;
@@ -4396,12 +4486,12 @@ function updateLobbyRaidHud(){
   hud.querySelector('.lrh-mine').textContent = lobbyRaid.myDmg ? `내 피해 ${lobbyRaid.myDmg}` : '가서 연타!';
 }
 // 피해 숫자를 상자 위에 띄움 (내 것은 크게, 치명타는 노랗게)
-function showLobbyDamage(dmg, crit, mine){
+function showLobbyDamage(dmg, crit, mine, skill){
   if (!lobbyRaid || !lobbyWorld) return;
   const pos = lobbyPosAt(lobbyRaid.motion);
   const el = document.createElement('div');
-  el.className = `dmg-float${crit ? ' crit' : ''}${mine ? ' mine' : ''}`;
-  el.textContent = crit ? `치명타! -${dmg}` : `-${dmg}`;
+  el.className = `dmg-float${crit ? ' crit' : ''}${mine ? ' mine' : ''}${skill ? ' skill' : ''}`;
+  el.textContent = skill ? `강타! -${dmg}` : crit ? `치명타! -${dmg}` : `-${dmg}`;
   const jitter = (Math.random() - 0.5) * 60;
   el.style.transform = `translate3d(${pos.x * LOBBY_WORLD_W + jitter}px, ${pos.y * LOBBY_WORLD_H - 70}px, 0)`;
   lobbyWorld.appendChild(el);
@@ -4414,7 +4504,8 @@ function onLobbyRaidHit(msg){
   const mine = msg.by === lobbyMe;
   if (mine) lobbyRaid.myDmg += msg.dmg;
   // 다른 사람 피해 숫자는 너무 많아지지 않게 일부만
-  if (mine || msg.crit || Math.random() < 0.5) showLobbyDamage(msg.dmg, msg.crit, mine);
+  if (mine || msg.crit || msg.skill || Math.random() < 0.5) showLobbyDamage(msg.dmg, msg.crit, mine, msg.skill);
+  if (msg.skill && window.FX && mine) FX.vibrate(40);
   const body = lobbyRaid.el.querySelector('.lr-body');
   body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
   lobbyRaid.el.classList.toggle('cracked', lobbyRaid.hp <= lobbyRaid.maxHp * 0.5);
@@ -4429,6 +4520,7 @@ function onLobbyRaidEnd(msg){
     setTimeout(() => el.remove(), 1400);
   }
   document.getElementById('lobbyRaidHud')?.classList.add('hidden');
+  showLobbySkill(false);
   const medals = ['🥇', '🥈', '🥉'];
   const rows = msg.ranking.slice(0, 3).map((r, i) => `
     <div class="lrr-row${r.id === lobbyMe ? ' me' : ''}"><span>${medals[i]} ${escapeHtml(r.nickname)}${r.id === msg.mvp ? ' <b>MVP</b>' : ''}</span><span>${r.dmg}</span></div>`).join('');
@@ -4511,6 +4603,7 @@ document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
     text: '· 화면을 누른 채 끌면 그 방향으로 걷습니다. 손을 떼면 멈춥니다. (PC는 방향키·WASD)\n'
       + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 톡톡 두드리면 보상을 받습니다.\n'
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
+      + '· 레이드 중에는 오른쪽 "강타" 버튼으로 큰 피해를 줍니다. (12초마다)\n'
       + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'
       + '· 초월할수록 이동 속도·사거리·피해가 오르고 캐릭터 효과가 화려해집니다.\n'
       + '· 💬 채팅은 ▾ 로 접고 ▴ 로 펼칩니다.',
@@ -4530,6 +4623,40 @@ let emailStep = 1;         // 1: 코드 받기 · 2: 코드 입력
 const EMAIL_NUDGE_KEY = 'boxGameEmailNudgeHiddenUntil';
 
 // 설정의 빨간 점: 설정을 열어 본 시각을 기억해 두고 7일 동안은 다시 띄우지 않습니다
+// 닉네임 바꾸기 (routes/auth.js POST /nickname)
+const nicknameOverlay = document.getElementById('nicknameOverlay');
+document.getElementById('openNicknameBtn').addEventListener('click', () => {
+  settingsOverlay.classList.remove('show');
+  document.getElementById('nicknameInput').value = currentUser ? currentUser.nickname : '';
+  document.getElementById('nicknameError').style.display = 'none';
+  nicknameOverlay.classList.add('show');
+  setTimeout(() => document.getElementById('nicknameInput').select(), 50);
+});
+document.getElementById('nicknameCloseBtn').addEventListener('click', () => nicknameOverlay.classList.remove('show'));
+document.getElementById('nicknameForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('nicknameSubmitBtn');
+  const errorEl = document.getElementById('nicknameError');
+  btn.disabled = true;
+  try {
+    const res = await authFetch('/api/auth/nickname', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname: document.getElementById('nicknameInput').value }),
+    });
+    const data = await res.json();
+    if (!res.ok) { errorEl.textContent = data.message; errorEl.style.display = 'block'; return; }
+    if (currentUser) currentUser.nickname = data.nickname;
+    renderMyNickname();
+    nicknameOverlay.classList.remove('show');
+    showToast(data.message);
+    if (lobbyWs) { const keep = lobbyWanted; lobbyDisconnect(); if (keep && currentTab === 'lobby') lobbyConnect(); } // 광장에도 새 이름으로
+  } catch (err) {
+    errorEl.textContent = '서버에 연결할 수 없습니다.'; errorEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 const SETTINGS_DOT_KEY = 'boxGameSettingsDotSeenAt';
 // 설정 단추의 빨간 점 = 손님 계정 저장 알림(열어 보면 7일 숨김) 또는 오늘 받을 출석 보상
 let guestDotOn = false;
@@ -4759,7 +4886,9 @@ function autoShowAttendance(a){
     if (shown || (cachedAttendance && cachedAttendance.claimedToday)) { attendAutoPending = false; return; }
     if (gameScreen.classList.contains('hidden')) { attendAutoPending = false; return; } // 홈이 아니면 다음 상태 갱신 때
     const busy = document.querySelector('.info-overlay.show, #awayOverlay.show, #seasonOverlay.show, #mythicPopup.show, #guideLayer:not(.hidden)');
-    if (busy) { setTimeout(tryShow, 800); return; }
+    // 상자를 두드리는 중에는 띄우지 않음 (두드리던 손가락이 창을 누르게 됨). 4초 쉬면 그때
+    const tapping = Date.now() - lastChestTapAt < 4000;
+    if (busy || tapping) { setTimeout(tryShow, 800); return; }
     try { localStorage.setItem(ATTEND_AUTO_KEY, key); } catch (e) { /* 무시 */ }
     attendAutoPending = false;
     openAttendance();

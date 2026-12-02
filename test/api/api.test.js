@@ -406,3 +406,38 @@ test('수집모드: 같은 신화 2개째부터는 정산 때 저절로 조각�
   assert.equal(a.status, 200, JSON.stringify(a.data));
   assert.match(a.data.message, /★1/);
 });
+
+test('초보 미션: 조건을 채우면 보상 상자를 바로 열고 다음 단계로, 못 채우면 거절', async () => {
+  const u = await newUser();
+  let s = await api('GET', '/box/status', u.token);
+  assert.equal(s.data.starter.step, 1);
+  assert.equal(s.data.starter.claimable, false);
+  assert.equal((await api('POST', '/box/starter', u.token)).status, 400);
+  await setClaim(u.id, 'record', `lifetime_stats = '{"boxes": 10}'::jsonb`);
+  const r = await api('POST', '/box/starter', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.quantity, 10);
+  assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 10);
+  assert.equal(r.data.starter.step, 2);
+  assert.equal((await claim(u.id, 'record')).starter_step, 1);
+  // 2단계(합성) 조건 안 채움 → 거절, 다 끝나면 null
+  assert.equal((await api('POST', '/box/starter', u.token)).status, 400);
+  await setClaim(u.id, 'record', 'starter_step = 5');
+  s = await api('GET', '/box/status', u.token);
+  assert.equal(s.data.starter, null);
+});
+
+test('닉네임 바꾸기: 검사 통과하면 바뀌고, 하루 한 번만', async () => {
+  const u = await newUser();
+  assert.equal((await api('POST', '/auth/nickname', u.token, { nickname: 'a' })).status, 400, '너무 짧음');
+  assert.equal((await api('POST', '/auth/nickname', u.token, { nickname: '<b>' })).status, 400, '특수문자');
+  const r = await api('POST', '/auth/nickname', u.token, { nickname: '새이름 테스트' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await api('GET', '/auth/me', u.token)).data.user.nickname, '새이름 테스트');
+  const again = await api('POST', '/auth/nickname', u.token, { nickname: '또다른이름' });
+  assert.equal(again.status, 400);
+  assert.match(again.data.message, /하루에 한 번/);
+  // 손님도 가능
+  const g = await api('POST', '/auth/guest', null, {});
+  assert.equal((await api('POST', '/auth/nickname', g.data.token, { nickname: '손님새이름' })).status, 200);
+});
