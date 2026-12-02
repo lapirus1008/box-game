@@ -101,6 +101,41 @@ const {
 } = require('../game/logic');
 const store = require('../game/store');
 const { starterState } = require('../game/starter');
+const { eventResponse } = require('../game/events');
+const tapGuard = require('../game/tapguard');
+
+// 매크로로 감지된 뒤 HOLD_MS가 지났으면: 감지 시점으로 되돌리고 경고 (game/tapguard.js)
+// 장부(감지 뒤 두드리기로 얻은 것)만큼 아이템·누적 상자 수를 빼고, 천장·게이지는 감지 때 값으로
+async function rollbackTapGuard(client, userId, mode, save) {
+  const guard = save.claim.tap_guard || {};
+  if (!tapGuard.due(guard, save.now)) return null;
+  const ledger = guard.ledger || { items: {}, boxes: 0 };
+  const minus = {};
+  for (const [key, n] of Object.entries(ledger.items || {})) {
+    const take = Math.min(n, save.owned[key] || 0);
+    if (take > 0) { minus[key] = -take; save.owned[key] -= take; }
+  }
+  if (Object.keys(minus).length) await store.addItems(client, userId, mode, minus);
+  if (ledger.boxes) await store.saveStats(client, userId, mode, save.claim, { boxes: -ledger.boxes });
+  // 감지 뒤 처음 얻은 신화는 도감에서도 뺌 (수집모드)
+  const mythicKeys = Object.keys(ledger.items || {}).filter(k => TREASURE_BY_KEY.get(k)?.rarity === 'mythic');
+  if (mode === MODES.COLLECTION && mythicKeys.length) {
+    await client.query(
+      `DELETE FROM user_discoveries WHERE user_id = $1 AND mode = 'collection' AND item_key = ANY($2::text[])
+         AND first_discovered_at >= ($3::timestamptz)::timestamp`,
+      [userId, mythicKeys, new Date(guard.flaggedAt)]);
+  }
+  const warns = (guard.warns || 0) + 1;
+  const fields = { tap_guard: JSON.stringify({ warns, lastWarnAt: save.now.getTime() }), tap_progress: 0 };
+  if (Number.isFinite(ledger.pityBefore)) fields.mythic_pity = ledger.pityBefore;
+  await store.updateClaim(client, userId, mode, fields);
+  Object.assign(save.claim, { tap_guard: { warns }, tap_progress: 0 }, Number.isFinite(ledger.pityBefore) ? { mythic_pity: ledger.pityBefore } : {});
+  const minutes = Math.max(1, Math.round((save.now.getTime() - guard.flaggedAt) / 60000));
+  console.warn(`[TAPGUARD] user=${userId} mode=${mode} reason=${guard.reason} 되돌림 상자 ${ledger.boxes}개 · ${minutes}분 · 경고 ${warns}회`);
+  return { boxes: ledger.boxes || 0, minutes, warns, reason: guard.reason };
+}
+// 두드리기 피버 주간 이벤트면 게이지가 2배 빨리
+const tapsPerBoxOf = (save) => (save.claim.active_event === 'tapFever' ? Math.round(TAPS_PER_BOX / 2) : TAPS_PER_BOX);
 // 돌아온 선물: 이만큼 쉬었다 오면 상자를 열어 줌
 const COMEBACK_MIN_MS = 2 * 24 * 60 * 60 * 1000;
 const COMEBACK_BOXES = 30;
@@ -402,7 +437,8 @@ function incomeResponse(save) {
 // -------------------------------
 // 도감 40종 마일스톤: 등장 간격 ×0.75
 function randomGoldenGap(save) {
-  const factor = save && save.milestones ? save.milestones.goldenGapFactor : 1;
+  const factor = (save && save.milestones ? save.milestones.goldenGapFactor : 1)
+    * (save && save.claim && save.claim.active_event === 'goldenFest' ? 0.5 : 1); // 황금 상자 축제: 2배 자주
   return Math.round((GOLDEN_BOX_MIN_GAP_MS + Math.random() * (GOLDEN_BOX_MAX_GAP_MS - GOLDEN_BOX_MIN_GAP_MS)) * factor);
 }
 
@@ -967,6 +1003,12 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
 
   return withSave(userId, async (client, mode, save) => {
     const now = save.now;
+    // 매크로로 감지돼 기다리던 것이 있으면 먼저 되돌리고 경고 (이번 묶음은 세지 않음)
+    const tapWarning = await rollbackTapGuard(client, userId, mode, save);
+    if (tapWarning) {
+      return { mode, accepted: 0, quantity: 0, tapProgress: 0, tapsPerBox: tapsPerBoxOf(save), obtained: [], tapWarning,
+        totalTreasure: save.claim.total_treasure, ...chargeResponse(save.chargeInfo) };
+    }
     // 쌓인 상자는 두드린 만큼 바로 엽니다 (어차피 쌓인 것이라 속도 제한 없음, "모두 열기"와 같음)
     const charges = save.chargeInfo.charges;
     const fromStock = Math.min(requested, charges);
@@ -978,17 +1020,23 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
     const progressTaps = Math.min(requested - fromStock, TAP_MAX_PER_REQUEST, Math.floor((now.getTime() - usedUntil) / msPerTap));
     const allowed = fromStock + progressTaps;
     const progressTotal = (Number(save.claim.tap_progress) || 0) + progressTaps;
-    const fromTaps = Math.floor(progressTotal / TAPS_PER_BOX);
-    const tapProgress = progressTotal % TAPS_PER_BOX;
+    const perBox = tapsPerBoxOf(save);
+    const fromTaps = Math.floor(progressTotal / perBox);
+    const tapProgress = progressTotal % perBox;
     const quantity = fromStock + fromTaps;
 
     const fields = { tap_progress: tapProgress, last_tap_at: new Date(usedUntil + progressTaps * msPerTap) };
+    // 매크로 감지: 이번 묶음의 간격을 보고, 감지됐으면 얻은 것을 장부에 적어 둠 (바로 막지 않음)
+    let guard = tapGuard.observe(save.claim.tap_guard || {}, { taps: requested, iv: req.body.iv }, now,
+      { pity: save.claim.mythic_pity, progress: Number(save.claim.tap_progress) || 0 });
     let rolled = null;
     if (quantity > 0) {
       rolled = rollBoxes(save.claim.mythic_pity, quantity, store.rollContextOf(save));
       fields.box_charges = charges - fromStock;
       fields.mythic_pity = rolled.pity;
     }
+    if (rolled) guard = tapGuard.record(guard, rolled.counts, quantity);
+    fields.tap_guard = JSON.stringify(guard);
     await store.updateClaim(client, userId, mode, fields);
     if (rolled) {
       await store.addItems(client, userId, mode, rolled.counts);
@@ -1001,7 +1049,7 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
       accepted: allowed,
       quantity,
       tapProgress,
-      tapsPerBox: TAPS_PER_BOX,
+      tapsPerBox: perBox,
       tapRate: TAP_MAX_PER_SEC,
       tapBurst: TAP_BURST,
       ...pityResponse(save, rolled ? rolled.pity : save.claim.mythic_pity, rolled ? rolled.pityTriggered : false),
@@ -1247,6 +1295,8 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
     schedulePushFull(userId, save);
     const attendanceRow = await client.query('SELECT attendance FROM users WHERE id = $1', [userId]);
 
+    // 매크로로 감지돼 기다리던 것이 있으면 되돌리고 경고 (두드리기를 멈춘 뒤에도)
+    const tapWarning = await rollbackTapGuard(client, userId, mode, save);
     // 오래(2일 이상) 쉬었다 오면 "돌아온 선물": 상자 COMEBACK_BOXES개를 바로 열어 줌 (상태를 처음 받을 때 한 번)
     let comeback = null;
     if (save.previousActiveAt && save.now - save.previousActiveAt >= COMEBACK_MIN_MS) {
@@ -1276,7 +1326,8 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       seasonBest: isRecordMode ? await findMyRank(client, userId, save.season) : null,
       ...chargeResponse(save.chargeInfo),
       tapProgress: Number(save.claim.tap_progress) || 0,
-      tapsPerBox: TAPS_PER_BOX,
+      tapsPerBox: tapsPerBoxOf(save),
+      event: eventResponse(save.now),
       tapRate: TAP_MAX_PER_SEC,
       tapBurst: TAP_BURST,
       starter: starterState(save.claim),
@@ -1297,6 +1348,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       ...autoEventResponse(save),
       awaySummary: awaySummary(save),
       comeback,
+      tapWarning,
     };
   });
 }));

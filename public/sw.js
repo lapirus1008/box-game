@@ -4,7 +4,7 @@
 // - 화면 파일(html/js/css)은 "네트워크 먼저": 새로 배포하면 바로 반영되고, 오프라인일 때만 저장본을 씁니다.
 // - 아이콘 이미지·글꼴은 잘 바뀌지 않으므로 "저장본 먼저"로 빠르게 보여줍니다.
 // CACHE_VERSION은 scripts/bump-version.js가 화면 버전과 같게 바꿉니다. AI 그림(art/)은 주소에 내용 해시가 붙어 저장본 먼저 써도 안전합니다.
-const CACHE_VERSION = '20261202zb';
+const CACHE_VERSION = '20261202zd';
 const CACHE_NAME = `box-game-${CACHE_VERSION}`;
 // 그림·글꼴은 배포마다 다시 받지 않도록 따로 보관 (그림 주소엔 내용 해시가 있어 바뀌면 새 주소가 됨)
 // 예전 SVG 아이콘(icons/)을 같은 이름으로 다시 만들었다면 이 값을 올리십시오.

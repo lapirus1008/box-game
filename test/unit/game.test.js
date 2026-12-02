@@ -172,3 +172,34 @@ test('첫 신화 천장: 신화를 한 번도 못 얻었으면 150개 안에 확
   const { counts } = rollBoxes(0, FIRST_MYTHIC_PITY_LIMIT, makeRollContext({ pityLimit: FIRST_MYTHIC_PITY_LIMIT }));
   assert.ok(Object.keys(counts).some(k => TREASURE_BY_KEY.get(k).rarity === 'mythic'), '150개 안에 신화가 있어야 함');
 });
+
+test('주간 이벤트: 금요일 오후 6시 ~ 월요일 0시(한국 시간)에만 열리고, 효과가 능력치에 반영', () => {
+  const { eventWindow, activeEventKey } = require('../../game/events');
+  const { getClaimStats } = require('../../game/logic');
+  assert.equal(activeEventKey(new Date('2026-12-04T08:59:00Z')), null);          // 금 17:59
+  assert.ok(activeEventKey(new Date('2026-12-04T09:00:00Z')));                    // 금 18:00
+  assert.ok(activeEventKey(new Date('2026-12-06T14:59:00Z')));                    // 일 23:59
+  assert.equal(activeEventKey(new Date('2026-12-06T15:00:00Z')), null);           // 월 00:00
+  assert.notEqual(eventWindow(new Date('2026-12-04T10:00:00Z')).event.key, eventWindow(new Date('2026-12-11T10:00:00Z')).event.key, '주마다 바뀜');
+  const base = { upgrade_capacity: 0, upgrade_charge_speed: 0, upgrade_luck: 0, prestige_perks: {}, lifetime_stats: { mythic: 1 } };
+  assert.equal(getClaimStats({ ...base, active_event: 'mythicHunt' }, {}).mythicRateX, 2);
+  assert.equal(getClaimStats({ ...base, active_event: null }, {}).mythicRateX, 1);
+  assert.equal(getClaimStats({ ...base, active_event: 'goldenFest' }, {}).goldenBonusPercent, 100);
+});
+
+test('매크로 감지: 기계처럼 일정한 간격만 잡고, 사람처럼 흔들리는 간격은 통과', () => {
+  const tg = require('../../game/tapguard');
+  const now = new Date();
+  let g = {};
+  for (let i = 0; i < 10; i++) g = tg.observe(g, { taps: 10, iv: { n: 9, mean: 150, sd: 28 } }, now, { pity: 0, progress: 0 });
+  assert.ok(!g.flaggedAt, '사람 손 (표준편차 28ms)');
+  g = {};
+  for (let i = 0; i < 4; i++) g = tg.observe(g, { taps: 10, iv: { n: 9, mean: 100, sd: 1.2 } }, now, { pity: 7, progress: 3 });
+  assert.ok(g.flaggedAt, '기계 간격 (표준편차 1ms)');
+  assert.equal(g.reason, 'robot');
+  assert.equal(g.ledger.pityBefore, 7);
+  g = tg.record(g, { rusty_coin: 2 }, 2);
+  assert.equal(g.ledger.boxes, 2);
+  assert.equal(tg.due(g, now), false);
+  assert.equal(tg.due(g, new Date(now.getTime() + tg.HOLD_MS)), true);
+});

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202zb">
+<link rel="stylesheet" href="style.css?v=20261202zd">
 </head>
 <body>
 
@@ -45,6 +45,7 @@
 <div id="mythicInfoOverlay" class="info-overlay">
   <div class="away-card home-sheet">
     <p class="away-eyebrow">🔮 오늘의 신화</p>
+    <p class="event-next" id="eventNext"></p>
     <!-- 시즌 + 오늘의 규칙 + 오늘의 신화 10종 (누르면 수집모드는 도감, 기록모드는 가방) -->
     <button class="season-banner hidden" id="seasonBanner">
       <span class="season-banner-top">
@@ -173,6 +174,7 @@
       <button class="settings-item" id="fxVibrateBtn" aria-pressed="true">📲 진동<small id="fxVibrateState">켜짐 · 높은 등급을 얻을 때 진동</small></button>
       <button class="settings-item" id="openGuideBtn">📘 게임 가이드<small>처음 하는 분을 위한 화면 안내 다시 보기</small></button>
       <button class="settings-item install-item hidden" id="installAppBtn">📲 앱으로 설치<small>홈 화면 아이콘 · 전체 화면 실행</small></button>
+      <button class="settings-item" id="inviteBtn">🎁 친구 초대<small>테스터 가입 링크 두 개를 친구에게 보내기</small></button>
       <button class="settings-item" id="openFeedbackBtn">💬 의견 보내기<small>불편한 점·버그·바라는 점을 운영자에게 바로 보내기</small></button>
       <button class="settings-item record-only" id="resetRunBtn">🔄 초심으로 돌아가기<small>이번 판을 처음부터 다시 시작</small></button>
       <p class="settings-group">채팅</p>
@@ -354,6 +356,19 @@
     <small class="field-hint" id="feedbackCount">0 / 1000</small>
     <button class="btn-primary" id="feedbackSendBtn">보내기</button>
     <button id="feedbackCloseBtn">닫기</button>
+  </div>
+</div>
+
+<!-- 광장 스킬 배우기 (routes/skills.js, game/lobbyskills.js) -->
+<div id="skillTreeOverlay" class="info-overlay">
+  <div class="away-card skill-tree-card">
+    <p class="away-eyebrow">✨ 광장 스킬</p>
+    <p class="skill-points" id="skillPoints"></p>
+    <div class="skill-tree" id="skillTree"></div>
+    <button class="btn-secondary" id="skillBuyBtn"></button>
+    <p class="skill-tree-note">스킬 포인트 = 기본 1 + 초월 횟수 + 신화 조각으로 산 포인트.<br>배운 스킬은 언제든 무료로 되돌릴 수 있습니다.</p>
+    <button class="link-btn" id="skillResetBtn" style="margin:0 auto 10px; display:block; font-size:12px;">스킬 모두 되돌리기</button>
+    <button id="skillTreeCloseBtn">닫기</button>
   </div>
 </div>
 
@@ -557,6 +572,9 @@
       <span class="sealed-text"><strong>신화 상자 <span id="sealedCount">0</span>개</strong><small id="sealedSince">자리 비운 사이 도착</small></span>
       <span class="sealed-cta">열기</span>
     </button>
+
+    <!-- 주간 이벤트 (주말 금 18시 ~ 월 0시, game/events.js): 열려 있을 때만. 누르면 설명 -->
+    <button class="event-bar hidden" id="eventBar"><span class="ev-tag">주말 이벤트</span><span class="ev-name" id="eventName"></span><span class="ev-time" id="eventTime"></span></button>
 
     <!-- 초보 미션: 다음에 할 일 한 줄 (다 끝나면 사라짐). 누르면 보상 받기 / 어디서 하는지 안내 -->
     <button class="starter-bar hidden" id="starterBar">
@@ -778,6 +796,7 @@
         <div class="lobby-head">
           <span id="lobbyStatus">연결 중...</span>
           <button class="lobby-icon-btn" id="lobbyHelpBtn" aria-label="광장 도움말">?</button>
+          <button class="lobby-rooms-btn" id="lobbySkillTreeBtn">스킬</button>
           <button class="lobby-rooms-btn hidden" id="lobbyRoomsBtn" aria-expanded="false">🚪 방 목록</button>
         </div>
         <div class="lobby-perks hidden" id="lobbyPerks"></div>
@@ -788,10 +807,8 @@
         </div>
       </div>
 
-      <!-- 레이드 중에만: 스킬 "강타" (두드리는 피해의 6배, 12초마다) -->
-      <button class="lobby-skill-btn hidden" id="lobbySkillBtn" aria-label="강타">
-        <span class="lsb-name">강타</span><span class="lsb-sub">×6</span><span class="lsb-cd" id="lobbySkillCd"></span>
-      </button>
+      <!-- 레이드 중에만: 배운 스킬 버튼 (강타 · 회오리 · 얼음 결박, game/lobbyskills.js) -->
+      <div class="lobby-skills hidden" id="lobbySkills"></div>
 
       <!-- 아래쪽 층: 채팅 (▾ 접기 / ▴ 펼치기) -->
       <div class="lobby-chat" id="lobbyChat">
@@ -840,11 +857,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202zb"></script>
-<script src="profanity.js?v=20261202zb"></script>
-<script src="fx.js?v=20261202zb"></script>
-<script src="icons.js?v=20261202zb"></script>
-<script src="app.js?v=20261202zb"></script>
+<script src="art/manifest.js?v=20261202zd"></script>
+<script src="profanity.js?v=20261202zd"></script>
+<script src="fx.js?v=20261202zd"></script>
+<script src="icons.js?v=20261202zd"></script>
+<script src="app.js?v=20261202zd"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

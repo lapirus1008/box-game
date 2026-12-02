@@ -34,6 +34,7 @@ const { getItemStars, getClaimStats, getPerkLevel, rollBoxes, craftCascade, make
 const { MYTHICS } = require('./mythics');
 const { getSeason, getDay, getRotation } = require('./season');
 const { enhanceLevel, transcendEffects } = require('./transcend');
+const { activeEventKey } = require('./events');
 
 // box_claims에서 게임 진행에 필요한 컬럼 전체
 const CLAIM_COLUMNS = [
@@ -48,7 +49,7 @@ const CLAIM_COLUMNS = [
   'mythic_shards', 'mythic_awaken', 'daily_missions',
   'skill_cooldowns', 'skill_buffs',
   'box_enhance',
-  'tap_progress', 'last_tap_at', 'starter_step',
+  'tap_progress', 'last_tap_at', 'starter_step', 'tap_guard',
 ];
 const MYTHIC_KEYS = MYTHICS.map(m => m.key);
 
@@ -247,6 +248,7 @@ function rollContextOf(save) {
   }
   return makeRollContext({
     luckPercent: save.stats.luckPercent,
+    mythicX: save.stats.mythicRateX || 1,
     pityLimit: save.stats.pityLimit,
     rotation: save.rotation,
     have,
@@ -329,6 +331,8 @@ async function settle(client, userId, mode) {
   // 신화 도감은 수집모드에서만 씁니다. (천장이 도감에 없는 신화를 먼저 주는 데 사용)
   const codex = mode === MODES.COLLECTION ? await getCodexKeys(client, userId) : new Set();
   claim.season_rule = getDailyRule(day);
+  // 주간 이벤트 (game/events.js): 능력치 계산용으로 붙여 둠 (DB 컬럼 아님)
+  claim.active_event = activeEventKey(now);
   // 수집모드: 세트 효과·각성 보너스 (DB 컬럼이 아니라 능력치 계산용으로 붙여 둠)
   claim.collection_bonus = mode === MODES.COLLECTION ? getCollectionBonus(codex, claim.mythic_awaken).effects : null;
   // 수집모드: 상자 강화 단계 + 초월 횟수 보너스 (game/transcend.js)
