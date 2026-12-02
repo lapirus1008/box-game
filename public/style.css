@@ -2855,3 +2855,32 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 @keyframes lmhBob{ 0%,100%{ transform:translate(-50%,0); } 50%{ transform:translate(-50%,-4px); } }
 @keyframes lmhDrag{ 0%{ transform:translateX(-6px); opacity:.5; } 50%{ transform:translateX(6px); opacity:1; } 100%{ transform:translateX(-6px); opacity:.5; } }
 @media (prefers-reduced-motion: reduce){ .lobby-move-hint, .lobby-move-hint .lmh-hand{ animation:none; } }
+
+/* 초보 미션 한 줄 (홈) */
+.starter-bar{ position:relative; overflow:hidden; display:flex; align-items:center; gap:8px; width:100%; margin:0 0 6px; padding:7px 12px;
+  border-radius:10px; background:var(--surface-2); border:1px solid #2C3F6B; color:var(--ink); font-size:12px; font-weight:700; text-align:left; }
+.starter-bar .sb-fill{ position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(227,178,60,.16); transition:width .3s; pointer-events:none; }
+.starter-bar > span{ position:relative; }
+.starter-bar .sb-step{ flex-shrink:0; padding:1px 7px; border-radius:999px; background:rgba(227,178,60,.2); color:var(--gold); font-size:10px; font-weight:800; }
+.starter-bar .sb-text{ flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.starter-bar .sb-cta{ flex-shrink:0; font-size:11px; color:var(--ink-dim); }
+.starter-bar.ready{ border-color:var(--gold); box-shadow:0 0 12px rgba(227,178,60,.35); animation:starterPulse 1.6s ease-in-out infinite; }
+.starter-bar.ready .sb-cta{ color:#1A1305; background:var(--gold); padding:3px 9px; border-radius:999px; font-weight:800; }
+@keyframes starterPulse{ 0%,100%{ box-shadow:0 0 6px rgba(227,178,60,.25); } 50%{ box-shadow:0 0 16px rgba(227,178,60,.55); } }
+@media (prefers-reduced-motion: reduce){ .starter-bar.ready{ animation:none; } }
+/* 광장 레이드 스킬 "강타" (오른쪽, 엄지 닿는 높이) */
+.lobby-skill-btn{ position:absolute; right:12px; top:52%; z-index:25; width:72px; height:72px; padding:0; border-radius:50%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; overflow:hidden;
+  background:radial-gradient(circle at 35% 30%, #ff9a6b, #e2462e 60%, #8f1d12); color:#fff; border:3px solid #ffd36e;
+  box-shadow:0 6px 16px rgba(0,0,0,.5); font-weight:900; touch-action:manipulation; }
+.lobby-skill-btn.hidden{ display:none; }
+.lobby-skill-btn .lsb-name{ font-size:16px; line-height:1.1; text-shadow:0 2px 0 rgba(0,0,0,.35); }
+.lobby-skill-btn .lsb-sub{ font-size:11px; opacity:.9; }
+.lobby-skill-btn::after{ /* 대기시간: 위에서부터 어둡게 덮였다가 줄어듦 */
+  content:''; position:absolute; inset:0; background:rgba(8,12,24,.65); transform-origin:bottom; transform:scaleY(var(--cd, 0)); pointer-events:none; }
+.lobby-skill-btn .lsb-cd{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:1; font-size:22px; }
+.lobby-skill-btn.cooling .lsb-name, .lobby-skill-btn.cooling .lsb-sub{ opacity:.35; }
+.lobby-skill-btn.near{ animation:skillNear 1s ease-in-out infinite; }
+@keyframes skillNear{ 0%,100%{ box-shadow:0 6px 16px rgba(0,0,0,.5), 0 0 0 0 rgba(255,211,110,.7); } 50%{ box-shadow:0 6px 16px rgba(0,0,0,.5), 0 0 0 8px rgba(255,211,110,0); } }
+.dmg-float.skill{ font-size:28px; color:#fff; text-shadow:0 2px 0 #b3001b, 0 0 12px #ff6b3d, 0 0 22px #ffd36e; }
+@media (prefers-reduced-motion: reduce){ .lobby-skill-btn.near{ animation:none; } }

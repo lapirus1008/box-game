@@ -100,6 +100,7 @@ const {
   getPrestigePointsForRun,
 } = require('../game/logic');
 const store = require('../game/store');
+const { starterState } = require('../game/starter');
 const { MYTHICS } = require('../game/mythics');
 const collection = require('../game/collection');
 const skills = require('../game/skills');
@@ -1010,6 +1011,34 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
 }));
 
 // -------------------------------
+// 초보 미션 보상 받기: POST /api/box/starter (game/starter.js)
+// 지금 단계 조건을 채웠으면 상자 N개를 그 자리에서 열어 주고 다음 단계로
+// -------------------------------
+router.post('/starter', handle('서버 오류로 보상을 받지 못했습니다.', async (req) => {
+  const userId = req.user.userId;
+  return withSave(userId, async (client, mode, save) => {
+    const state = starterState(save.claim);
+    if (!state) throw new HttpError(400, '초보 미션을 모두 마쳤습니다.');
+    if (!state.claimable) throw new HttpError(400, `아직 조건을 채우지 못했습니다. (${state.text} ${state.progress}/${state.goal})`);
+    const quantity = state.rewardBoxes;
+    const { counts, pity, pityTriggered } = rollBoxes(save.claim.mythic_pity, quantity, store.rollContextOf(save));
+    await store.updateClaim(client, userId, mode, { starter_step: state.step, mythic_pity: pity });
+    await store.addItems(client, userId, mode, counts);
+    await store.saveStats(client, userId, mode, save.claim, store.boxStatDeltas(quantity, counts));
+    save.claim.starter_step = state.step;
+    return {
+      message: `초보 미션 ${state.step}단계 완료! 상자 ${quantity}개를 열었습니다.`,
+      mode,
+      quantity,
+      obtained: toObtainedList(counts),
+      ...pityResponse(save, pity, pityTriggered),
+      totalTreasure: save.claim.total_treasure,
+      starter: starterState(save.claim),
+    };
+  });
+}));
+
+// -------------------------------
 // 쌓인 상자 모두 열기: POST /api/box/open-all (상자를 누르면 충전된 만큼 한 번에 엽니다)
 // -------------------------------
 router.post('/open-all', handle('서버 오류로 상자를 열지 못했습니다.', async (req) => {
@@ -1237,6 +1266,7 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       tapsPerBox: TAPS_PER_BOX,
       tapRate: TAP_MAX_PER_SEC,
       tapBurst: TAP_BURST,
+      starter: starterState(save.claim),
       chargeIntervalMs: save.stats.chargeIntervalMs,
       totalTreasure: claim.total_treasure,
       mythicPity: claim.mythic_pity,

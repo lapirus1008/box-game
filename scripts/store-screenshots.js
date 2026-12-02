@@ -41,6 +41,7 @@ async function main() {
     localStorage.setItem('boxGameToken', t);
     localStorage.setItem('attendAutoShown', 'x');
     localStorage.setItem('boxGameEmailNudgeHiddenUntil', String(Date.now() + 1e10));
+    localStorage.setItem('boxGameLobbyMoveHint', '1');
     const W = window.WebSocket;
     window.WebSocket = function (u, p) { return new W(u.replace('wss://box-game-6y1g.onrender.com', 'ws://localhost:3911'), p); };
     window.WebSocket.prototype = W.prototype; Object.assign(window.WebSocket, { OPEN: 1, CLOSED: 3, CONNECTING: 0, CLOSING: 2 });
