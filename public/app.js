@@ -1382,7 +1382,9 @@ function renderTapGauge(){
     fill.style.width = `${(cachedTapProgress / cachedTapsPerBox) * 100}%`;
     text.textContent = `두드려서 열기 ${cachedTapProgress} / ${cachedTapsPerBox}`;
   }
-  document.getElementById('openAllBtn').classList.toggle('hidden', stock < 2);
+  const openAllBtn = document.getElementById('openAllBtn');
+  openAllBtn.classList.toggle('hidden', stock < 2);
+  if (stock >= 2) openAllBtn.textContent = `${formatGold(stock)}개 모두 열기`;
 }
 
 // 쌓인 상자 모두 열기 (오래 비웠다 오면 상자가 많이 쌓여 있을 때)
