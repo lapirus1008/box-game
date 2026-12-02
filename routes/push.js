@@ -14,7 +14,7 @@ router.use(verifyToken);
 
 function cleanPrefs(p) {
   const o = p && typeof p === 'object' ? p : {};
-  return { storage: o.storage !== false, charges: o.charges !== false, raid: o.raid !== false };
+  return { storage: o.storage !== false, charges: o.charges !== false, raid: o.raid !== false, daily: o.daily !== false };
 }
 
 router.get('/key', handle('알림 설정을 불러오지 못했습니다.', async () => ({ publicKey: await push.publicKey() })));
