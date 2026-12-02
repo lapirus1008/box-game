@@ -4291,7 +4291,29 @@ function openUserAction(target){
     : '🚩 사용자 신고하기<small>부적절한 행동을 운영자에게 알리기</small>';
   // 광장 밖(방명록)에서는 글마다 신고 버튼이 따로 있어서 차단만 보여줍니다
   document.getElementById('userActionReportBtn').classList.toggle('hidden', target.source !== 'lobby');
+  const historyEl = document.getElementById('userActionHistory');
+  historyEl.classList.add('hidden');
+  historyEl.innerHTML = '';
   userActionOverlay.classList.add('show');
+  loadUserProfile(target.id);
+}
+// 다른 사람 프로필: 이전 닉네임 기록 (바꾼 적이 있을 때만 보임)
+async function loadUserProfile(id){
+  try {
+    const res = await authFetch(`/api/social/profile/${id}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!userActionTarget || userActionTarget.id !== id) return; // 그새 다른 사람을 눌렀으면 무시
+    document.getElementById('userActionName').textContent = data.nickname; // 지금 이름으로
+    const list = data.nicknameHistory || [];
+    const el = document.getElementById('userActionHistory');
+    if (!list.length) return;
+    el.innerHTML = `<p class="uah-title">이전 닉네임</p>` + list.map(h => {
+      const d = new Date(h.at);
+      return `<div class="uah-row"><span>${escapeHtml(h.from)} → ${escapeHtml(h.to)}</span><small>${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}</small></div>`;
+    }).join('');
+    el.classList.remove('hidden');
+  } catch (e) { /* 못 불러오면 기록 없이 */ }
 }
 document.getElementById('userActionCloseBtn').addEventListener('click', () => userActionOverlay.classList.remove('show'));
 document.getElementById('userActionReportBtn').addEventListener('click', () => {

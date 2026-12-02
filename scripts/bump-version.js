@@ -39,9 +39,12 @@ if (process.argv.includes('--check')) {
 // 한국 시간 기준 날짜
 const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
 const { fromIndex } = current();
-const usedToday = fromIndex.filter(v => v.startsWith(today)).map(v => v.slice(8)).sort();
+const usedToday = fromIndex.filter(v => v.startsWith(today)).map(v => v.slice(8)).sort((a, b) => a.length - b.length || a.localeCompare(b));
 const lastLetter = usedToday.length ? usedToday[usedToday.length - 1] : '';
-const nextLetter = lastLetter ? String.fromCharCode(lastLetter.charCodeAt(lastLetter.length - 1) + 1) : 'a';
+// a → b … → z → za → zb … (하루 26번이 넘어도 알파벳만, 글자 순서대로 커지게)
+const nextLetter = !lastLetter ? 'a'
+  : lastLetter.endsWith('z') ? `${lastLetter}a`
+  : lastLetter.slice(0, -1) + String.fromCharCode(lastLetter.charCodeAt(lastLetter.length - 1) + 1);
 const version = `${today}${nextLetter}`;
 
 let index = fs.readFileSync(files.index, 'utf8');

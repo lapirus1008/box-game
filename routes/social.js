@@ -3,6 +3,7 @@
 //   GET    /api/social/blocks          내 차단 목록 [{ id, nickname }]
 //   POST   /api/social/block { userId } 차단
 //   DELETE /api/social/block/:id       차단 해제
+//   GET    /api/social/profile/:id     다른 사람 프로필: 닉네임 · 이전 닉네임 기록(최근 5개)
 // (광장 채팅 신고는 실시간 연결로 받습니다: lib/lobby.js)
 
 const express = require('express');
@@ -19,6 +20,19 @@ function parseUserId(raw) {
   const id = Number(raw);
   return Number.isInteger(id) && id >= 1 && id <= MAX_INT ? id : null;
 }
+
+router.get('/profile/:id', handle('프로필을 불러오지 못했습니다.', async (req) => {
+  const id = parseUserId(req.params.id);
+  if (!id) throw new HttpError(400, '올바르지 않은 사용자입니다.');
+  const user = await db.query('SELECT id, nickname, transcend_count FROM users WHERE id = $1', [id]);
+  if (user.rows.length === 0) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+  const history = await db.query(
+    'SELECT old_nickname, new_nickname, changed_at FROM nickname_history WHERE user_id = $1 ORDER BY changed_at DESC LIMIT 5', [id]);
+  return {
+    id, nickname: user.rows[0].nickname, transcend: user.rows[0].transcend_count || 0,
+    nicknameHistory: history.rows.map(r => ({ from: r.old_nickname, to: r.new_nickname, at: r.changed_at })),
+  };
+}));
 
 router.get('/blocks', handle('차단 목록을 불러오지 못했습니다.', async (req) => {
   const result = await db.query(
