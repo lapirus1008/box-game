@@ -27,7 +27,7 @@ const {
   REBIRTH_GOLD_REQUIRED,
   SPLIT_STEPS,
 } = require('./config');
-const { getCollectionBonus, normalizeMissionState, getMilestones } = require('./collection');
+const { getCollectionBonus, normalizeMissionState, getMilestones, getDismantlable } = require('./collection');
 // 이 간격 안에 다시 동기화했으면 "접속 중"으로 봅니다 (화면은 15초마다 동기화)
 const ONLINE_MISSION_GAP_MS = 2 * 60 * 1000;
 const { getItemStars, getClaimStats, getPerkLevel, rollBoxes, craftCascade, makeRollContext, getDailyRule } = require('./logic');
@@ -442,6 +442,16 @@ async function settle(client, userId, mode) {
     }
   }
 
+  // 수집모드: 같은 신화 2개째부터는 저절로 신화 조각이 됩니다 (효과는 1개분만이라 각성 재료로)
+  let autoDismantled = null;
+  if (mode === MODES.COLLECTION) {
+    const d = getDismantlable(owned);
+    if (d.count > 0) {
+      applyDeltas(Object.fromEntries(d.list.map(x => [x.key, -x.count])));
+      autoDismantled = { count: d.count, shards: d.shards };
+    }
+  }
+
   // 접속 중(직전 동기화가 2분 이내)에 일어난 자동 합성은 오늘의 미션 '직접 합성'에도 셉니다.
   // 오래 비웠다가 돌아와서 한꺼번에 정산된 자동 합성은 세지 않습니다.
   let missionState = null;
@@ -463,6 +473,10 @@ async function settle(client, userId, mode) {
       if (milestones.dailyAutoOpenMs) autoOpenRemainingMs = Math.min(stats.storageMs, autoOpenRemainingMs + milestones.dailyAutoOpenMs);
       if (milestones.dailyShards) shardsAfterGrant = (Number(claim.mythic_shards) || 0) + milestones.dailyShards;
     }
+  }
+
+  if (autoDismantled) {
+    shardsAfterGrant = (shardsAfterGrant !== null ? shardsAfterGrant : (Number(claim.mythic_shards) || 0)) + autoDismantled.shards;
   }
 
   await addItems(client, userId, mode, itemDeltas);
@@ -526,6 +540,7 @@ async function settle(client, userId, mode) {
     storageCapped,
     autoOpened,
     autoCrafted,
+    autoDismantled,
     dailyGrant,
     milestones,
     // 아이템이 바뀌었을 수 있으니 수입은 정산 후 보유 기준으로 다시 계산해서 돌려줍니다.

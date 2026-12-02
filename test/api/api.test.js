@@ -385,3 +385,24 @@ test('자동 개봉은 자리를 비웠을 때만: 접속 중이면 충전이 �
   assert.ok(s.data.autoOpened && s.data.autoOpened.count >= 39, JSON.stringify(s.data.autoOpened));
   assert.ok(Number((await claim(u.id, 'record')).auto_open_remaining_ms) <= 3600000 - 590000);
 });
+
+test('수집모드: 같은 신화 2개째부터는 정산 때 저절로 조각이 되고, 각성하면 그 신화 효과가 커짐', async () => {
+  const u = await newUser();
+  await api('POST', '/box/mode', u.token, { mode: 'collection' });
+  await api('GET', '/box/status', u.token);
+  await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'collection', 'frost_crown', 3) ON CONFLICT (user_id, mode, item_key) DO UPDATE SET count = 3", [u.id]);
+  await pool.query("INSERT INTO user_discoveries (user_id, mode, item_key) VALUES ($1, 'collection', 'frost_crown') ON CONFLICT DO NOTHING", [u.id]);
+  const before = Number((await claim(u.id, 'collection')).mythic_shards) || 0;
+  const s = await api('GET', '/box/status', u.token);
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  assert.equal(s.data.autoDismantled && s.data.autoDismantled.count, 2, JSON.stringify(s.data.autoDismantled));
+  const items = await pool.query("SELECT count FROM user_items WHERE user_id = $1 AND mode = 'collection' AND item_key = 'frost_crown'", [u.id]);
+  assert.equal(items.rows[0].count, 1);
+  const after = Number((await claim(u.id, 'collection')).mythic_shards);
+  assert.equal(after, before + s.data.autoDismantled.shards);
+  // 각성 ★1 → 효과 +20%
+  await setClaim(u.id, 'collection', 'mythic_shards = 1000');
+  const a = await api('POST', '/box/awaken', u.token, { key: 'frost_crown' });
+  assert.equal(a.status, 200, JSON.stringify(a.data));
+  assert.match(a.data.message, /★1/);
+});

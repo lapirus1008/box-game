@@ -23,8 +23,10 @@ const MYTHIC_EFFECT_TIERS = {
   autoOpenDiscount: [5, 8, 10, 12],    // 자동 개봉 시간 가격 -%
   chargeSpeed:      [2, 3, 4, 5],      // 충전 속도 +% (충전 시간 단축)
 };
-// 같은 신화는 이 개수까지만 효과가 겹칩니다. (그 이상은 수입만 늘어남)
-const MYTHIC_EFFECT_STACK = 3;
+// 같은 신화는 1개분만 효과가 있습니다. 더 강하게 하려면 각성(수집모드, ★마다 그 신화 효과 +AWAKEN_EFFECT_PERCENT%)
+// 수집모드에서는 2개째부터 정산 때 저절로 신화 조각이 됩니다 (game/store.js settle)
+const MYTHIC_EFFECT_STACK = 1;
+const AWAKEN_EFFECT_PERCENT = 20;
 
 // motif: 아이콘 모양 / effect: 효과 종류 / emoji: 글자로 보여줄 때 쓰는 대표 이모지
 // variants: [key, 이름, 테마(아이콘 색), 설명] × 4
@@ -219,6 +221,7 @@ module.exports = {
   MYTHICS,
   MYTHIC_EFFECT_TIERS,
   MYTHIC_EFFECT_STACK,
+  AWAKEN_EFFECT_PERCENT,
   ROTATION_SIZE,
   ROTATION_COUNT,
 };

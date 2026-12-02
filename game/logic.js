@@ -40,7 +40,7 @@ const {
   SEASON_RULES,
 } = require('./config');
 const { activeSkillBuffs } = require('./skills');
-const { MYTHICS } = require('./mythics');
+const { MYTHICS, AWAKEN_EFFECT_PERCENT } = require('./mythics');
 
 // weight 기반으로 목록 중 하나를 랜덤하게 뽑습니다. (pool 원소는 { treasure, weight })
 function pickWeighted(pool) {
@@ -196,11 +196,11 @@ function toObtainedList(counts, fields = ['name', 'emoji', 'rarity', 'flavor']) 
   });
 }
 
-// 신화 효과 한 줄 설명 (신화 등장 화면용). 예: "희귀 이상 등장률 +5% (1개당 · 3개까지)"
+// 신화 효과 한 줄 설명 (신화 등장 화면용). 예: "희귀 이상 등장률 +5%"
 function describeMythicEffect(item) {
   const effect = ITEM_EFFECTS[item.key];
   if (!effect) return '';
-  return `${describeItemEffect(effect.type, effect.perItem)} (1개당 · ${Math.round(effect.max / effect.perItem)}개까지)`;
+  return describeItemEffect(effect.type, effect.perItem);
 }
 
 // 같은 아이템 보유 개수에 따른 숙련도(★) 개수
@@ -288,15 +288,29 @@ function getItemEffectValue(effect, count) {
   return Math.min(effect.max, count * effect.perItem);
 }
 
+// 신화 각성 ★에 따른 효과 배율 (★마다 +AWAKEN_EFFECT_PERCENT%, ★10까지)
+function awakenMultiplier(awaken, key) {
+  const level = Math.max(0, Math.min(10, Number((awaken || {})[key]) || 0));
+  return 1 + level * AWAKEN_EFFECT_PERCENT / 100;
+}
+// 각성까지 반영한 아이템 하나의 효과 (소수 첫째 자리까지)
+function getAwakenedEffectValue(key, count, awaken) {
+  const effect = ITEM_EFFECTS[key];
+  if (!effect || !(count > 0)) return 0;
+  return Math.round(getItemEffectValue(effect, count) * awakenMultiplier(awaken, key) * 10) / 10;
+}
+
 // 보유 아이템의 고유 효과 합계 (효과 종류별로 더하고, 종류별 최대치까지)
+// awaken: 수집모드 신화 각성 { key: ★ } (기록모드는 없음)
 // { luck, golden, boxDiscount, pity, storageMinutes, incomePercent, upgradeDiscount, autoOpenDiscount, chargeSpeed }
-function getItemEffects(owned = {}) {
+function getItemEffects(owned = {}, awaken = {}) {
   const effects = Object.fromEntries(Object.keys(EFFECT_TYPE_CAPS).map(type => [type, 0]));
   for (const [key, count] of Object.entries(owned)) {
     const effect = ITEM_EFFECTS[key];
     if (!effect || !(count > 0)) continue;
-    effects[effect.type] += getItemEffectValue(effect, count);
+    effects[effect.type] += getAwakenedEffectValue(key, count, awaken);
   }
+  for (const type of Object.keys(effects)) effects[type] = Math.round(effects[type] * 10) / 10;
   for (const type of Object.keys(effects)) effects[type] = Math.min(EFFECT_TYPE_CAPS[type], effects[type]);
   return effects;
 }
@@ -332,7 +346,7 @@ function getDailyRule(day) {
 // box_claims 한 줄(claim)과 보유 아이템(owned)에서 업그레이드·환생 특성·아이템 효과·오늘의 규칙이 반영된 능력치를 계산합니다.
 // claim.season_rule: 오늘의 규칙 (DB 컬럼이 아니라 정산할 때 store.settle 이 넣어줍니다)
 function getClaimStats(claim, owned = {}) {
-  const effects = getItemEffects(owned);
+  const effects = getItemEffects(owned, claim.mythic_awaken);
   // 오늘의 규칙은 아이템 효과 최대치와 별개로 더해집니다.
   const rule = claim.season_rule;
   if (rule) effects[rule.type] += rule.value;
@@ -442,6 +456,8 @@ module.exports = {
   getClaimStats,
   getPerkCost,
   getItemEffects,
+  getAwakenedEffectValue,
+  awakenMultiplier,
   describeItemEffect,
   getBoxPrice,
   getBoxPurchaseCost,

@@ -1793,7 +1793,7 @@ body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum)
 .awaken-name{ margin:0; font-size:16px; font-weight:800; color:var(--ink); }
 .awaken-stars{ margin:4px 0; font-size:18px; color:var(--gold); letter-spacing:1px; }
 .awaken-stars .off{ color:#2C3F6B; }
-.awaken-effect{ margin:0 0 10px; font-size:12px; color:var(--ink-dim); }
+.awaken-effect{ margin:0 0 10px; font-size:12px; color:var(--ink-dim); white-space:pre-line; }
 .awaken-cost{ margin:0 0 12px; font-size:13px; color:#9be7ff; font-weight:700; }
 #awakenBtn{ background:var(--gold); color:#1A1305; }
 #awakenCloseBtn{ display:block; margin:8px auto 0; font-size:12px; }
@@ -2772,3 +2772,6 @@ body.in-game #gameScreen:not(.hidden) > *{ flex-shrink:0; }
 body.in-game > .card{ scrollbar-width:none; }
 body.in-game > .card::-webkit-scrollbar{ display:none; }
 .codex-rule .help-btn{ vertical-align:middle; margin-left:4px; }
+/* 방명록: 신고 · 차단은 오른쪽에 붙여서 한 묶음 */
+.guestbook-meta .gb-actions{ margin-left:auto; display:flex; gap:10px; flex-shrink:0; }
+.guestbook-meta .gb-actions .link-btn{ margin-left:0; }

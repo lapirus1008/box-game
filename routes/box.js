@@ -76,6 +76,7 @@ const {
   getRotationMythics,
   getSeasonDexItems,
   getItemEffectValue,
+  getAwakenedEffectValue,
   EFFECT_TYPE_EMOJI,
   getNextCraftRarity,
   pickRandomFromRarity,
@@ -187,16 +188,20 @@ function activeItemEffects(save) {
     }));
 }
 
-// 아이템 하나의 효과 설명: 1개당 / 지금 / 이 아이템 최대치 (효과가 없으면 null)
-function itemEffectInfo(key, count) {
+// 아이템 하나의 효과 설명: 기본(per) / 지금(각성 포함) / 이 아이템 최대치 (효과가 없으면 null)
+// 신화는 1개분만 효과가 있고, 수집모드 각성 ★마다 +AWAKEN_EFFECT_PERCENT%
+function itemEffectInfo(key, count, awaken = {}) {
   const effect = ITEM_EFFECTS[key];
   if (!effect) return null;
+  const mythic = TREASURE_BY_KEY.get(key)?.rarity === 'mythic';
   return {
     type: effect.type,
     per: describeItemEffect(effect.type, effect.perItem),
-    now: count > 0 ? describeItemEffect(effect.type, getItemEffectValue(effect, count)) : null,
+    now: count > 0 ? describeItemEffect(effect.type, getAwakenedEffectValue(key, count, awaken)) : null,
     max: describeItemEffect(effect.type, effect.max),
     maxCount: Math.round(effect.max / effect.perItem),
+    mythic,
+    awaken: mythic ? Number((awaken || {})[key]) || 0 : 0,
   };
 }
 
@@ -273,6 +278,7 @@ function autoEventResponse(save) {
       ? { count: save.autoOpened.count, obtained: toObtainedList(save.autoOpened.counts), pityTriggered: save.autoOpened.pityTriggered, sealed: save.autoOpened.sealed || 0 }
       : null,
     autoCrafted: save.autoCrafted,
+    autoDismantled: save.autoDismantled || null,
   };
 }
 
@@ -687,13 +693,13 @@ router.post('/transcend', handle('서버 오류로 초월하지 못했습니다.
   return result;
 }));
 
-// 중복 신화 분해: POST /api/box/dismantle — 효과가 겹치는 3개를 넘는 신화를 모두 신화 조각으로
+// 중복 신화 분해: POST /api/box/dismantle — 2개째부터의 신화를 모두 신화 조각으로 (보통은 정산 때 저절로 되어 쓸 일이 거의 없음)
 router.post('/dismantle', handle('서버 오류로 분해하지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   return withSave(userId, async (client, mode, save) => {
     requireCollection(mode);
     const d = collection.getDismantlable(save.owned);
-    if (d.count === 0) throw new HttpError(400, '분해할 중복 신화가 없습니다. (신화는 3개까지 효과가 겹칩니다)');
+    if (d.count === 0) throw new HttpError(400, '분해할 중복 신화가 없습니다. (같은 신화 2개째부터는 저절로 조각이 됩니다)');
     await store.addItems(client, userId, mode, Object.fromEntries(d.list.map(x => [x.key, -x.count])));
     const shards = (save.claim.mythic_shards || 0) + d.shards;
     await store.updateClaim(client, userId, mode, { mythic_shards: shards });
@@ -718,7 +724,9 @@ router.post('/awaken', handle('서버 오류로 각성하지 못했습니다.', 
     awaken[key] = level + 1;
     await store.updateClaim(client, userId, mode, { mythic_awaken: JSON.stringify(awaken), mythic_shards: shards - cost });
     const m = collection.MYTHIC_BY_KEY[key];
-    return { message: `✨ ${m.name} ★${level + 1} 각성! (전체 수입 +${collection.AWAKEN_INCOME_PERCENT}%)`, mode, key, level: level + 1, shards: shards - cost };
+    const effect = ITEM_EFFECTS[key];
+    const nowText = describeItemEffect(effect.type, getAwakenedEffectValue(key, 1, awaken));
+    return { message: `✨ ${m.name} ★${level + 1} 각성! 효과 ${nowText}`, mode, key, level: level + 1, shards: shards - cost };
   });
 }));
 
@@ -1675,7 +1683,7 @@ router.get('/collection', handle('서버 오류가 발생했습니다.', async (
       return {
         locked: locked.has(item.key),
         // 고유 효과: 1개당 효과(per) / 지금 적용 중인 효과(now) / 이 아이템 최대치(max)
-        effect: itemEffectInfo(item.key, count),
+        effect: itemEffectInfo(item.key, count, save.claim.mythic_awaken),
         inSeasonDex: dexKeys.has(item.key),
         tier: item.tier || null,
         key: item.key,
@@ -2036,6 +2044,8 @@ router.get('/codex', handle('서버 오류가 발생했습니다.', async (req) 
       flavor: row ? m.flavor : null,
       // 효과는 아직 못 얻었어도 보여줘서 "무엇을 노릴지" 정할 수 있게 합니다.
       effect: itemEffectInfo(m.key, 0),
+      // 각성까지 반영한 지금 효과 (도감 카드에 표시)
+      effectNow: row ? describeItemEffect(ITEM_EFFECTS[m.key].type, getAwakenedEffectValue(m.key, 1, awaken)) : null,
       obtained: Boolean(row),
       firstObtainedAt: row ? row.first_discovered_at : null,
       awaken: row ? collection.awakenLevel(awaken, m.key) : 0,
@@ -2055,7 +2065,7 @@ router.get('/codex', handle('서버 오류가 발생했습니다.', async (req) 
     shards: claimRow.rows[0] ? claimRow.rows[0].mythic_shards : 0,
     awakenCosts: collection.AWAKEN_COSTS,
     awakenMax: collection.AWAKEN_MAX,
-    awakenIncomePercent: collection.AWAKEN_INCOME_PERCENT,
+    awakenEffectPercent: collection.AWAKEN_EFFECT_PERCENT,
     stars: bonus.stars,
     milestones: collection.getMilestones(found.size).list,
     sets: {

@@ -4,14 +4,14 @@
 // [세트 효과] 신화 도감(영구)을 기준으로 계산합니다.
 //   - 모티프 세트: 같은 모양(예: 나침반)의 신화 4종을 모두 모으면 → 전체 수입 +3%  (25세트)
 //   - 테마 세트: 같은 색 테마(예: 서리)의 신화를 모두 모으면 → 테마마다 다른 보너스  (10세트)
-// [각성] 도감에 있는 신화를 신화 조각으로 ★1~★10까지 올립니다. ★ 하나마다 전체 수입 +1%.
+// [각성] 도감에 있는 신화를 신화 조각으로 ★1~★10까지 올립니다. ★ 하나마다 그 신화의 효과 +20% (★5 = 2배, ★10 = 3배, game/logic.js getItemEffects).
 //        ★6~★10은 도감을 다 채운 뒤에도 조각을 쓸 곳이 있도록 늘린 단계라 비용이 크게 오릅니다.
-// [신화 조각] 효과가 겹치는 개수(3개)를 넘는 중복 신화를 분해해서 얻거나, 일일 미션 보상으로 받습니다.
+// [신화 조각] 같은 신화 2개째부터는 정산 때 저절로 조각이 됩니다(효과는 1개분만이라). 일일 미션 보상으로도 받습니다.
 // [일일 미션] 자동 개봉·자동 합성으로는 채워지지 않는, 직접 해야 하는 행동만 셉니다.
 //
 // 보너스는 아이템 효과 최대치(EFFECT_TYPE_CAPS)와 별개로 더해집니다. (오늘의 규칙과 같은 방식)
 
-const { MYTHICS, MYTHIC_EFFECT_STACK } = require('./mythics');
+const { MYTHICS, MYTHIC_EFFECT_STACK, AWAKEN_EFFECT_PERCENT } = require('./mythics');
 
 const MOTIF_SET_INCOME_PERCENT = 3;
 
@@ -35,7 +35,6 @@ for (const m of MYTHICS) if (!MOTIF_NAMES[m.motif]) MOTIF_NAMES[m.motif] = m.nam
 const AWAKEN_MAX = 10;
 // ★0→1, 1→2, ... 9→10 에 드는 조각 (★6부터는 신화 100종 기준 한 단계에 수만 개가 드는 장기 목표)
 const AWAKEN_COSTS = [10, 20, 40, 80, 150, 300, 500, 800, 1200, 2000];
-const AWAKEN_INCOME_PERCENT = 1;                 // ★ 하나마다 전체 수입 +%
 const DISMANTLE_SHARDS_BY_TIER = { 1: 10, 2: 12, 3: 15, 4: 20 }; // 중복 신화 1개 분해 시 조각
 const CHOICE_BOX_SHARD_PRICE = 200;              // 조각 상점: 신화 선택 상자
 
@@ -66,14 +65,14 @@ function getCollectionBonus(codex, awaken = {}) {
   if (motifComplete > 0) add('incomePercent', motifComplete * MOTIF_SET_INCOME_PERCENT);
   for (const t of themeList) if (t.complete) add(t.bonus.type, t.bonus.value);
 
+  // 각성 ★ 합계 (표시용). 효과는 각 신화의 효과에 붙습니다 (game/logic.js getItemEffects)
   let stars = 0;
   for (const key of Object.keys(awaken || {})) if (MYTHIC_BY_KEY[key] && codex.has(key)) stars += awakenLevel(awaken, key);
-  if (stars > 0) add('incomePercent', stars * AWAKEN_INCOME_PERCENT);
 
   return { effects, motifs: motifList, themes: themeList, motifComplete, themeComplete: themeList.filter(t => t.complete).length, stars };
 }
 
-// 효과가 겹치는 개수(3개)를 넘는 신화 = 분해할 수 있는 중복
+// 2개째부터의 신화 = 분해할(저절로 조각이 될) 중복
 function getDismantlable(owned) {
   const list = [];
   for (const m of MYTHICS) {
@@ -151,7 +150,7 @@ module.exports = {
   THEME_SETS,
   AWAKEN_MAX,
   AWAKEN_COSTS,
-  AWAKEN_INCOME_PERCENT,
+  AWAKEN_EFFECT_PERCENT,
   DISMANTLE_SHARDS_BY_TIER,
   CHOICE_BOX_SHARD_PRICE,
   MISSION_ALL_CLEAR_SHARDS,
