@@ -1,6 +1,7 @@
 // game/lobbyskills.js
 // 광장 스킬: 스킬 포인트로 배우고 광장 레이드에서 씁니다. (서버 lib/lobby.js · 화면 public/app.js 가 같은 표를 씀)
-// 스킬 포인트 = 기본 1 + 초월 횟수 + 신화 조각으로 산 포인트(최대 10, 값이 점점 오름). 배운 스킬은 언제든 무료로 초기화.
+// 스킬 포인트 = 기본 1 + 초월 횟수 + 사냥 레벨 5마다 1 + 신화 조각으로 산 포인트. 배운 스킬은 언제든 무료로 초기화.
+// 조각으로는 초월 횟수만큼만 살 수 있습니다 (조각이 아무리 많아도 초월이 모자라면 못 삼, 최대 10).
 // - 강타(smash): 한 대상에 큰 피해. 처음부터 1레벨
 // - 회오리(whirl): 내 주변 모든 대상(거대 상자 · 미믹)에 피해 — 미믹이 몰려 있을 때
 // - 얼음 결박(freeze): 내 주변 대상을 잠깐 멈춤 — 빠른 미믹 잡기 · 거대 상자 도망 막기
@@ -33,9 +34,12 @@ function normalizeSkills(raw) {
 function spentPoints(skills) {
   return SKILL_KEYS.reduce((sum, k) => sum + (skills[k] - SKILLS[k].free), 0);
 }
-function totalPoints(transcend, bought) {
-  return SP_BASE + (Number(transcend) || 0) + (Number(bought) || 0);
+const huntPoints = (huntLevel) => Math.floor((Number(huntLevel) || 1) / 5);
+function totalPoints(transcend, bought, huntLevel = 1) {
+  return SP_BASE + (Number(transcend) || 0) + huntPoints(huntLevel) + (Number(bought) || 0);
 }
+// 조각으로 더 살 수 있는 한도
+const buyCap = (transcend) => Math.min(SP_BUY_MAX, Number(transcend) || 0);
 
 // 레벨별 수치 설명 (화면용)
 function describeSkill(key, lv) {
@@ -56,13 +60,15 @@ const SKILL_DESC = {
 };
 
 // 화면에 보낼 스킬 상태
-function skillState(skills, transcend, bought) {
+function skillState(skills, transcend, bought, huntLevel = 1) {
   const s = normalizeSkills(skills);
-  const total = totalPoints(transcend, bought);
+  const total = totalPoints(transcend, bought, huntLevel);
+  const cap = buyCap(transcend);
   const spent = spentPoints(s);
   return {
-    points: { total, spent, free: Math.max(0, total - spent), bought: Number(bought) || 0, buyMax: SP_BUY_MAX,
-      buyCost: (Number(bought) || 0) < SP_BUY_MAX ? spBuyCost(Number(bought) || 0) : null },
+    points: { total, spent, free: Math.max(0, total - spent), bought: Number(bought) || 0, buyMax: SP_BUY_MAX, buyCap: cap,
+      fromTranscend: Number(transcend) || 0, fromHunt: huntPoints(huntLevel),
+      buyCost: (Number(bought) || 0) < cap ? spBuyCost(Number(bought) || 0) : null },
     skills: SKILL_KEYS.map(k => ({
       key: k, name: SKILLS[k].name, type: SKILLS[k].type, level: s[k], max: SKILLS[k].max, desc: SKILL_DESC[k],
       now: describeSkill(k, s[k]), next: s[k] < SKILLS[k].max ? describeSkill(k, s[k] + 1) : null,
@@ -71,6 +77,6 @@ function skillState(skills, transcend, bought) {
 }
 
 module.exports = {
-  SKILLS, SKILL_KEYS, SP_BUY_MAX, spBuyCost, normalizeSkills, spentPoints, totalPoints, skillState,
+  SKILLS, SKILL_KEYS, SP_BUY_MAX, spBuyCost, buyCap, huntPoints, normalizeSkills, spentPoints, totalPoints, skillState,
   smashMult, whirlMult, whirlRadiusPx, freezeMs, hasteSpeedPct,
 };
