@@ -5340,7 +5340,10 @@ async function renderPushState(waitMs = 4000){
     : perm === 'denied' ? '꺼짐 · 기기 설정에서 알림이 차단됨'
     : perm === 'granted' ? '꺼짐 · 허용은 됐지만 등록이 안 됨 (다시 켜 주십시오)' : '꺼짐';
   const PERM_KO = { granted: '허용', denied: '차단', prompt: '묻기 전', default: '묻기 전' };
-  diag.textContent = `권한 ${PERM_KO[Notification.permission] || Notification.permission}${pushPerm ? ` (푸시 ${PERM_KO[pushPerm] || pushPerm})` : ''} · 준비 ${swOk ? '됨' : '안 됨'} · 이 기기 등록 ${sub ? '있음' : '없음'}${lastPushError ? ` · 오류 ${lastPushError}` : ''}`;
+  // 앱(TWA)은 휴대폰 기본 브라우저 위에서 돌아감. 삼성 인터넷이면 알림 설정 위치가 Chrome과 다름
+  const ua = navigator.userAgent;
+  const browser = /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /EdgA/.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : '기타';
+  diag.textContent = `권한 ${PERM_KO[Notification.permission] || Notification.permission}${pushPerm ? ` (푸시 ${PERM_KO[pushPerm] || pushPerm})` : ''} · 준비 ${swOk ? '됨' : '안 됨'} · 이 기기 등록 ${sub ? '있음' : '없음'}${lastPushError ? ` · 오류 ${lastPushError}` : ''} · ${browser} ${APP_VERSION}`;
   document.getElementById('pushEnableBtn').textContent = on ? '알림 종류 저장' : '이 기기에서 알림 받기';
   pushIsOn = on;
   document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
