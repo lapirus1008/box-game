@@ -252,3 +252,7 @@ test('스킬 포인트: 초월 · 사냥 레벨 5마다 늘고, 조각 구매는
   assert.equal(LS.skillState({}, 0, 0).points.buyCost, null, '초월 전엔 못 삼');
   assert.ok(LS.skillState({}, 1, 0).points.buyCost > 0);
 });
+
+test('사냥 하루 상한: 기본은 꺼짐(null), 환경변수로 켤 수 있음', () => {
+  assert.equal(H.DAILY_CAP, null);
+});

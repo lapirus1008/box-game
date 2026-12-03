@@ -93,7 +93,13 @@ function waveReward(M, wave, charmPct = 0) {
   };
 }
 // 하루 상한 (사람마다, 한국 시간 오전 9시 기준 하루)
-const DAILY_CAP = { boxes: 400, shards: 150 };
+// 2026-12-03 사용자 결정: 상한 기능만 두고 실제로는 걸지 않음 (계속 사냥하고 싶은 사람을 막지 않음).
+// 상자 경제가 흔들리면 아래 HUNT_DAILY_CAP 환경변수(예: "400,150")나 이 값을 바꿔 켬. null = 상한 없음
+const DAILY_CAP = (() => {
+  const env = process.env.HUNT_DAILY_CAP;
+  if (env) { const [boxes, shards] = env.split(',').map(Number); if (boxes > 0 && shards > 0) return { boxes, shards }; }
+  return null;
+})();
 // 장비가 떨어질 확률: 보통 몬스터 3%, 보스는 반드시
 const gearDropChance = (kind) => (kind === 'boss' ? 1 : kind === 'tank' ? 0.08 : 0.03);
 

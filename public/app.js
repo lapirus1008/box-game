@@ -5908,7 +5908,7 @@ function renderGear(data){
       <b>${g ? `${info.stat} ${g.stat}${slot === 'weapon' ? '' : '%'}` : slot === 'weapon' ? '맨손 10' : '없음'}</b></div>`;
   }).join('');
   const m = data.materials;
-  document.getElementById('gearMats').innerHTML = `사냥 Lv ${data.hunter.level} · 오늘 상자 ${data.daily.boxes}/${data.daily.cap.boxes} · 조각 ${data.daily.shards}/${data.daily.cap.shards}<br>
+  document.getElementById('gearMats').innerHTML = `사냥 Lv ${data.hunter.level} · 오늘 상자 ${formatGold(data.daily.boxes)}${data.daily.cap ? `/${data.daily.cap.boxes}` : ''} · 조각 ${formatGold(data.daily.shards)}${data.daily.cap ? `/${data.daily.cap.shards}` : ''}<br>
     강화 재료 · ${Object.entries(GEAR_MAT_NAMES).map(([k, n]) => `${n} ${formatGold(m[k] || 0)}`).join(' · ')}`;
   const list = document.getElementById('gearList');
   if (!data.gear.length) { list.innerHTML = '<p class="guestbook-empty">아직 장비가 없습니다.<br>사냥터에서 몬스터를 잡으면 떨어집니다.</p>'; return; }
