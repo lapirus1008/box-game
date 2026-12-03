@@ -22,6 +22,7 @@
     '🐉': 'ui/dragon', '🐲': 'ui/dragon', '🏅': 'ui/medal', '🏆': 'ui/trophy', '📖': 'ui/book', '📘': 'ui/book',
     '🎒': 'ui/bag', '🏠': 'ui/home', '🎪': 'ui/plaza', '💬': 'ui/chat', '🏁': 'ui/flag', '👑': 'ui/crown',
     '🤖': 'ui/automaton', '🔬': 'ui/research', '🔮': 'ui/orb',
+    '⚔': 'ui/hunt',
     // 칭호
     '🌱': 'ui/sprout', '🥉': 'ui/bronze', '🥈': 'ui/silver', '🥇': 'ui/goldmedal',
     // 테마 세트

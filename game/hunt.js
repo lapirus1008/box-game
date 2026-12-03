@@ -45,9 +45,9 @@ function gearStat(slot, level, rarity, enhance = 0) {
   const e = 1 + GEAR_ENHANCE_STEP * (Number(enhance) || 0);
   switch (slot) {
     case 'weapon': return Math.round(10 * Math.pow(1.06, level - 1) * m * e);           // 맨손 10
-    case 'gloves': return Math.round((5 + level * 0.8) * m * e);                        // 스킬 피해 +%
+    case 'gloves': return Math.round((5 + level * 0.8) * m * e * 10) / 10;              // 스킬 피해 +%
     case 'boots':  return Math.round(Math.min(40, (2 + level * 0.3) * m * e) * 10) / 10; // 치명타 +%p (최대 40)
-    case 'charm':  return Math.round((3 + level * 0.5) * m * e);                        // 사냥 보상 +%
+    case 'charm':  return Math.round((3 + level * 0.5) * m * e * 10) / 10;              // 사냥 보상 +%
     default: return 0;
   }
 }

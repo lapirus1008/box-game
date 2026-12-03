@@ -3670,6 +3670,7 @@ function lobbyConnect(){
     if (lobbyWs !== ws) return;
     lobbyWs = null;
     clearLobbyStage();
+    huntOnDisconnect();
     if (!lobbyWanted) return;
     if (event.code === 4004) { lobbyStatusEl.textContent = '다른 창에서 광장에 들어갔습니다'; lobbyWanted = false; return; }
     if (event.code === 4003) { lobbyStatusEl.textContent = '광장이 가득 찼습니다 · 잠시 후 다시 시도합니다'; }
@@ -3689,6 +3690,7 @@ function lobbyDisconnect(){
   clearTimeout(lobbyRetryTimer);
   if (lobbyWs) { const ws = lobbyWs; lobbyWs = null; ws.close(1000); }
   clearLobbyStage();
+  huntOnDisconnect();
 }
 function lobbySend(data){
   if (lobbyWs && lobbyWs.readyState === WebSocket.OPEN) lobbyWs.send(JSON.stringify(data));
@@ -3754,6 +3756,7 @@ document.getElementById('lobbyRoomsGrid').addEventListener('click', (e) => {
 });
 
 function handleLobbyMessage(msg){
+  if (typeof msg.t === 'string' && msg.t[0] === 'h' && typeof handleHuntMessage === 'function') { handleHuntMessage(msg); return; }
   if (msg.t === 'rooms') {
     lobbyRoomList = msg.rooms;
     if (!lobbyRoomsEl.classList.contains('hidden')) renderLobbyRooms();
@@ -4649,7 +4652,7 @@ function removeLobbyRaid(){
 const skillTreeOverlay = document.getElementById('skillTreeOverlay');
 function renderSkillTree(data){
   const p = data.points;
-  document.getElementById('skillPoints').innerHTML = `남은 포인트 <strong>${p.free}</strong> / ${p.total}`;
+  document.getElementById('skillPoints').innerHTML = `남은 포인트 <strong>${p.free}</strong> / ${p.total}<br><small>초월 ${p.fromTranscend || 0} · 사냥 ${p.fromHunt || 0} · 조각 ${p.bought || 0}</small>`;
   document.getElementById('skillTree').innerHTML = data.skills.map(sk => `
     <div class="skill-node${sk.level > 0 ? ' learned' : ''}">
       <div class="sn-head"><strong>${escapeHtml(sk.name)}</strong><span class="sn-type">${sk.type === 'active' ? '레이드 버튼' : '항상 적용'}</span><span class="sn-lv">Lv.${sk.level}/${sk.max}</span></div>
@@ -4659,7 +4662,9 @@ function renderSkillTree(data){
       <button class="shop-btn sn-learn" data-learn="${sk.key}" ${sk.level >= sk.max || p.free < 1 ? 'disabled' : ''}>${sk.level >= sk.max ? '최고 레벨' : sk.level === 0 ? '배우기 (1포인트)' : '올리기 (1포인트)'}</button>
     </div>`).join('');
   const buy = document.getElementById('skillBuyBtn');
-  buy.textContent = p.buyCost ? `신화 조각 ${p.buyCost}개로 포인트 +1 (보유 ${formatGold(data.shards)})` : '조각으로 살 수 있는 포인트를 모두 샀습니다';
+  buy.textContent = p.buyCost ? `신화 조각 ${p.buyCost}개로 포인트 +1 (보유 ${formatGold(data.shards)})`
+    : p.bought >= p.buyMax ? '조각으로 살 수 있는 포인트를 모두 샀습니다'
+    : `초월 ${p.bought + 1}회가 되면 조각으로 더 살 수 있습니다`;
   buy.disabled = !p.buyCost || data.shards < p.buyCost;
 }
 async function openSkillTree(){
@@ -5541,4 +5546,416 @@ document.getElementById('feedbackSendBtn').addEventListener('click', async funct
   } finally {
     this.disabled = false;
   }
+});
+
+
+// ─────────────────────────────────────────────
+// 사냥터 (lib/hunt.js · game/hunt.js): 사람이 방을 만들고 고른 수준의 몬스터를 웨이브로 함께 잡음
+//   광장과 같은 연결(lobbyWs)로 h 로 시작하는 메시지를 주고받습니다. 판정은 모두 서버.
+// ─────────────────────────────────────────────
+const huntViewEl = document.getElementById('huntView');
+const huntArenaEl = document.getElementById('huntArena');
+const huntFieldEl = document.getElementById('huntField');
+const HUNT_SKILL_UI = { smash: '강타', whirl: '회오리', freeze: '얼음' };
+const HUNT_MON_ART = { normal: 'lobby/hunt_bug', fast: 'lobby/hunt_fast', tank: 'lobby/hunt_tank', boss: 'lobby/raid_boss' };
+const HUNT_SLOT_ART = { weapon: 'ui/gear_weapon', gloves: 'ui/gear_gloves', boots: 'ui/gear_boots', charm: 'ui/gear_charm' };
+const hunt = { open: false, room: null, me: null, hunter: null, members: new Map(), monsters: new Map(), skills: {}, readyAt: {},
+  target: null, endsAt: 0, timer: null, myLevel: 1, lastTapAt: 0, dirty: false, bannerTimer: null };
+
+function huntMonArt(kind){
+  return (window.GameIcons && (GameIcons.artSrc(HUNT_MON_ART[kind]) || GameIcons.artSrc('lobby/mimic'))) || lobbyArt('lobby/mimic', 'gold_chest');
+}
+function openHunt(){
+  if (!lobbyWs || lobbyWs.readyState !== WebSocket.OPEN) { showToast('광장에 연결된 뒤에 들어갈 수 있습니다', true); return; }
+  hunt.open = true;
+  huntViewEl.classList.remove('hidden');
+  showHuntPane('lobby');
+  document.getElementById('huntRoomList').innerHTML = '<p class="guestbook-empty">불러오는 중...</p>';
+  lobbySend({ t: 'hlist' });
+}
+function closeHunt(){
+  hunt.open = false;
+  huntViewEl.classList.add('hidden');
+  if (hunt.dirty) { hunt.dirty = false; refreshStatus().catch(() => {}); }
+}
+function showHuntPane(which){
+  document.getElementById('huntLobby').classList.toggle('hidden', which !== 'lobby');
+  document.getElementById('huntBattle').classList.toggle('hidden', which !== 'battle');
+}
+// 연결이 끊기면 사냥방도 끝 (서버가 방에서 뺌)
+function huntOnDisconnect(){
+  if (!hunt.room) return;
+  huntResetRoom();
+  if (hunt.open) closeHunt();
+}
+function huntResetRoom(){
+  hunt.room = null;
+  hunt.members.clear();
+  hunt.monsters.clear();
+  clearInterval(hunt.timer);
+  hunt.timer = null;
+  huntArenaEl.querySelectorAll('.hunt-mon, .hunt-dmg').forEach(el => el.remove());
+  document.getElementById('huntLog').innerHTML = '';
+}
+
+// ── 방 목록 ──
+function renderHuntRooms(rooms){
+  const list = document.getElementById('huntRoomList');
+  if (!rooms.length) { list.innerHTML = '<p class="guestbook-empty">열린 사냥방이 없습니다.<br>방을 만들어 보십시오.</p>'; return; }
+  list.innerHTML = rooms.map(r => {
+    const full = r.count >= r.max;
+    const low = hunt.myLevel < r.level - 5;
+    return `<div class="hunt-room">
+      <span class="hunt-room-lv">Lv ${r.level}</span>
+      <span class="hunt-room-info"><b>${escapeHtml(r.host)}</b><small>${r.wave}웨이브 · ${r.count}/${r.max}명</small></span>
+      <button class="btn-secondary" data-hunt-join="${r.id}" ${full || low ? 'disabled' : ''}>${full ? '가득 참' : low ? `Lv ${r.level - 5}부터` : '들어가기'}</button>
+    </div>`;
+  }).join('');
+}
+function updateHuntLevelPicker(){
+  const input = document.getElementById('huntLevel');
+  const max = Math.min(50, hunt.myLevel + 2);
+  input.max = String(max);
+  if (Number(input.value) > max) input.value = String(max);
+  if (!input.dataset.touched) input.value = String(Math.max(1, hunt.myLevel));
+  document.getElementById('huntLevelVal').textContent = `Lv ${input.value}`;
+  document.getElementById('huntMe').textContent = `내 사냥 Lv ${hunt.myLevel}`;
+  const diff = Number(input.value) - hunt.myLevel;
+  document.getElementById('huntCreateHint').textContent = diff > 0 ? '내 레벨보다 높은 방입니다. 보상이 크지만 몬스터가 단단합니다.'
+    : diff < -3 ? '쉬운 방입니다. 보상과 경험치가 적습니다.' : '내 레벨에 맞는 방입니다.';
+}
+
+// ── 싸움 화면 ──
+function huntBanner(text, ms = 1600){
+  const b = document.getElementById('huntBanner');
+  b.textContent = text;
+  b.classList.remove('hidden');
+  clearTimeout(hunt.bannerTimer);
+  hunt.bannerTimer = setTimeout(() => b.classList.add('hidden'), ms);
+}
+function huntLog(html, cls = ''){
+  const log = document.getElementById('huntLog');
+  const line = document.createElement('div');
+  line.className = `hunt-log-line ${cls}`;
+  line.innerHTML = html;
+  log.appendChild(line);
+  while (log.children.length > 40) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+function renderHuntParty(){
+  const room = hunt.room;
+  document.getElementById('huntParty').innerHTML = [...hunt.members.values()].map(m => `
+    <span class="hunt-member ${m.id === hunt.me ? 'me' : ''}">
+      ${room && room.hostId === m.id ? '<i class="hunt-host">방장</i>' : ''}<b>${escapeHtml(m.nickname)}</b>
+      <small>Lv ${m.level} · ${formatGold(Math.round(m.dmg || 0))}</small>
+    </span>`).join('');
+}
+function renderHuntXp(){
+  const h = hunt.hunter;
+  if (!h) return;
+  const pct = h.next ? Math.min(100, (h.into / h.next) * 100) : 100;
+  document.getElementById('huntXpFill').style.width = `${pct}%`;
+  document.getElementById('huntXpText').textContent = h.next ? `사냥 Lv ${h.level} · ${formatGold(h.into)} / ${formatGold(h.next)}` : `사냥 Lv ${h.level} (최고)`;
+}
+function renderHuntHead(){
+  const r = hunt.room;
+  document.getElementById('huntRoomTitle').textContent = `Lv ${r.level} 사냥방`;
+  document.getElementById('huntWave').textContent = `${r.wave}웨이브${r.wave % 5 === 0 ? ' · 대장' : ''}`;
+}
+function huntTick(){
+  const left = Math.max(0, hunt.endsAt - Date.now());
+  const el = document.getElementById('huntTimer');
+  el.textContent = hunt.endsAt ? `${Math.ceil(left / 1000)}초` : '';
+  el.classList.toggle('low', hunt.endsAt && left < 8000);
+  // 스킬 대기시간
+  document.querySelectorAll('#huntSkills [data-hunt-skill]').forEach(btn => {
+    const wait = (hunt.readyAt[btn.dataset.huntSkill] || 0) - Date.now();
+    btn.disabled = wait > 0;
+    btn.querySelector('.lsb-cd').textContent = wait > 0 ? Math.ceil(wait / 1000) : '';
+  });
+}
+function renderHuntSkills(){
+  const learned = Object.keys(HUNT_SKILL_UI).filter(k => hunt.skills[k] && hunt.skills[k].lv > 0);
+  const box = document.getElementById('huntSkills');
+  box.innerHTML = learned.length ? learned.map(k => {
+    const sk = hunt.skills[k];
+    const art = window.GameIcons && GameIcons.artSrc(`ui/skill_${k}`);
+    return `<button class="lobby-skill-btn ${k}" data-hunt-skill="${k}" aria-label="${HUNT_SKILL_UI[k]}">
+      ${art ? `<img class="lsb-ic" src="${art}" alt="">` : ''}
+      <span class="lsb-name">${HUNT_SKILL_UI[k]}</span><span class="lsb-sub">${sk.mult ? `×${sk.mult}` : `${(sk.durMs / 1000).toFixed(1)}초`}</span><span class="lsb-cd"></span>
+    </button>`;
+  }).join('') : '<small class="hunt-noskill">광장의 스킬 버튼에서 스킬을 배우면 여기서 쓸 수 있습니다.</small>';
+}
+// 몬스터 그리기: 위치는 싸움터 비율(0~1). 움직임은 서버가 정한 목적지로 CSS 이동
+function huntPlaceMonster(m){
+  let el = huntArenaEl.querySelector(`.hunt-mon[data-mid="${m.id}"]`);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = `hunt-mon ${m.kind}`;
+    el.dataset.mid = m.id;
+    el.innerHTML = `<div class="hunt-hp"><span></span></div><img src="${huntMonArt(m.kind)}" alt="${escapeHtml(m.name)}" draggable="false"><small>${escapeHtml(m.name)}</small>`;
+    huntFieldEl.appendChild(el);
+  }
+  el.style.transition = 'none';
+  el.style.left = `${m.x * 100}%`;
+  el.style.top = `${m.y * 100}%`;
+  hunt.monsters.set(m.id, { ...m, el });
+  huntSetHp(m.id, m.hp);
+  if (m.frozenMs > 0) huntFreezeEl(el, m.frozenMs);
+  if (m.dur > 0) requestAnimationFrame(() => requestAnimationFrame(() => huntMoveMonster(m.id, m.tx, m.ty, m.dur)));
+}
+function huntMoveMonster(id, x, y, dur){
+  const m = hunt.monsters.get(id);
+  if (!m) return;
+  m.el.style.transition = `left ${dur}ms linear, top ${dur}ms linear`;
+  m.el.style.left = `${x * 100}%`;
+  m.el.style.top = `${y * 100}%`;
+  m.el.classList.toggle('flip', x < m.x);
+  m.x = x; m.y = y;
+}
+function huntSetHp(id, hp){
+  const m = hunt.monsters.get(id);
+  if (!m) return;
+  m.hp = hp;
+  m.el.querySelector('.hunt-hp span').style.width = `${Math.max(0, (hp / m.maxHp) * 100)}%`;
+}
+function huntFreezeEl(el, ms){
+  const cs = getComputedStyle(el);
+  el.style.transition = 'none';
+  el.style.left = cs.left; el.style.top = cs.top;
+  el.classList.add('frozen');
+  clearTimeout(el._unfreeze);
+  el._unfreeze = setTimeout(() => el.classList.remove('frozen'), ms);
+}
+function huntFloat(m, text, cls){
+  const d = document.createElement('div');
+  d.className = `hunt-dmg ${cls || ''}`;
+  d.textContent = text;
+  const cs = getComputedStyle(m.el);
+  d.style.left = cs.left; d.style.top = cs.top;
+  huntFieldEl.appendChild(d);
+  setTimeout(() => d.remove(), 800);
+}
+function huntSetWave(monsters, endsInMs){
+  huntArenaEl.querySelectorAll('.hunt-mon').forEach(el => el.remove());
+  hunt.monsters.clear();
+  hunt.target = null;
+  monsters.forEach(huntPlaceMonster);
+  hunt.endsAt = endsInMs ? Date.now() + endsInMs : 0;
+}
+
+function handleHuntMessage(msg){
+  if (msg.t === 'hrooms') {
+    hunt.myLevel = msg.myLevel || 1;
+    updateHuntLevelPicker();
+    renderHuntRooms(msg.rooms || []);
+  } else if (msg.t === 'hnotice') {
+    showToast(msg.text, true);
+  } else if (msg.t === 'hinit') {
+    huntResetRoom();
+    hunt.open = true;
+    huntViewEl.classList.remove('hidden');
+    hunt.room = msg.room; hunt.me = msg.me; hunt.hunter = msg.hunter; hunt.skills = msg.skills || {};
+    hunt.myLevel = msg.hunter.level;
+    msg.room.members.forEach(m => hunt.members.set(m.id, m));
+    showHuntPane('battle');
+    renderHuntHead(); renderHuntParty(); renderHuntXp(); renderHuntSkills();
+    huntSetWave(msg.room.monsters, msg.room.monsters.length ? msg.room.endsInMs : 0);
+    (msg.room.chats || []).forEach(c => huntLog(`<b>${escapeHtml(c.nickname)}</b> ${escapeHtml(c.text)}`));
+    huntLog('사냥방에 들어왔습니다. 몬스터를 눌러 공격하십시오.', 'sys');
+    if (!msg.room.monsters.length) huntBanner('곧 몬스터가 나옵니다');
+    hunt.timer = setInterval(huntTick, 250);
+  } else if (!hunt.room) {
+    return;
+  } else if (msg.t === 'hjoin') {
+    hunt.members.set(msg.member.id, msg.member);
+    renderHuntParty();
+    if (msg.member.id !== hunt.me) huntLog(`${escapeHtml(msg.member.nickname)}님이 들어왔습니다.`, 'sys');
+  } else if (msg.t === 'hleave') {
+    const m = hunt.members.get(msg.id);
+    hunt.members.delete(msg.id);
+    renderHuntParty();
+    if (m) huntLog(`${escapeHtml(m.nickname)}님이 나갔습니다.`, 'sys');
+  } else if (msg.t === 'hhost') {
+    hunt.room.hostId = msg.id;
+    renderHuntParty();
+  } else if (msg.t === 'hwave') {
+    hunt.room.wave = msg.wave;
+    renderHuntHead();
+    hunt.members.forEach(m => { m.dmg = 0; });
+    renderHuntParty();
+    huntSetWave(msg.monsters, msg.endsInMs);
+    huntBanner(msg.boss ? `${msg.wave}웨이브 · 상자 대장 등장` : `${msg.wave}웨이브`);
+  } else if (msg.t === 'hmove') {
+    huntMoveMonster(msg.id, msg.x, msg.y, msg.dur);
+  } else if (msg.t === 'hhit') {
+    const m = hunt.monsters.get(msg.id);
+    const who = hunt.members.get(msg.by);
+    if (who) { who.dmg = (who.dmg || 0) + msg.dmg; }
+    if (!m) return;
+    huntSetHp(msg.id, msg.hp);
+    huntFloat(m, `${msg.crit ? '치명 ' : ''}${formatGold(msg.dmg)}`, `${msg.by === hunt.me ? 'mine' : ''} ${msg.crit ? 'crit' : ''} ${msg.skill || ''}`);
+    m.el.classList.remove('hit'); void m.el.offsetWidth; m.el.classList.add('hit');
+    renderHuntParty();
+  } else if (msg.t === 'hdead') {
+    const m = hunt.monsters.get(msg.id);
+    hunt.monsters.delete(msg.id);
+    if (hunt.target === msg.id) hunt.target = null;
+    if (m) { huntFloat(m, `+${msg.xp} 경험치`, 'xp'); m.el.classList.add('dead'); setTimeout(() => m.el.remove(), 400); }
+    if (hunt.hunter && hunt.hunter.next) { hunt.hunter.into += msg.xp; renderHuntXp(); }
+  } else if (msg.t === 'hfreeze') {
+    msg.ids.forEach(id => { const m = hunt.monsters.get(id); if (m) huntFreezeEl(m.el, msg.ms); });
+  } else if (msg.t === 'hskillok') {
+    hunt.readyAt[msg.key] = Date.now() + msg.cooldownMs;
+    huntTick();
+  } else if (msg.t === 'hclear') {
+    hunt.endsAt = 0;
+    huntBanner(`${msg.wave}웨이브 완료`);
+  } else if (msg.t === 'hfail') {
+    hunt.endsAt = 0;
+    huntArenaEl.querySelectorAll('.hunt-mon').forEach(el => el.classList.add('dead'));
+    hunt.monsters.clear();
+    huntBanner(`시간 초과 · ${msg.back}웨이브부터 다시 합니다`, 3000);
+    huntLog(`시간 안에 잡지 못했습니다. ${msg.back}웨이브부터 다시 합니다.`, 'sys');
+  } else if (msg.t === 'hreward') {
+    hunt.dirty = true;
+    hunt.hunter = { ...hunt.hunter, ...msg.level };
+    renderHuntXp();
+    const parts = [];
+    if (msg.boxes) parts.push(`상자 ${msg.boxes}개`);
+    if (msg.shards) parts.push(`신화 조각 ${msg.shards}개`);
+    if (parts.length) huntLog(`${msg.wave ? `${msg.wave}웨이브 보상 · ` : ''}${parts.join(' · ')}`, 'reward');
+    const best = (msg.obtained || []).filter(o => o.rarity === 'mythic' || o.rarity === 'legendary');
+    best.forEach(o => huntLog(`<span class="rar-${o.rarity}">${RARITY_LABEL[o.rarity]} ${escapeHtml(o.name)}</span> 획득`, 'reward'));
+    (msg.gear || []).forEach(g => huntLog(g.auto
+      ? `장비 칸이 가득 차 ${RARITY_LABEL[g.rarity]} 장비를 분해했습니다 (조각 ${g.shards})`
+      : `<span class="rar-${g.rarity}">${RARITY_LABEL[g.rarity]} ${escapeHtml(g.name)} Lv ${g.level}</span> 획득`, 'reward'));
+    if ((msg.gear || []).some(g => !g.auto)) huntBanner('새 장비 획득 · 장비에서 착용하십시오', 2200);
+    if (msg.capped) huntLog('오늘 받을 수 있는 사냥 상자 · 조각을 모두 받았습니다. 경험치와 장비는 계속 얻습니다.', 'sys');
+  } else if (msg.t === 'hlevel') {
+    const m = hunt.members.get(msg.id);
+    if (m) { m.level = msg.level; renderHuntParty(); }
+    if (msg.id === hunt.me) { hunt.myLevel = msg.level; huntBanner(`사냥 레벨 ${msg.level} 달성`, 2200); }
+    huntLog(`${escapeHtml(m ? m.nickname : '')}님 사냥 레벨 ${msg.level}`, 'sys');
+  } else if (msg.t === 'hchat') {
+    huntLog(`<b>${escapeHtml(msg.c.nickname)}</b> ${escapeHtml(msg.c.text)}`);
+  } else if (msg.t === 'hclosed') {
+    huntResetRoom();
+    showToast('사냥방이 닫혔습니다');
+    openHunt();
+  }
+}
+
+// ── 입력 ──
+document.getElementById('lobbyHuntBtn').addEventListener('click', openHunt);
+document.getElementById('huntCloseBtn').addEventListener('click', closeHunt);
+document.getElementById('huntRefreshBtn').addEventListener('click', () => lobbySend({ t: 'hlist' }));
+document.getElementById('huntLevel').addEventListener('input', function(){ this.dataset.touched = '1'; updateHuntLevelPicker(); });
+document.getElementById('huntCreateBtn').addEventListener('click', () => lobbySend({ t: 'hcreate', level: Number(document.getElementById('huntLevel').value) }));
+document.getElementById('huntRoomList').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-hunt-join]');
+  if (btn && !btn.disabled) lobbySend({ t: 'hjoin', id: Number(btn.dataset.huntJoin) });
+});
+document.getElementById('huntLeaveBtn').addEventListener('click', async () => {
+  const ok = await askConfirm({ title: '사냥방 나가기', text: '지금 웨이브의 상자 · 조각은 받지 못합니다.\n잡은 몬스터의 경험치는 받습니다.', ok: '나가기' });
+  if (!ok) return;
+  lobbySend({ t: 'hleave' });
+  huntResetRoom();
+  openHunt();
+});
+huntArenaEl.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.hunt-mon');
+  if (!el || el.classList.contains('dead')) return;
+  e.preventDefault();
+  const now = Date.now();
+  if (now - hunt.lastTapAt < 110) return;
+  hunt.lastTapAt = now;
+  const mid = Number(el.dataset.mid);
+  hunt.target = mid;
+  huntArenaEl.querySelectorAll('.hunt-mon.target').forEach(x => x.classList.remove('target'));
+  el.classList.add('target');
+  lobbySend({ t: 'htap', mid });
+});
+document.getElementById('huntSkills').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-hunt-skill]');
+  if (!btn || btn.disabled) return;
+  lobbySend({ t: 'hskill', key: btn.dataset.huntSkill, mid: hunt.target });
+});
+document.getElementById('huntForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('huntInput');
+  const text = input.value.trim();
+  if (!text) return;
+  lobbySend({ t: 'hchat', text });
+  input.value = '';
+});
+document.getElementById('huntHelpBtn').addEventListener('click', () => document.getElementById('huntHelpOverlay').classList.add('show'));
+document.getElementById('huntHelpCloseBtn').addEventListener('click', () => document.getElementById('huntHelpOverlay').classList.remove('show'));
+
+// ── 사냥 장비 (routes/gear.js) ──
+const gearOverlay = document.getElementById('gearOverlay');
+const GEAR_MAT_NAMES = { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' };
+function gearIconHtml(slot){
+  const src = window.GameIcons && GameIcons.artSrc(HUNT_SLOT_ART[slot]);
+  return src ? `<img class="gear-ic" src="${src}" alt="">` : `<span class="gear-ic gear-ic-${slot}"></span>`;
+}
+function renderGear(data){
+  const bySlot = {};
+  data.gear.filter(g => g.equipped).forEach(g => { bySlot[g.slot] = g; });
+  document.getElementById('gearEquipped').innerHTML = Object.entries(data.slots).map(([slot, info]) => {
+    const g = bySlot[slot];
+    return `<div class="gear-slot ${g ? g.rarity : 'empty'}">${gearIconHtml(slot)}<small>${info.name}</small>
+      <b>${g ? `${info.stat} ${g.stat}${slot === 'weapon' ? '' : '%'}` : slot === 'weapon' ? '맨손 10' : '없음'}</b></div>`;
+  }).join('');
+  const m = data.materials;
+  document.getElementById('gearMats').innerHTML = `사냥 Lv ${data.hunter.level} · 오늘 상자 ${data.daily.boxes}/${data.daily.cap.boxes} · 조각 ${data.daily.shards}/${data.daily.cap.shards}<br>
+    강화 재료 · ${Object.entries(GEAR_MAT_NAMES).map(([k, n]) => `${n} ${formatGold(m[k] || 0)}`).join(' · ')}`;
+  const list = document.getElementById('gearList');
+  if (!data.gear.length) { list.innerHTML = '<p class="guestbook-empty">아직 장비가 없습니다.<br>사냥터에서 몬스터를 잡으면 떨어집니다.</p>'; return; }
+  list.innerHTML = data.gear.map(g => {
+    const unit = g.slot === 'weapon' ? '' : '%';
+    const cost = g.enhanceCost;
+    const enough = cost && (m[cost.rarity] || 0) >= cost.count;
+    return `<div class="gear-item ${g.rarity} ${g.equipped ? 'on' : ''}">
+      ${gearIconHtml(g.slot)}
+      <div class="gear-info">
+        <b><span class="rar-${g.rarity}">${RARITY_LABEL[g.rarity]}</span> ${g.slotName} Lv ${g.level}${g.enhance ? ` <i>+${g.enhance}</i>` : ''}</b>
+        <small>${g.statName} ${g.stat}${unit}${g.nextStat != null ? ` → ${g.nextStat}${unit}` : ''}</small>
+      </div>
+      <div class="gear-btns">
+        <button data-gear="${g.equipped ? 'unequip' : 'equip'}" data-id="${g.id}">${g.equipped ? '벗기' : '착용'}</button>
+        ${cost ? `<button data-gear="enhance" data-id="${g.id}" ${enough ? '' : 'disabled'}>강화<small>${GEAR_MAT_NAMES[cost.rarity]} ${cost.count}</small></button>` : '<button disabled>최고</button>'}
+        ${g.equipped ? '' : `<button data-gear="dismantle" data-id="${g.id}" data-shards="${g.shards}">분해<small>조각 ${g.shards}</small></button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+async function openGear(){
+  gearOverlay.classList.add('show');
+  document.getElementById('gearList').innerHTML = '<p class="guestbook-empty">불러오는 중...</p>';
+  try {
+    const res = await authFetch('/api/gear');
+    const data = await res.json();
+    if (res.ok) renderGear(data); else showToast(data.message, true);
+  } catch (e) { showToast('서버에 연결할 수 없습니다.', true); }
+}
+document.getElementById('huntGearBtn').addEventListener('click', openGear);
+document.getElementById('huntGearBtn2').addEventListener('click', openGear);
+document.getElementById('gearCloseBtn').addEventListener('click', () => gearOverlay.classList.remove('show'));
+document.getElementById('gearList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-gear]');
+  if (!btn || btn.disabled) return;
+  const action = btn.dataset.gear;
+  if (action === 'dismantle') {
+    const ok = await askConfirm({ title: '장비 분해', text: `이 장비를 분해해서 신화 조각 ${btn.dataset.shards}개를 받습니다.`, ok: '분해' });
+    if (!ok) return;
+  }
+  btn.disabled = true;
+  try {
+    const res = await authFetch(`/api/gear/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: Number(btn.dataset.id) }) });
+    const data = await res.json();
+    showToast(data.message, !res.ok);
+    if (res.ok) { renderGear(data); if (action === 'enhance') hunt.dirty = true; }
+    else btn.disabled = false;
+  } catch (err) { showToast('서버에 연결할 수 없습니다.', true); btn.disabled = false; }
 });

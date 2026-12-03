@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261202zf">
+<link rel="stylesheet" href="style.css?v=20261203a">
 </head>
 <body>
 
@@ -366,9 +366,38 @@
     <p class="skill-points" id="skillPoints"></p>
     <div class="skill-tree" id="skillTree"></div>
     <button class="btn-secondary" id="skillBuyBtn"></button>
-    <p class="skill-tree-note">스킬 포인트 = 기본 1 + 초월 횟수 + 신화 조각으로 산 포인트.<br>배운 스킬은 언제든 무료로 되돌릴 수 있습니다.</p>
+    <p class="skill-tree-note">스킬 포인트 = 기본 1 + 초월 횟수 + 사냥 레벨 5마다 1 + 신화 조각으로 산 포인트.<br>조각으로는 초월 횟수만큼만 살 수 있습니다.<br>배운 스킬은 언제든 무료로 되돌릴 수 있습니다.</p>
     <button class="link-btn" id="skillResetBtn" style="margin:0 auto 10px; display:block; font-size:12px;">스킬 모두 되돌리기</button>
     <button id="skillTreeCloseBtn">닫기</button>
+  </div>
+</div>
+
+<!-- 사냥 장비 (routes/gear.js): 착용 · 강화(가방의 일반~전설 아이템) · 분해(신화 조각) -->
+<div id="gearOverlay" class="info-overlay">
+  <div class="away-card gear-card">
+    <p class="away-eyebrow">⚔ 사냥 장비</p>
+    <div class="gear-equipped" id="gearEquipped"></div>
+    <p class="gear-mats" id="gearMats"></p>
+    <div class="gear-list" id="gearList"></div>
+    <p class="skill-tree-note">장비는 사냥터에서만 떨어집니다.<br>강화 재료는 가방의 일반~전설 아이템입니다.<br>필요 없는 장비는 분해해서 신화 조각으로 바꾸십시오.</p>
+    <button id="gearCloseBtn">닫기</button>
+  </div>
+</div>
+
+<!-- 사냥터 도움말 -->
+<div id="huntHelpOverlay" class="info-overlay">
+  <div class="away-card">
+    <p class="away-eyebrow">⚔ 사냥터</p>
+    <div class="hunt-help">
+      <p>방을 만들 때 고른 수준의 몬스터가 웨이브로 나옵니다.</p>
+      <p>몬스터를 눌러 공격하고, 웨이브를 모두 잡으면 상자와 신화 조각을 받습니다.</p>
+      <p>5웨이브마다 상자 대장이 나오고 보상이 3배입니다.</p>
+      <p>제한 시간을 넘기면 마지막 대장 웨이브 다음부터 다시 합니다.</p>
+      <p>최대 4명이 함께 사냥할 수 있고, 함께 있으면 잡은 몬스터의 경험치를 모두 받습니다.</p>
+      <p>사냥 레벨이 오르면 더 높은 방을 만들 수 있고, 5레벨마다 광장 스킬 포인트가 1 늘어납니다.</p>
+      <p>하루에 받을 수 있는 상자와 조각에는 상한이 있습니다.</p>
+    </div>
+    <button id="huntHelpCloseBtn">닫기</button>
   </div>
 </div>
 
@@ -796,6 +825,7 @@
         <div class="lobby-head">
           <span id="lobbyStatus">연결 중...</span>
           <button class="lobby-icon-btn" id="lobbyHelpBtn" aria-label="광장 도움말">?</button>
+          <button class="lobby-rooms-btn hunt-entry-btn" id="lobbyHuntBtn">⚔ 사냥터</button>
           <button class="lobby-rooms-btn" id="lobbySkillTreeBtn">스킬</button>
           <button class="lobby-rooms-btn hidden" id="lobbyRoomsBtn" aria-expanded="false">🚪 방 목록</button>
         </div>
@@ -819,6 +849,49 @@
           <div class="lobby-log" id="lobbyLog"></div>
           <form class="lobby-form" id="lobbyForm">
             <input id="lobbyInput" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="광장에 한마디 (60자)">
+            <button type="submit">보내기</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- 사냥터 (lib/hunt.js, game/hunt.js): 방 목록 → 싸움 화면. 광장과 같은 연결을 씀 -->
+    <div id="huntView" class="hidden">
+      <div class="hunt-lobby" id="huntLobby">
+        <div class="hunt-bar">
+          <button class="hunt-back" id="huntCloseBtn" aria-label="광장으로">‹</button>
+          <strong>사냥터</strong>
+          <span class="hunt-me" id="huntMe"></span>
+          <button class="hunt-mini-btn" id="huntGearBtn">장비</button>
+          <button class="hunt-mini-btn" id="huntHelpBtn" aria-label="사냥터 도움말">?</button>
+        </div>
+        <div class="hunt-create">
+          <label for="huntLevel">방 수준</label>
+          <input type="range" id="huntLevel" min="1" max="3" value="1">
+          <span class="hunt-level-val" id="huntLevelVal">Lv 1</span>
+          <button class="btn-primary hunt-create-btn" id="huntCreateBtn">방 만들기</button>
+        </div>
+        <p class="hunt-hint" id="huntCreateHint"></p>
+        <div class="hunt-room-list" id="huntRoomList"></div>
+        <button class="link-btn hunt-refresh" id="huntRefreshBtn">새로고침</button>
+      </div>
+
+      <div class="hunt-battle hidden" id="huntBattle">
+        <div class="hunt-bar">
+          <button class="hunt-back" id="huntLeaveBtn" aria-label="나가기">‹</button>
+          <strong id="huntRoomTitle"></strong>
+          <span class="hunt-wave" id="huntWave"></span>
+          <span class="hunt-timer" id="huntTimer"></span>
+          <button class="hunt-mini-btn" id="huntGearBtn2">장비</button>
+        </div>
+        <div class="hunt-party" id="huntParty"></div>
+        <div class="hunt-xp"><span id="huntXpFill"></span><small id="huntXpText"></small></div>
+        <div class="hunt-arena" id="huntArena"><div class="hunt-field" id="huntField"></div><div class="hunt-banner hidden" id="huntBanner"></div></div>
+        <div class="hunt-skills" id="huntSkills"></div>
+        <div class="hunt-chat">
+          <div class="hunt-log" id="huntLog"></div>
+          <form class="lobby-form" id="huntForm">
+            <input id="huntInput" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="파티에 한마디 (60자)">
             <button type="submit">보내기</button>
           </form>
         </div>
@@ -857,11 +930,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261202zf"></script>
-<script src="profanity.js?v=20261202zf"></script>
-<script src="fx.js?v=20261202zf"></script>
-<script src="icons.js?v=20261202zf"></script>
-<script src="app.js?v=20261202zf"></script>
+<script src="art/manifest.js?v=20261203a"></script>
+<script src="profanity.js?v=20261203a"></script>
+<script src="fx.js?v=20261203a"></script>
+<script src="icons.js?v=20261203a"></script>
+<script src="app.js?v=20261203a"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

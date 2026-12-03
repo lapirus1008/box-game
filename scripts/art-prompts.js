@@ -94,6 +94,18 @@ const UI_SHEETS = [
     ['ui/skill_freeze', '얼음 결박', 'a pale blue ice crystal snowflake with frosty shards'],
     ['ui/skill_haste', '질주', 'a winged golden boot'],
   ] },
+  { id: 'U13', note: '사냥 장비 부위 (무기 · 장갑 · 장화 · 부적)', cells: [
+    ['ui/gear_weapon', '무기', 'a short steel sword with a golden hilt'],
+    ['ui/gear_gloves', '장갑', 'a pair of brown leather adventurer gloves with metal knuckle plates'],
+    ['ui/gear_boots', '장화', 'a pair of sturdy brown leather adventurer boots'],
+    ['ui/gear_charm', '부적', 'a round lucky charm amulet with a green gem on a red string'],
+  ] },
+  { id: 'U14', note: '사냥터 버튼 · 나머지 칸은 비움', cells: [
+    ['ui/hunt', '사냥터', 'two crossed swords over a small wooden shield'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+  ] },
 ];
 
 // ---------- 홈 화면 큰 상자 (한 장에 같은 상자의 상태 3가지) ----------
@@ -137,6 +149,12 @@ const LOBBY_SHEETS = [
     ['lobby/golden_box', '황금 상자 (돌아다님)', 'a small cute shining golden treasure chest with silver bands and a red jewel lock, little sparkles on it'],
     ['lobby/raid_boss', '거대 황금 상자 (레이드)', 'a huge ornate golden treasure chest boss with a small crown on the lid, glowing red jewel eyes on the front, big and imposing but cute'],
     ['lobby/mimic', '미믹 (거대 상자를 지키는 작은 상자)', 'a small purple wooden mimic treasure chest monster with the lid slightly open showing cartoon teeth and a playful tongue, two round eyes, mischievous and cute'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+  ] },
+  { id: 'L06', note: '사냥터 몬스터 (상자벌레 · 날쌘 미믹 · 돌상자)', cells: [
+    ['lobby/hunt_bug', '상자벌레 (보통)', 'a cute small beetle-like monster whose shell is a tiny wooden treasure chest, six little legs, round eyes'],
+    ['lobby/hunt_fast', '날쌘 미믹 (빠름)', 'a small slim teal mimic treasure chest monster with little wings and speed lines, cheeky grin'],
+    ['lobby/hunt_tank', '돌상자 (단단함)', 'a big chunky treasure chest monster made of grey stone blocks with moss, sleepy heavy eyes'],
     ['-', '(비움)', 'leave this quadrant empty'],
   ] },
 ];
