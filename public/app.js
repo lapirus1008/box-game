@@ -5691,7 +5691,7 @@ function huntPlaceMonster(m){
   let el = huntArenaEl.querySelector(`.hunt-mon[data-mid="${m.id}"]`);
   if (!el) {
     el = document.createElement('div');
-    el.className = `hunt-mon ${m.kind}`;
+    el.className = `hunt-mon ${m.kind}${window.GameIcons && GameIcons.artSrc(HUNT_MON_ART[m.kind]) ? '' : ' fallback'}`;
     el.dataset.mid = m.id;
     el.innerHTML = `<div class="hunt-hp"><span></span></div><img src="${huntMonArt(m.kind)}" alt="${escapeHtml(m.name)}" draggable="false"><small>${escapeHtml(m.name)}</small>`;
     huntFieldEl.appendChild(el);
