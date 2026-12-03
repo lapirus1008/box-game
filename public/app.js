@@ -5326,15 +5326,21 @@ async function renderPushState(waitMs = 4000){
   const state = document.getElementById('pushState');
   const diag = document.getElementById('pushDiag');
   if (!pushSupported()) { state.textContent = '이 기기·브라우저는 알림을 지원하지 않습니다'; diag.textContent = '알림 미지원'; return; }
-  let sub = null, swOk = true;
-  try { const reg = await swReady(waitMs); sub = await reg.pushManager.getSubscription(); } catch (e) { swOk = false; }
-  const perm = Notification.permission;
+  let sub = null, swOk = true, pushPerm = null;
+  try {
+    const reg = await swReady(waitMs);
+    sub = await reg.pushManager.getSubscription();
+    // 앱(TWA)에서는 알림 권한을 앱이 대신 맡아서 Notification.permission이 "묻기 전"으로 남기도 함 → 푸시 권한을 따로 확인
+    pushPerm = await reg.pushManager.permissionState({ userVisibleOnly: true }).catch(() => null);
+  } catch (e) { swOk = false; }
+  const perm = pushPerm === 'granted' ? 'granted' : Notification.permission;
   const on = Boolean(sub) && perm === 'granted';
   state.textContent = on ? '켜짐 · 창고 가득 · 상자 가득 · 레이드'
     : !swOk ? '확인 중 · 눌러서 다시 확인'
     : perm === 'denied' ? '꺼짐 · 기기 설정에서 알림이 차단됨'
     : perm === 'granted' ? '꺼짐 · 허용은 됐지만 등록이 안 됨 (다시 켜 주십시오)' : '꺼짐';
-  diag.textContent = `권한 ${({ granted: '허용', denied: '차단', default: '묻기 전' })[perm] || perm} · 준비 ${swOk ? '됨' : '안 됨'} · 이 기기 등록 ${sub ? '있음' : '없음'}${lastPushError ? ` · 오류 ${lastPushError}` : ''}`;
+  const PERM_KO = { granted: '허용', denied: '차단', prompt: '묻기 전', default: '묻기 전' };
+  diag.textContent = `권한 ${PERM_KO[Notification.permission] || Notification.permission}${pushPerm ? ` (푸시 ${PERM_KO[pushPerm] || pushPerm})` : ''} · 준비 ${swOk ? '됨' : '안 됨'} · 이 기기 등록 ${sub ? '있음' : '없음'}${lastPushError ? ` · 오류 ${lastPushError}` : ''}`;
   document.getElementById('pushEnableBtn').textContent = on ? '알림 종류 저장' : '이 기기에서 알림 받기';
   pushIsOn = on;
   document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
