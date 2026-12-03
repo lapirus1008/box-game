@@ -5305,12 +5305,21 @@ async function currentPushSub(){
 function pushPrefs(){
   return Object.fromEntries(Object.entries(PUSH_PREF_IDS).map(([k, id]) => [k, document.getElementById(id).checked]));
 }
-async function renderPushState(){
+// 알림이 안 올 때 원인을 볼 수 있게 알림 창 아래에 작게 상태를 보여 줌 (권한 · 서비스 워커 · 이 기기 구독 · 마지막 오류)
+let lastPushError = '';
+async function renderPushState(waitMs = 4000){
   const state = document.getElementById('pushState');
-  if (!pushSupported()) { state.textContent = '이 기기·브라우저는 알림을 지원하지 않습니다'; return; }
-  const sub = await currentPushSub().catch(() => null);
-  const on = Boolean(sub) && Notification.permission === 'granted';
-  state.textContent = on ? '켜짐 · 창고 가득 · 상자 가득 · 레이드' : (Notification.permission === 'denied' ? '꺼짐 · 기기 설정에서 알림이 차단됨' : '꺼짐');
+  const diag = document.getElementById('pushDiag');
+  if (!pushSupported()) { state.textContent = '이 기기·브라우저는 알림을 지원하지 않습니다'; diag.textContent = '알림 미지원'; return; }
+  let sub = null, swOk = true;
+  try { const reg = await swReady(waitMs); sub = await reg.pushManager.getSubscription(); } catch (e) { swOk = false; }
+  const perm = Notification.permission;
+  const on = Boolean(sub) && perm === 'granted';
+  state.textContent = on ? '켜짐 · 창고 가득 · 상자 가득 · 레이드'
+    : !swOk ? '확인 중 · 눌러서 다시 확인'
+    : perm === 'denied' ? '꺼짐 · 기기 설정에서 알림이 차단됨'
+    : perm === 'granted' ? '꺼짐 · 허용은 됐지만 등록이 안 됨 (다시 켜 주십시오)' : '꺼짐';
+  diag.textContent = `권한 ${({ granted: '허용', denied: '차단', default: '묻기 전' })[perm] || perm} · 준비 ${swOk ? '됨' : '안 됨'} · 이 기기 등록 ${sub ? '있음' : '없음'}${lastPushError ? ` · 오류 ${lastPushError}` : ''}`;
   document.getElementById('pushEnableBtn').textContent = on ? '알림 종류 저장' : '이 기기에서 알림 받기';
   pushIsOn = on;
   document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
@@ -5335,7 +5344,7 @@ document.getElementById('openPushBtn').addEventListener('click', () => {
     const saved = JSON.parse(localStorage.getItem('pushPrefs') || '{}');
     for (const [k, id] of Object.entries(PUSH_PREF_IDS)) document.getElementById(id).checked = saved[k] !== false;
   } catch (e) { /* 무시 */ }
-  renderPushState();
+  renderPushState(10000);
   settingsOverlay.classList.remove('show');
   document.getElementById('pushOverlay').classList.add('show');
 });
@@ -5346,10 +5355,12 @@ document.getElementById('pushEnableBtn').addEventListener('click', async functio
   try {
     const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     if (permission !== 'granted') { showToast('알림 권한이 없습니다. 기기 설정에서 알림을 허용해 주십시오.', true); return; }
+    lastPushError = '';
     await savePushSubscription();
     refreshStatus(); // 다음 "가득" 시각을 바로 계산
   } catch (err) {
-    showToast('알림을 켜지 못했습니다. 잠시 후 다시 시도해 주십시오.', true);
+    lastPushError = `${err && err.name || ''} ${err && err.message || ''}`.trim().slice(0, 80);
+    showToast(`알림을 켜지 못했습니다. (${lastPushError || '알 수 없는 오류'})`, true);
   } finally {
     this.disabled = false;
     renderPushState();
@@ -5366,12 +5377,15 @@ document.getElementById('pushTestBtn').addEventListener('click', async function(
       await savePushSubscription();
       await renderPushState();
     }
-    const res = await authFetch('/api/push/test', { method: 'POST' });
+    const sub = await currentPushSub().catch(() => null);
+    const res = await authFetch('/api/push/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: sub ? sub.endpoint : 'none' }) });
     const data = await res.json();
     showToast(data.message, !res.ok);
   } catch (err) {
-    showToast('알림을 보내지 못했습니다. 잠시 후 다시 시도해 주십시오.', true);
-  } finally { this.disabled = false; }
+    lastPushError = `${err && err.name || ''} ${err && err.message || ''}`.trim().slice(0, 80);
+    showToast(`알림을 보내지 못했습니다. (${lastPushError || '알 수 없는 오류'})`, true);
+  } finally { this.disabled = false; renderPushState(); }
 });
 document.getElementById('pushDisableBtn').addEventListener('click', async function(){
   const sub = await currentPushSub().catch(() => null);
@@ -5382,7 +5396,7 @@ document.getElementById('pushDisableBtn').addEventListener('click', async functi
   showToast('이 기기 알림을 껐습니다.');
   renderPushState();
 });
-renderPushState();
+renderPushState(20000); // 앱을 막 켰을 때는 서비스 워커 준비가 늦을 수 있어 넉넉히 기다림
 
 // 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
 // 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
