@@ -716,6 +716,7 @@ function enterGameNow(){
   clearInterval(resyncInterval);
   // 화면이 가려져 있으면 동기화하지 않습니다. 서버가 "자리 비움"으로 보고 자동 개봉을 돌리게 (2분 뒤부터)
   resyncInterval = setInterval(() => { if (!document.hidden) refreshStatus(); }, 15000);
+  setTimeout(() => { if (typeof resyncPushSubscription === 'function') resyncPushSubscription(); }, 3000);
 }
 
 async function authFetch(path, options = {}){
@@ -5349,6 +5350,31 @@ async function renderPushState(waitMs = 4000){
   document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
 }
 let pushIsOn = false;
+const IS_SAMSUNG = /SamsungBrowser/.test(navigator.userAgent);
+// 알림 권한 얻기. 앱(TWA)·삼성 인터넷에서는 Notification.permission이 실제와 다르게 "묻기 전"으로 남을 수 있어
+// 푸시 권한(permissionState)을 먼저 보고, 삼성 인터넷은 구독(subscribe)이 직접 한 번만 묻게 둡니다.
+async function ensurePushPermission(){
+  try {
+    const reg = await swReady(8000);
+    const state = await reg.pushManager.permissionState({ userVisibleOnly: true }).catch(() => null);
+    if (state === 'granted') return true;
+    if (state === 'denied') return false;
+  } catch (e) { /* 아래로 */ }
+  if (IS_SAMSUNG) return true; // 구독할 때 삼성 인터넷이 한 번 물음
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  return permission === 'granted';
+}
+// 이 기기의 구독을 서버에 다시 알림 (삼성 인터넷 등은 구독 주소가 바뀌기도 함). 앱을 켤 때 조용히
+async function resyncPushSubscription(){
+  try {
+    if (!pushSupported() || !authToken) return;
+    const reg = await swReady(20000);
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
+    await authFetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON(), prefs: JSON.parse(localStorage.getItem('pushPrefs') || 'null') || pushPrefs(), silent: true }) });
+  } catch (e) { /* 다음에 */ }
+}
 async function savePushSubscription(){
   const keyRes = await authFetch('/api/push/key');
   const { publicKey } = await keyRes.json();
@@ -5377,8 +5403,7 @@ document.getElementById('pushEnableBtn').addEventListener('click', async functio
   if (!pushSupported()) { showToast('이 기기·브라우저는 알림을 지원하지 않습니다.', true); return; }
   this.disabled = true;
   try {
-    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (permission !== 'granted') { showToast('알림 권한이 없습니다. 기기 설정에서 알림을 허용해 주십시오.', true); return; }
+    if (!(await ensurePushPermission())) { showToast('알림 권한이 없습니다. 기기 설정에서 알림을 허용해 주십시오.', true); return; }
     lastPushError = '';
     await savePushSubscription();
     refreshStatus(); // 다음 "가득" 시각을 바로 계산
@@ -5396,8 +5421,7 @@ document.getElementById('pushTestBtn').addEventListener('click', async function(
   this.disabled = true;
   try {
     if (!pushIsOn) {
-      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (permission !== 'granted') { showToast('알림 권한이 없습니다. 기기 설정에서 이 앱의 알림을 허용해 주십시오.', true); return; }
+      if (!(await ensurePushPermission())) { showToast('알림 권한이 없습니다. 기기 설정에서 이 앱의 알림을 허용해 주십시오.', true); return; }
       await savePushSubscription();
       await renderPushState();
     }
@@ -5406,6 +5430,7 @@ document.getElementById('pushTestBtn').addEventListener('click', async function(
       body: JSON.stringify({ endpoint: sub ? sub.endpoint : 'none' }) });
     const data = await res.json();
     showToast(data.message, !res.ok);
+    if (res.ok && IS_SAMSUNG) document.getElementById('pushSamsungHelp').classList.remove('hidden');
   } catch (err) {
     lastPushError = `${err && err.name || ''} ${err && err.message || ''}`.trim().slice(0, 80);
     showToast(`알림을 보내지 못했습니다. (${lastPushError || '알 수 없는 오류'})`, true);
@@ -5421,6 +5446,7 @@ document.getElementById('pushDisableBtn').addEventListener('click', async functi
   renderPushState();
 });
 renderPushState(20000); // 앱을 막 켰을 때는 서비스 워커 준비가 늦을 수 있어 넉넉히 기다림
+document.getElementById('pushSamsungHelp').classList.toggle('hidden', !IS_SAMSUNG);
 
 // 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
 // 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
