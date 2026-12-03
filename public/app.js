@@ -3125,14 +3125,27 @@ const OVERLAY_CLOSE_BUTTONS = {
   awakenOverlay: 'awakenCloseBtn', userActionOverlay: 'userActionCloseBtn', blockListOverlay: 'blockListCloseBtn',
   emailOverlay: 'emailCloseBtn',
 };
+// 보호용 기록에는 이 페이지만의 표시를 붙입니다. 새 버전 안내로 다시 불러오면 이전 기록(표시가 다름)이 지금 칸이 되므로
+// 그 위에 새로 쌓아야 합니다. (예전엔 true 하나라 다시 불러온 뒤 보호 기록이 없어 뒤로가기로 앱이 꺼졌음)
+const BACK_GUARD_ID = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function armBackGuard(){
-  if (!history.state || !history.state.boxGameGuard) history.pushState({ boxGameGuard: true }, '');
+  if (!history.state || history.state.boxGameGuard !== BACK_GUARD_ID) history.pushState({ boxGameGuard: BACK_GUARD_ID }, '');
 }
+// 크롬(앱 포함)은 사람이 화면을 만지지 않은 채 쌓인 기록을 뒤로가기에서 건너뛸 수 있음 → 화면을 만질 때 보호 기록이 없으면 다시 쌓음
+document.addEventListener('pointerdown', () => {
+  if (document.body.classList.contains('in-game') && !exitOverlay.classList.contains('show')) armBackGuard();
+}, true);
 window.addEventListener('popstate', () => {
   if (!document.body.classList.contains('in-game')) return; // 로그인 화면에서는 기본 동작(종료)
   if (exitOverlay.classList.contains('show')) return; // 종료 창에서 한 번 더 누름 → 이미 앱 밖으로 나가는 중
   if (!guideLayer.classList.contains('hidden')) { endGuide(); armBackGuard(); return; }
   if (confirmOverlay.classList.contains('show')) { closeConfirm(false); armBackGuard(); return; }
+  // 사냥터: 싸우는 중이면 나가기 확인, 방 목록이면 광장으로
+  if (typeof hunt !== 'undefined' && hunt.open && !document.querySelector('.info-overlay.show')) {
+    armBackGuard();
+    if (hunt.room) document.getElementById('huntLeaveBtn').click(); else closeHunt();
+    return;
+  }
   const openOverlay = Object.keys(OVERLAY_CLOSE_BUTTONS).find(id => document.getElementById(id).classList.contains('show'));
   if (openOverlay) {
     document.getElementById(OVERLAY_CLOSE_BUTTONS[openOverlay]).click();
@@ -5280,9 +5293,13 @@ function urlBase64ToUint8Array(base64){
   const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
+// 서비스 워커가 늦게 준비되면 화면이 멈춘 듯 보이지 않게 4초까지만 기다림
+function swReady(ms = 4000){
+  return Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('sw timeout')), ms))]);
+}
 async function currentPushSub(){
   if (!pushSupported()) return null;
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady();
   return reg.pushManager.getSubscription();
 }
 function pushPrefs(){
@@ -5295,13 +5312,14 @@ async function renderPushState(){
   const on = Boolean(sub) && Notification.permission === 'granted';
   state.textContent = on ? '켜짐 · 창고 가득 · 상자 가득 · 레이드' : (Notification.permission === 'denied' ? '꺼짐 · 기기 설정에서 알림이 차단됨' : '꺼짐');
   document.getElementById('pushEnableBtn').textContent = on ? '알림 종류 저장' : '이 기기에서 알림 받기';
-  document.getElementById('pushTestBtn').classList.toggle('hidden', !on);
+  pushIsOn = on;
   document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
 }
+let pushIsOn = false;
 async function savePushSubscription(){
   const keyRes = await authFetch('/api/push/key');
   const { publicKey } = await keyRes.json();
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady(8000);
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
   const res = await authFetch('/api/push/subscribe', {
@@ -5337,12 +5355,22 @@ document.getElementById('pushEnableBtn').addEventListener('click', async functio
     renderPushState();
   }
 });
+// 시험 알림: 아직 이 기기 알림이 꺼져 있으면 먼저 켜고 보냄
 document.getElementById('pushTestBtn').addEventListener('click', async function(){
+  if (!pushSupported()) { showToast('이 기기·브라우저는 알림을 지원하지 않습니다.', true); return; }
   this.disabled = true;
   try {
+    if (!pushIsOn) {
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') { showToast('알림 권한이 없습니다. 기기 설정에서 이 앱의 알림을 허용해 주십시오.', true); return; }
+      await savePushSubscription();
+      await renderPushState();
+    }
     const res = await authFetch('/api/push/test', { method: 'POST' });
     const data = await res.json();
     showToast(data.message, !res.ok);
+  } catch (err) {
+    showToast('알림을 보내지 못했습니다. 잠시 후 다시 시도해 주십시오.', true);
   } finally { this.disabled = false; }
 });
 document.getElementById('pushDisableBtn').addEventListener('click', async function(){
