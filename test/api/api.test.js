@@ -521,15 +521,86 @@ test('광장 스킬: 포인트로 배우고, 모자라면 거절, 조각으로 �
   // 조각(수집모드)으로 포인트 사기: 100개
   assert.equal((await api('POST', '/skills/buy-point', u.token)).status, 400, '조각 없음');
   await setClaim(u.id, 'collection', 'mythic_shards = 150');
+  // 조각이 있어도 초월 횟수만큼만 살 수 있음
+  r = await api('POST', '/skills/buy-point', u.token);
+  assert.equal(r.status, 400, '초월 0회면 못 삼');
+  assert.match(r.data.message, /초월/);
+  await pool.query('UPDATE users SET transcend_count = 1 WHERE id = $1', [u.id]);
   r = await api('POST', '/skills/buy-point', u.token);
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal(r.data.points.total, 2);
+  assert.equal(r.data.points.total, 3, '기본 1 + 초월 1 + 산 1');
+  assert.equal(r.data.points.buyCost, null, '초월 1회면 1포인트까지');
   assert.equal(r.data.shards, 50);
   assert.equal((await claim(u.id, 'collection')).mythic_shards, 50);
   r = await api('POST', '/skills/learn', u.token, { key: 'freeze' });
   assert.equal(r.status, 200);
   r = await api('POST', '/skills/reset', u.token);
-  assert.equal(r.data.points.free, 2);
+  assert.equal(r.data.points.free, 3);
   assert.equal(r.data.skills.find(s => s.key === 'whirl').level, 0);
   assert.equal((await api('POST', '/skills/learn', u.token, { key: 'nope' })).status, 400);
+});
+
+test('사냥 장비: 착용 · 가방 아이템으로 강화 · 분해하면 신화 조각', async () => {
+  const u = await newUser();
+  let r = await api('GET', '/gear', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.hunter.level, 1);
+  assert.equal(r.data.gear.length, 0);
+  const ins = (slot, rarity) => pool.query('INSERT INTO hunt_gear (user_id, slot, rarity, level) VALUES ($1, $2, $3, 10) RETURNING id', [u.id, slot, rarity]);
+  const a = (await ins('weapon', 'rare')).rows[0].id;
+  const b = (await ins('weapon', 'common')).rows[0].id;
+  r = await api('POST', '/gear/equip', u.token, { id: a });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  r = await api('POST', '/gear/equip', u.token, { id: b });
+  assert.deepEqual(r.data.gear.filter(g => g.equipped).map(g => g.id), [b], '같은 부위는 하나만');
+  // 강화 +1: 가방(지금 모드 = 기록모드)의 일반 아이템 5개
+  assert.equal((await api('POST', '/gear/enhance', u.token, { id: b })).status, 400, '재료 없음');
+  await pool.query(`INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'record', 'rusty_coin', 7)
+    ON CONFLICT (user_id, mode, item_key) DO UPDATE SET count = 7`, [u.id]);
+  r = await api('POST', '/gear/enhance', u.token, { id: b });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.gear.find(g => g.id === b).enhance, 1);
+  assert.equal(r.data.materials.common, 2);
+  // 착용 중이면 분해 못 함, 벗으면 분해 → 조각
+  assert.equal((await api('POST', '/gear/dismantle', u.token, { id: b })).status, 400);
+  const before = (await claim(u.id, 'collection')).mythic_shards;
+  r = await api('POST', '/gear/dismantle', u.token, { id: a });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await claim(u.id, 'collection')).mythic_shards, before + r.data.shards);
+  assert.equal(r.data.gear.length, 1);
+  // 남의 장비는 건드릴 수 없음
+  const v = await newUser();
+  assert.equal((await api('POST', '/gear/equip', v.token, { id: b })).status, 404);
+});
+
+test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 1분 안에 또 만들 수 없음', async () => {
+  const WebSocket = require('ws');
+  const u = await newUser();
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(u.token)}`);
+  const msgs = [];
+  ws.on('message', d => msgs.push(JSON.parse(d)));
+  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  const waitFor = async (t, ms = 5000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { const m = msgs.find(x => x.t === t); if (m) return m; await new Promise(r => setTimeout(r, 50)); }
+    throw new Error(`${t} 안 옴`);
+  };
+  await waitFor('init'); // 광장에 들어간 뒤부터 메시지를 받음
+  ws.send(JSON.stringify({ t: 'hcreate', level: 9 }));
+  assert.match((await waitFor('hnotice')).text, /방 수준/, '레벨 1은 3까지만');
+  ws.send(JSON.stringify({ t: 'hcreate', level: 2 }));
+  const init = await waitFor('hinit');
+  assert.equal(init.room.level, 2);
+  const wave = await waitFor('hwave');
+  assert.equal(wave.wave, 1);
+  assert.ok(wave.monsters.length >= 3);
+  ws.send(JSON.stringify({ t: 'htap', mid: wave.monsters[0].id }));
+  const hit = await waitFor('hhit');
+  assert.ok(hit.dmg >= 1);
+  ws.send(JSON.stringify({ t: 'hleave' }));
+  await new Promise(r => setTimeout(r, 200));
+  msgs.length = 0;
+  ws.send(JSON.stringify({ t: 'hcreate', level: 1 }));
+  assert.match((await waitFor('hnotice')).text, /1분/);
+  ws.close();
 });

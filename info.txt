@@ -18,7 +18,8 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── starter.js             초보 미션 5단계 (조건·보상 상자 수)
 │   ├── events.js              주간(주말) 이벤트 일정·종류
 │   ├── tapguard.js            두드리기 매크로 감지 (장부 → 3분 뒤 되돌림)
-│   ├── lobbyskills.js         광장 스킬 표 (강타·회오리·얼음 결박·질주, 스킬 포인트)
+│   ├── lobbyskills.js         광장 스킬 표 (강타·회오리·얼음 결박·질주, 스킬 포인트: 초월·사냥 레벨·조각)
+│   ├── hunt.js                사냥터 밸런스 식 (레벨·몬스터 체력·보상·장비 능력치·강화 재료·방 제한)
 │   └── transcend.js           상자 강화(+0~+20) 확률·비용표와 초월 규칙
 ├── lib/
 │   ├── http.js                트랜잭션 헬퍼(withTransaction) + 공통 에러 응답(handle, HttpError)
@@ -27,11 +28,13 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── token.js               JWT 발급/검증
 │   ├── push.js                푸시 알림 보내기 (창고·상자 가득 예약 · 레이드), VAPID 키 관리
 │   ├── moderation.js          욕설 감지 기록 · 제재 추천 · 운영자 메일 · 채팅 제한
-│   └── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
+│   ├── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
+│   └── hunt.js                사냥방 (사람이 만드는 방 · 웨이브 · 보상, 광장 연결의 h 메시지)
 ├── routes/feedback.js         게임 안 의견 보내기 (운영자 메일)
 ├── routes/push.js             푸시 알림 구독 API
 ├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)
-├── routes/skills.js           광장 스킬 배우기 · 조각으로 포인트 사기 · 되돌리기
+├── routes/skills.js           광장 스킬 배우기 · 조각으로 포인트 사기(초월 횟수까지) · 되돌리기
+├── routes/gear.js             사냥 장비 (착용 · 가방 아이템으로 강화 · 분해 → 신화 조각)
 ├── migrations/
 │   ├── 001_idle_progression.sql  업그레이드·자동화·환생 포인트 컬럼 추가
 │   ├── 002_auto_open_time_and_prestige_shop.sql  자동 개봉 시간·환생 상점 컬럼 추가
@@ -47,10 +50,12 @@ box-game/                    ← GitHub 저장소 루트
 │   └── … 026_nickname_history.sql  닉네임 바꾼 기록 (프로필 창)
 │   └── … 027_push_daily.sql  매일 오전 9시 알림 보낸 날
 │   └── … 028_tap_guard.sql · 029_lobby_skills.sql  매크로 감지 장부 · 광장 스킬
+│   └── … 030_hunt.sql  사냥 경험치 · 하루 보상 · 사냥 장비 표
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
 │   ├── process_art.py         받은 AI 그림 → 배경 지우기·크기 맞추기·WebP → public/art/ + manifest.js
+│   ├── hunt-balance-chart.js  사냥터 밸런스 그래프 → docs/hunt_balance_*.svg
 │   ├── check-emoji.js         화면에 나갈 이모지가 icons.js에 모두 등록됐는지 검사
 │   ├── retention-report.js    재미 지표 (잔존율·진행 도달률, 주간 백업 때 자동 출력)
 │   ├── economy-report.js      경제 밸런스 표 (분당 수입 대비 가격·보상, 주간 백업 때 자동 출력)
@@ -63,6 +68,7 @@ box-game/                    ← GitHub 저장소 루트
 ├── test/api/                  서버 API 시험 (시험용 DB 필요)  npm run test:api
 ├── test/fixtures/base_schema.sql  시험용 기본 표 (마이그레이션 이전 표를 다시 만든 것)
 ├── docs/ART_PROMPTS.md        AI 그림 요청서 (자동 생성)
+├── docs/HUNT_DESIGN.md        사냥터 설계 · 밸런스 표 · 그래프
 ├── .github/workflows/backup.yml  주간 DB 백업 (암호화, Actions Artifacts 90일)
 ├── .github/workflows/check.yml  PR마다 자동 검사 (문법·이모지·버전·마이그레이션)
 ├── middleware/

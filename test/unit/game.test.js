@@ -203,3 +203,52 @@ test('매크로 감지: 기계처럼 일정한 간격만 잡고, 사람처럼 �
   assert.equal(tg.due(g, now), false);
   assert.equal(tg.due(g, new Date(now.getTime() + tg.HOLD_MS)), true);
 });
+
+// 사냥터 밸런스 (game/hunt.js) · 광장 스킬 포인트 (game/lobbyskills.js)
+const H = require('../../game/hunt');
+const LS = require('../../game/lobbyskills');
+
+test('사냥: 경험치 → 레벨, 필요 경험치는 레벨마다 늘어남', () => {
+  assert.equal(H.levelOf(0).level, 1);
+  assert.equal(H.levelOf(H.xpToNext(1)).level, 2);
+  for (let L = 1; L < H.LEVEL_MAX - 1; L++) assert.ok(H.xpToNext(L + 1) > H.xpToNext(L));
+  assert.equal(H.levelOf(1e15).level, H.LEVEL_MAX);
+  assert.equal(H.levelOf(1e15).next, null);
+});
+
+test('사냥: 같은 레벨 · 같은 레벨 일반 무기면 처치 시간이 레벨과 상관없이 거의 같음', () => {
+  for (const L of [1, 10, 25, 50]) {
+    const taps = H.monsterHp(L, 'normal', 1) / H.tapDamage(L, H.gearStat('weapon', L, 'common'));
+    assert.ok(taps >= 18 && taps <= 22, `L${L}: ${taps}번`);
+  }
+  // 파티는 인원만큼은 아니지만 체력이 늘어남
+  assert.ok(H.monsterHp(10, 'normal', 4) < H.monsterHp(10, 'normal', 1) * 4);
+});
+
+test('사냥 장비: 등급 · 강화가 높을수록 능력치가 높고, 강화 재료는 단계마다 등급이 오름', () => {
+  let prev = 0;
+  for (const r of H.GEAR_RARITIES) { const v = H.gearStat('weapon', 10, r); assert.ok(v > prev); prev = v; }
+  assert.ok(H.gearStat('weapon', 10, 'common', 10) > H.gearStat('weapon', 10, 'common', 0));
+  assert.ok(H.gearStat('boots', 50, 'mythic', 10) <= 40, '치명타 상한');
+  assert.equal(H.enhanceCost(1).rarity, 'common');
+  assert.equal(H.enhanceCost(5).rarity, 'rare');
+  assert.equal(H.enhanceCost(8).rarity, 'epic');
+  assert.equal(H.enhanceCost(10).rarity, 'legendary');
+});
+
+test('사냥 보상: 높은 방 · 보스 웨이브일수록 크고, 부적이 있으면 늘어남', () => {
+  assert.ok(H.waveReward(20, 1).boxes > H.waveReward(5, 1).boxes);
+  assert.equal(H.waveReward(10, 5).boxes, H.waveReward(10, 1).boxes * 3);
+  assert.ok(H.waveReward(10, 1, 50).boxes > H.waveReward(10, 1).boxes);
+  assert.deepEqual(H.waveMonsters(5, 2), ['boss', 'fast', 'fast']);
+});
+
+test('스킬 포인트: 초월 · 사냥 레벨 5마다 늘고, 조각 구매는 초월 횟수까지', () => {
+  assert.equal(LS.totalPoints(0, 0, 1), 1);
+  assert.equal(LS.totalPoints(2, 1, 10), 1 + 2 + 2 + 1);
+  assert.equal(LS.buyCap(0), 0);
+  assert.equal(LS.buyCap(3), 3);
+  assert.equal(LS.buyCap(99), LS.SP_BUY_MAX);
+  assert.equal(LS.skillState({}, 0, 0).points.buyCost, null, '초월 전엔 못 삼');
+  assert.ok(LS.skillState({}, 1, 0).points.buyCost > 0);
+});

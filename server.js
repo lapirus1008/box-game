@@ -106,6 +106,8 @@ app.use('/api/feedback', boxLimiter, require('./routes/feedback'));
 
 // 광장 스킬 (스킬 포인트 · 배우기 · 조각으로 포인트 사기)
 app.use('/api/skills', boxLimiter, require('./routes/skills'));
+// 사냥 장비 (착용 · 분해 · 가방 아이템으로 강화)
+app.use('/api/gear', boxLimiter, require('./routes/gear'));
 
 // 운영자 처리 화면 (운영 검토 메일의 버튼 · 서명 링크로만 동작)
 app.use('/api/admin', require('./routes/admin'));

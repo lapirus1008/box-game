@@ -5,7 +5,7 @@
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
 
-## 지금 할 일 (완료 176 / 전체 176)
+## 지금 할 일 (완료 176 / 전체 184)
 
 ### 1. 다시 첨부할 것: 없음
 
@@ -14,7 +14,7 @@
 
 ### 3. 남은 것
 
-- UI·광장 묶음: 모두 완료
+- UI·광장 묶음: `U13` · `U14` · `L06` (아래 1·2장의 프롬프트)
 - 일반~전설 아이템: 모두 완료
 - 신화 아이템 0종: 한 장에 4종 묶음  (아래 4장)
 
@@ -23,8 +23,8 @@
 
 | 순서 | 묶음 | 개수 | 방식 |
 |---|---|---|---|
-| 1 | UI 아이콘 `U01`~`U11` | 45종 | 한 장에 4종 (2×2) |
-| 2 | 광장 소품 `L01`~`L04` | 17종 | 한 장에 4종 (2×2) |
+| 1 | UI 아이콘 `U01`~`U11` | 50종 | 한 장에 4종 (2×2) |
+| 2 | 광장 소품 `L01`~`L04` | 20종 | 한 장에 4종 (2×2) |
 | 2-1 | 홈 화면 큰 상자 `C01` | 3종 | 같은 상자 3가지 상태를 한 장에 |
 | 3 | 일반~전설 아이템 | 11종 | 1종씩, 4가지 버전 중 고르기 |
 | 4 | 신화 아이템 (테마별) | 100종 | 한 장에 4종 `M01`~`M29` (또는 1종씩) |
@@ -218,6 +218,32 @@ A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fan
 A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a heavy golden war hammer striking down with a bright orange impact burst. Top-right: a swirling cyan tornado whirlwind. Bottom-left: a pale blue ice crystal snowflake with frosty shards. Bottom-right: a winged golden boot.
 ```
 
+### U13 · 사냥 장비 부위 (무기 · 장갑 · 장화 · 부적)
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `ui/gear_weapon` | 무기 |
+| 오른쪽 위 | `ui/gear_gloves` | 장갑 |
+| 왼쪽 아래 | `ui/gear_boots` | 장화 |
+| 오른쪽 아래 | `ui/gear_charm` | 부적 |
+
+```
+A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a short steel sword with a golden hilt. Top-right: a pair of brown leather adventurer gloves with metal knuckle plates. Bottom-left: a pair of sturdy brown leather adventurer boots. Bottom-right: a round lucky charm amulet with a green gem on a red string.
+```
+
+### U14 · 사냥터 버튼 · 나머지 칸은 비움
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `ui/hunt` | 사냥터 |
+| 오른쪽 위 | `-` | (비움) |
+| 왼쪽 아래 | `-` | (비움) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fantasy treasure-collecting game, hand-painted digital art, chunky readable shape with a thin dark outline, minimal detail so it reads clearly at very small size, soft lighting, rich colors. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: two crossed swords over a small wooden shield. Top-right: leave this quadrant empty. Bottom-left: leave this quadrant empty. Bottom-right: leave this quadrant empty.
+```
+
 ## 2. 광장 소품
 
 ### L01 · 광장 가운데 · 연못
@@ -283,6 +309,19 @@ A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top
 
 ```
 A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a small cute shining golden treasure chest with silver bands and a red jewel lock, little sparkles on it. Top-right: a huge ornate golden treasure chest boss with a small crown on the lid, glowing red jewel eyes on the front, big and imposing but cute. Bottom-left: a small purple wooden mimic treasure chest monster with the lid slightly open showing cartoon teeth and a playful tongue, two round eyes, mischievous and cute. Bottom-right: leave this quadrant empty.
+```
+
+### L06 · 사냥터 몬스터 (상자벌레 · 날쌘 미믹 · 돌상자)
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `lobby/hunt_bug` | 상자벌레 (보통) |
+| 오른쪽 위 | `lobby/hunt_fast` | 날쌘 미믹 (빠름) |
+| 왼쪽 아래 | `lobby/hunt_tank` | 돌상자 (단단함) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a cute small beetle-like monster whose shell is a tiny wooden treasure chest, six little legs, round eyes. Top-right: a small slim teal mimic treasure chest monster with little wings and speed lines, cheeky grin. Bottom-left: a big chunky treasure chest monster made of grey stone blocks with moss, sleepy heavy eyes. Bottom-right: leave this quadrant empty.
 ```
 
 ## 2-1. 홈 화면 큰 상자
