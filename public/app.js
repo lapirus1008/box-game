@@ -228,17 +228,20 @@ const WAITING_LINES = [
 ];
 (async function tryAutoLogin(){
   await Promise.race([configReady, new Promise(r => setTimeout(r, 4000))]);
-  if (!authToken && !guestCreds() && appGateActive()) { showAppGate(); return; }
+  // 처음 화면에서 걸어 둔 "자동 로그인 중" 표시(boot-login)는 여기서 실제 상태로 넘겨줌
+  const endBoot = () => document.documentElement.classList.remove('boot-login');
+  if (!authToken && !guestCreds() && appGateActive()) { endBoot(); showAppGate(); return; }
   if (!authToken) {
     // 토큰이 없어도 이 기기에 손님 계정이 있으면 그것으로 들어옵니다 (아래 게스트 코드가 읽힌 뒤)
     await new Promise(resolve => setTimeout(resolve, 0));
-    if (!guestCreds()) return;
-    try { if (!(await guestRelogin())) return; } catch (e) { return; }
+    if (!guestCreds()) { endBoot(); return; }
+    try { if (!(await guestRelogin())) { endBoot(); return; } } catch (e) { endBoot(); return; }
   }
   const box = document.getElementById('autoLoginBox');
   const text = document.getElementById('autoLoginText');
   authScreen.classList.add('auto-login');
   box.classList.remove('hidden');
+  endBoot();
   // 잠든 서버는 오류 대신 한참 동안 응답을 안 주기도 해서, 3초가 넘으면 기다리는 문구를 돌립니다.
   let funTimer = null;
   const startWaitingFun = () => {
@@ -5091,12 +5094,12 @@ document.getElementById('emailCodeInput').addEventListener('keydown', (e) => {
 // 앱으로 돌아올 때와 15분마다 version.json을 확인해서 버전이 바뀌었으면 위쪽에 "새로고침" 안내를 띄웁니다.
 // (version.json은 scripts/bump-version.js가 만듭니다)
 // -------------------------------
-const VERSION_CHECK_MS = 15 * 60 * 1000;
+const VERSION_CHECK_MS = 5 * 60 * 1000;
 let versionBannerShown = false;
 let lastVersionCheck = 0;
 async function checkAppVersion(){
   if (APP_VERSION === 'dev' || versionBannerShown) return;
-  if (Date.now() - lastVersionCheck < 60 * 1000) return; // 너무 자주 확인하지 않기
+  if (Date.now() - lastVersionCheck < 20 * 1000) return; // 너무 자주 확인하지 않기
   lastVersionCheck = Date.now();
   try {
     const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -5105,6 +5108,15 @@ async function checkAppVersion(){
     if (version && version !== APP_VERSION) showUpdateBanner();
   } catch (e) { /* 오프라인 등: 다음에 다시 */ }
 }
+// 설정 맨 아래: 지금 화면 버전. 누르면 바로 새 버전 확인
+const settingsVersionEl = document.getElementById('settingsVersion');
+settingsVersionEl.textContent = `버전 ${APP_VERSION} · 새 버전 확인`;
+settingsVersionEl.addEventListener('click', async () => {
+  if (versionBannerShown) { location.reload(); return; }
+  lastVersionCheck = 0;
+  await checkAppVersion();
+  if (!versionBannerShown) showToast('지금 최신 버전입니다');
+});
 function showUpdateBanner(){
   versionBannerShown = true;
   const bar = document.createElement('button');
@@ -5114,8 +5126,11 @@ function showUpdateBanner(){
   document.body.appendChild(bar);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAppVersion(); });
+window.addEventListener('focus', checkAppVersion);
+window.addEventListener('pageshow', checkAppVersion);
+window.addEventListener('online', checkAppVersion);
 setInterval(checkAppVersion, VERSION_CHECK_MS);
-setTimeout(checkAppVersion, 30 * 1000);
+setTimeout(checkAppVersion, 8 * 1000);
 
 // -------------------------------
 // 설정: 효과음 · 진동 켜고 끄기 (public/fx.js)

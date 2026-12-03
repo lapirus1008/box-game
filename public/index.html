@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<!-- 저장된 로그인(또는 손님 계정)이 있으면 처음부터 "자동 로그인 중"만 보이게: 로그인 · 손님 시작 버튼이 잠깐 보였다 사라지지 않도록 -->
+<script>try{if(localStorage.getItem('boxGameToken')||localStorage.getItem('boxGameGuest'))document.documentElement.classList.add('boot-login');}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="상자를 열어 신화 아이템 100종을 모으는 방치형 수집 게임. 매일 바뀌는 신화와 규칙!">
@@ -11,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261203e">
+<link rel="stylesheet" href="style.css?v=20261203f">
 </head>
 <body>
 
@@ -189,6 +191,7 @@
       <button class="settings-item" id="logoutBtn">🚪 로그아웃</button>
       <button class="settings-item danger" id="openDeleteAccountBtn">🗑 계정 삭제</button>
     </div>
+    <button class="link-btn settings-version" id="settingsVersion" type="button"></button>
     <button id="settingsCloseBtn">닫기</button>
   </div>
 </div>
@@ -930,11 +933,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261203e"></script>
-<script src="profanity.js?v=20261203e"></script>
-<script src="fx.js?v=20261203e"></script>
-<script src="icons.js?v=20261203e"></script>
-<script src="app.js?v=20261203e"></script>
+<script src="art/manifest.js?v=20261203f"></script>
+<script src="profanity.js?v=20261203f"></script>
+<script src="fx.js?v=20261203f"></script>
+<script src="icons.js?v=20261203f"></script>
+<script src="app.js?v=20261203f"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {
