@@ -1607,7 +1607,9 @@ body.in-game .tab-bar{
 .settings-item.install-item{ color:var(--gold); border-color:var(--gold-dim); }
 
 /* 자동 로그인 중: 로그인 폼 대신 진행 표시 */
-#authScreen.auto-login > *:not(h1):not(.subtitle):not(#autoLoginBox){ display:none !important; }
+#authScreen.auto-login > *:not(h1):not(.subtitle):not(#autoLoginBox),
+html.boot-login #authScreen > *:not(h1):not(.subtitle):not(#autoLoginBox):not(.auth-chest){ display:none !important; }
+html.boot-login #autoLoginBox.hidden{ display:block !important; }
 .auto-login-box{ display:flex; flex-direction:column; align-items:center; gap:12px; padding:20px 0 8px; }
 .auto-login-box.hidden{ display:none; }
 .auto-login-box p{ margin:0; font-size:13px; color:var(--ink-dim); text-align:center; line-height:1.5; }
@@ -3050,3 +3052,5 @@ span.gear-ic{ display:inline-block; background:rgba(255,255,255,0.08); }
 .gear-btns button small{ font-size:9px; opacity:.8; }
 
 .push-diag{ margin:6px 0 4px; font-size:10px; color:var(--ink-dim); text-align:center; word-break:keep-all; }
+
+button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; color:var(--ink-dim); }
