@@ -2222,6 +2222,9 @@ function buyUpgrade(key, btn){
 function showToast(message, isError){
   const toast = document.getElementById('toast');
   toast.textContent = message;
+  // 광장 · 사냥방에서는 위쪽 정보 칸에 묻히지 않게 화면 가운데 쪽(내 캐릭터 위)에 띄움
+  const lobbyView = document.getElementById('lobbyView');
+  toast.classList.toggle('in-lobby', Boolean(lobbyView && lobbyView.offsetParent));
   toast.classList.toggle('error', Boolean(isError));
   toast.classList.add('show');
   clearTimeout(toastTimer);
@@ -3954,7 +3957,7 @@ function handleLobbyMessage(msg){
     showToast(msg.text, !msg.ok);
   } else if (msg.t === 'gspawn') {
     addLobbyGolden(msg.g);
-    showToast('✨ 광장 어딘가에 황금 상자가 나타났습니다! 🎁 를 따라가 톡톡 두드려 보십시오');
+    showToast('✨ 광장 어딘가에 황금 상자가 나타났습니다! 🎁 를 따라가 공격 버튼으로 두드려 보십시오');
   } else if (msg.t === 'gmove') {
     if (lobbyGolden) {
       const cur = lobbyPosAt(lobbyGolden.motion);
@@ -4250,7 +4253,7 @@ let lobbySuppressClick = false;
 lobbyStage.addEventListener('pointerup', lobbyEndStick);
 lobbyStage.addEventListener('pointercancel', lobbyEndStick);
 
-// 늘 보이는 조이스틱 (왼쪽 아래). 누르고 끄는 방향으로 걷습니다. 화면 아무 데나 끌면 이 조이스틱이 그 자리로 따라옴
+// 늘 보이는 조이스틱 (아래 가운데). 누르고 끄는 방향으로 걷습니다. 화면 아무 데나 끌면 이 조이스틱이 그 자리로 따라옴
 lobbyJoyEl.addEventListener('pointerdown', (e) => {
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
   e.preventDefault();
@@ -4277,6 +4280,7 @@ lobbyJoyEl.addEventListener('pointercancel', lobbyEndStick);
 function showLobbyControls(on){
   lobbyJoyEl.classList.toggle('hidden', !on);
   document.getElementById('lobbyActions').classList.toggle('hidden', !on);
+  huntAttackBtn.classList.toggle('hidden', !on); // 공격 버튼: 광장(황금 상자 · 레이드)과 사냥방 모두
   if (!on) resetLobbySteering();
 }
 
@@ -4317,7 +4321,7 @@ function showLobbyMoveHint(force){
     hint = document.createElement('div');
     hint.id = 'lobbyMoveHint';
     hint.className = 'lobby-move-hint';
-    hint.innerHTML = '<span class="lmh-hand"></span>왼쪽 아래 조이스틱을 끌어서 움직이기';
+    hint.innerHTML = '<span class="lmh-hand"></span>아래 조이스틱을 끌어서 움직이기';
     lobbyStage.appendChild(hint);
   }
   hint.classList.remove('hidden');
@@ -4379,7 +4383,7 @@ function addLobbyGolden(g){
   const el = document.createElement('div');
   el.className = 'lobby-golden';
   el.innerHTML = `
-    <div class="lg-hint">👆 가까이 가서 톡톡!</div>
+    <div class="lg-hint">가까이 가서 공격!</div>
     <div class="lg-body"><span class="lg-glow"></span><img src="${lobbyArt('lobby/golden_box', 'gold_chest')}" alt="황금 상자" draggable="false"></div>
     <div class="lg-hp"><div class="lg-hp-fill"></div></div>`;
   lobbyWorld.appendChild(el);
@@ -4450,6 +4454,7 @@ function pointLobbyArrow(arrow, mePos, box){
 }
 function updateLobbyGoldenHint(){
   updateLobbyRaidHud();
+  if (!hunt.room) huntAttackBtn.classList.toggle('near', Boolean(lobbyAttackTarget()));
   const arrow = document.getElementById('lobbyGoldenArrow');
   // 화살표는 레이드 상자를 먼저 가리킴
   const target = lobbyRaid || lobbyGolden;
@@ -4463,12 +4468,12 @@ function updateLobbyGoldenHint(){
   if (lobbyGolden) {
     const near = lobbyDistPx(mePos, lobbyPosAt(lobbyGolden.motion)) <= lobbyTapRange(false);
     lobbyGolden.el.classList.toggle('near', near);
-    lobbyGolden.el.querySelector('.lg-hint').textContent = near ? '👆 톡톡! 두드리기' : '🎁 황금 상자';
+    lobbyGolden.el.querySelector('.lg-hint').textContent = near ? '공격 버튼으로 두드리기' : '🎁 황금 상자';
   }
   if (lobbyRaid) {
     const near = lobbyDistPx(mePos, box) <= lobbyTapRange(true);
     lobbyRaid.el.classList.toggle('near', near);
-    lobbyRaid.el.querySelector('.lr-hint').textContent = near ? '👊 연타! 다 같이 두드리기' : '🐉 거대 황금 상자';
+    lobbyRaid.el.querySelector('.lr-hint').textContent = near ? '공격 버튼 연타! 다 같이' : '🐉 거대 황금 상자';
   }
   pointLobbyArrow(arrow, mePos, box);
 }
@@ -5146,8 +5151,8 @@ if (window.ResizeObserver) {
 document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
   askConfirm({
     title: '🎪 광장 도움말',
-    text: '· 왼쪽 아래 조이스틱(또는 화면 아무 곳)을 누른 채 끌면 그 방향으로 걷습니다. 손을 떼면 멈춥니다. (PC는 방향키·WASD)\n'
-      + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 톡톡 두드리면 보상을 받습니다.\n'
+    text: '· 아래 조이스틱(또는 화면 아무 곳)을 누른 채 끌면 그 방향으로 걷습니다. 손을 떼면 멈춥니다. (PC는 방향키·WASD)\n'
+      + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 오른쪽 아래 공격 버튼으로 두드리면 보상을 받습니다.\n'
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
       + '· 레이드 때는 미믹(작은 상자)이 거대 상자를 지킵니다. 미믹이 남아 있으면 거대 상자 피해가 절반이니 먼저 잡으십시오.\n'
       + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드나 사냥방에서 오른쪽 아래 버튼으로 씁니다. 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.\n'
@@ -6338,10 +6343,41 @@ document.getElementById('huntLeaveBtn').addEventListener('click', async () => {
   if (!ok || !hunt.room) return;
   lobbySend({ t: 'hleave' }); // 서버가 광장 방으로 돌려보냄 (init)
 });
+// 광장 공격 버튼: 닿는 것 중 미믹 → 거대 상자 → 황금 상자 순서 (미믹이 지키는 동안 거대 상자 피해가 절반이라 미믹 먼저)
+function lobbyAttackTarget(){
+  const me = lobbyPlayers.get(lobbyMe);
+  if (!me) return null;
+  const mp = lobbyPosAt(me.motion);
+  if (lobbyRaid) {
+    let best = null, bestD = Infinity;
+    for (const m of (lobbyRaid.minions || new Map()).values()) {
+      const d = lobbyDistPx(mp, lobbyPosAt(m.motion));
+      if (d <= lobbyTapRange(false) && d < bestD) { best = m; bestD = d; }
+    }
+    if (best) return { kind: 'minion', m: best };
+    if (lobbyDistPx(mp, lobbyPosAt(lobbyRaid.motion)) <= lobbyTapRange(true)) return { kind: 'raid' };
+  }
+  if (lobbyGolden && lobbyDistPx(mp, lobbyPosAt(lobbyGolden.motion)) <= lobbyTapRange(false)) return { kind: 'golden' };
+  return null;
+}
+function lobbyAttack(){
+  const t = lobbyAttackTarget();
+  if (!t) {
+    if (Date.now() - hunt.lastFarAt < 1500) return;
+    hunt.lastFarAt = Date.now();
+    showToast(lobbyRaid || lobbyGolden ? '상자에 더 가까이 가서 공격하십시오' : '지금은 공격할 상자가 없습니다');
+    return;
+  }
+  if (t.kind === 'minion') lobbySend({ t: 'mtap', id: t.m.id });
+  else if (t.kind === 'raid') lobbySend({ t: 'rtap' });
+  else lobbySend({ t: 'gtap' });
+  if (window.FX) FX.vibrate(15);
+  huntAttackBtn.classList.remove('hit'); void huntAttackBtn.offsetWidth; huntAttackBtn.classList.add('hit');
+}
 // 공격 버튼: 닿는 몬스터(고른 것 → 가장 가까운 것)를 때림. 없으면 가장 가까운 몬스터 쪽으로 안내
 huntAttackBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!hunt.room) return;
+  if (!hunt.room) { lobbyAttack(); return; }
   const t = huntPickTarget();
   if (t) { huntAttack(t); huntAttackBtn.classList.remove('hit'); void huntAttackBtn.offsetWidth; huntAttackBtn.classList.add('hit'); return; }
   huntTooFar(hunt.monsters.size ? '몬스터에 더 가까이 가십시오' : '몬스터가 나오기를 기다리는 중입니다');

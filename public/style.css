@@ -1148,6 +1148,8 @@ body.mode-collection .collection-mode-notice{ display:block; }
 }
 .toast.show{ opacity:1; transform:translate(-50%, 0); }
 .toast.error{ border-color:var(--danger); }
+/* 광장 · 사냥방: 위쪽 정보 칸에 묻히지 않게 내 캐릭터 위쪽에 */
+.toast.in-lobby{ top:auto; bottom:calc(var(--lobby-chat-h, 120px) + var(--tabbar-h, 66px) + 144px); width:max-content; font-size:14px; padding:10px 18px; }
 
 /* 서버 연결이 끊겼을 때 위에 계속 떠 있는 안내 */
 .conn-banner{
@@ -3070,7 +3072,7 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .push-samsung p{ margin:0; color:var(--ink-dim); }
 
 /* ── 늘 보이는 조이스틱(왼쪽 아래) · 공격·스킬 버튼(오른쪽 아래). 채팅 칸 바로 위 ── */
-.lobby-joy{ position:absolute; left:14px; bottom:calc(var(--lobby-chat-h, 120px) + 18px); z-index:26; width:112px; height:112px; border-radius:50%;
+.lobby-joy{ position:absolute; left:calc(50% - 56px); bottom:calc(var(--lobby-chat-h, 120px) + 18px); z-index:26; width:112px; height:112px; border-radius:50%;
   background:radial-gradient(circle, rgba(255,255,255,.14), rgba(255,255,255,.05) 65%, rgba(255,255,255,.02)); border:2px solid rgba(255,255,255,.28);
   touch-action:none; -webkit-tap-highlight-color:transparent; box-shadow:0 4px 14px rgba(0,0,0,.3); }
 .lobby-joy.hidden{ display:none; }
@@ -3094,7 +3096,7 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .hunt-attack-btn.hit{ transform:scale(.92); transition:transform .06s; }
 .lobby-line.hunt-sys{ color:var(--ink-dim); font-size:12px; }
 .lobby-line.hunt-sys.reward{ color:#ffe27a; }
-.lobby-move-hint{ bottom:calc(var(--lobby-chat-h, 120px) + 140px); left:24px; transform:none; animation:none; }
+.lobby-move-hint{ bottom:calc(var(--lobby-chat-h, 120px) + 140px); left:50%; transform:translateX(-50%); animation:none; }
 /* 방 목록(위쪽 층)이 길게 펼쳐지면 조이스틱 · 스킬 버튼 위에 보이게 */
 #lobbyView .lobby-top{ z-index:28; }
 /* 오른쪽 끝 세로 한 줄: 스킬(위) → 공격(아래) */
@@ -3106,3 +3108,24 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 #lobbyView .lobby-actions .lobby-skill-btn .lsb-cd{ font-size:17px; }
 .hunt-attack-btn{ width:76px; height:76px; }
 .hunt-section{ margin:0 0 12px; padding:0 0 10px; border-top:0; border-bottom:1px solid #2C3F6B; }
+/* 상자 그림은 상자 칸(150×124)보다 커서 위아래로 넘침 → 결과 한 줄 · 모두 열기 버튼과 겹치지 않게
+   그림 크기마다 위 여백(결과 한 줄 + 뚜껑이 넘치는 만큼) · 아래 여백(바닥이 넘치는 만큼)을 맞춤 (2026-12-04) */
+#gameScreen .chest-anchor .result-box{ padding:3px 10px; }
+#gameScreen .result-box .obtained-chip img{ width:20px; height:20px; }
+.chest-stage .chest-wrap{ margin:0 !important; }
+.chest-stage{ padding-bottom:0; }
+.chest.has-art .chest-art{ width:200px; height:200px; }
+.chest-anchor{ padding-top:68px; }
+.open-all-btn{ margin-top:18px; }
+@media (min-height:780px){
+  .chest.has-art .chest-art{ width:260px; height:260px; }
+  .chest-anchor{ padding-top:98px; }
+  .open-all-btn{ margin-top:42px; }
+}
+@media (max-height:700px){
+  .chest-stage{ padding-bottom:0; }
+  .chest.has-art{ height:104px; }
+  .chest.has-art .chest-art{ width:140px; height:140px; }
+  .chest-anchor{ padding-top:50px; }
+  .open-all-btn{ margin-top:8px; }
+}
