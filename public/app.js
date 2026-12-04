@@ -3594,6 +3594,89 @@ function lobbyPosAt(m, now = performance.now()){
 }
 function lobbyDistPx(a, b){ return Math.hypot((a.x - b.x) * LOBBY_WORLD_W, (a.y - b.y) * LOBBY_WORLD_H); }
 
+// ── 장애물: 분수 · 연못 · 나무 · 바위 등은 지나갈 수 없음 (화면에서만 막음, buildLobbyWorld 가 목록을 만듦) ──
+let lobbyObstacles = [];   // { x, y, rx, ry } 지형 px 단위 타원
+function lobbyObstacleAt(px, py){
+  for (const o of lobbyObstacles) {
+    const dx = (px - o.x) / o.rx, dy = (py - o.y) / o.ry;
+    if (dx * dx + dy * dy < 1) return o;
+  }
+  return null;
+}
+// 장애물 안이면 가장 가까운 테두리 밖으로 밀어냄
+function lobbyPushOut(px, py){
+  for (let k = 0; k < 3; k++) {
+    const o = lobbyObstacleAt(px, py);
+    if (!o) break;
+    let dx = (px - o.x) / o.rx, dy = (py - o.y) / o.ry;
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-6) { dx = 0; dy = 1; } else { dx /= d; dy /= d; }
+    px = o.x + dx * o.rx * 1.01;
+    py = o.y + dy * o.ry * 1.01;
+  }
+  return { x: px, y: py };
+}
+// from 에서 to 쪽으로 최대 maxPx 만큼 걸을 때 실제로 닿는 곳 (장애물에 부딪히면 테두리를 따라 미끄러짐)
+// goAround: 정면으로 막혀도 옆으로 돌아감 (누른 곳으로 걸어갈 때)
+// 화면은 지금 자리 → 끝점을 곧게 걸으므로, 곧은 선이 장애물을 가로지르면 끝점을 당겨 옴 (둥근 테두리를 돌 때)
+function lobbyTraceWalk(from, to, maxPx, goAround){
+  let end = lobbyTraceCurve(from, to, maxPx, goAround);
+  for (let k = 0; k < 4 && !lobbyLineClear(from, end); k++) {
+    maxPx = Math.min(maxPx, lobbyDistPx(from, end)) / 2;
+    end = lobbyTraceCurve(from, to, maxPx, goAround);
+  }
+  return end;
+}
+function lobbyLineClear(a, b){
+  const W = LOBBY_WORLD_W, H = LOBBY_WORLD_H;
+  const n = Math.ceil(lobbyDistPx(a, b) / 4);
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    if (lobbyObstacleAt((a.x + (b.x - a.x) * k) * W, (a.y + (b.y - a.y) * k) * H)) return false;
+  }
+  return true;
+}
+function lobbyTraceCurve(from, to, maxPx, goAround){
+  const W = LOBBY_WORLD_W, H = LOBBY_WORLD_H;
+  let p = lobbyPushOut(from.x * W, from.y * H);
+  const t = { x: to.x * W, y: to.y * H };
+  let walked = 0, side = 0;
+  while (walked < maxPx) {
+    const gx = t.x - p.x, gy = t.y - p.y;
+    const dist = Math.hypot(gx, gy);
+    if (dist < 0.5) break;
+    const step = Math.min(6, dist, maxPx - walked);
+    let ux = gx / dist, uy = gy / dist;
+    let n = { x: p.x + ux * step, y: p.y + uy * step };
+    const o = lobbyObstacleAt(n.x, n.y);
+    if (o) {
+      // 테두리의 바깥 방향(법선)을 빼고 남은 쪽으로 미끄러짐
+      let nx = (n.x - o.x) / (o.rx * o.rx), ny = (n.y - o.y) / (o.ry * o.ry);
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      const dot = ux * nx + uy * ny;
+      let sx = ux - dot * nx, sy = uy - dot * ny;
+      const sl = Math.hypot(sx, sy);
+      if (sl < 0.3) {
+        if (!goAround) break;
+        if (!side) side = (sx * -ny + sy * nx) < 0 ? -1 : 1;
+        sx = -ny * side; sy = nx * side;
+      } else {
+        sx /= sl; sy /= sl;
+        if (goAround && !side) side = (sx * -ny + sy * nx) < 0 ? -1 : 1;
+      }
+      n = lobbyPushOut(p.x + sx * step, p.y + sy * step);
+      if (lobbyObstacleAt(n.x, n.y)) break; // 장애물 사이에 끼면 멈춤
+    }
+    n.x = Math.min(LOBBY_WALK.maxX * W, Math.max(LOBBY_WALK.minX * W, n.x));
+    n.y = Math.min(LOBBY_WALK.maxY * H, Math.max(LOBBY_WALK.minY * H, n.y));
+    if (Math.hypot(n.x - p.x, n.y - p.y) < 0.3) break;
+    p = n;
+    walked += step;
+  }
+  return { x: p.x / W, y: p.y / H };
+}
+
 // ── 지형: 섬 · 길 · 가운데 분수 광장 · 연못 · 나무 · 꽃 (한 번만 그리는 정지 그림) ──
 // theme 'hunt': 사냥방 (분수 · 연못 · 놀이기구 대신 어두운 숲 · 바위, 가운데는 넓은 사냥 들판)
 function buildLobbyWorld(theme){
@@ -3615,6 +3698,15 @@ function buildLobbyWorld(theme){
     `<div class="lw-field" style="left:${W * 0.18}px; top:${H * 0.2}px; width:${W * 0.64}px; height:${H * 0.7}px"></div>`,
     `<div class="lw-sign" style="left:${cx - 60}px; top:${H * 0.12}px">⚔ 사냥터</div>`,
   ];
+  // 지나갈 수 없는 장애물 (밑동 둘레 타원, 지형 px). 보이는 그림보다 작게 잡아 테두리는 조금 겹쳐도 걸리지 않게 합니다
+  // 그림 크기 = 글자 크기 × 1.2, 그림 아래 20% 지점이 (left, top)
+  lobbyObstacles = [];
+  const block = (x, y, fontPx) => { const s = fontPx * 1.2; lobbyObstacles.push({ x, y: y - s * 0.06, rx: s * 0.32, ry: s * 0.17 }); };
+  if (theme !== 'hunt') {
+    lobbyObstacles.push({ x: cx, y: cy + 7, rx: 42, ry: 26 });                    // 분수 물받이 (그림 약 100×70)
+    lobbyObstacles.push({ x: pond.x, y: pond.y, rx: pond.rx - 24, ry: pond.ry - 20 }); // 연못
+    block(W * 0.8, H * 0.25, 56); block(W * 0.78, H * 0.8, 44); block(W * 0.2, H * 0.82, 40); // 관람차 · 천막 · 모닥불
+  }
   const parts = theme === 'hunt' ? huntParts : [
     '<div class="lw-island"></div>',
     `<div class="lw-path lw-path-h" style="top:${cy - 34}px"></div>`,
@@ -3636,7 +3728,9 @@ function buildLobbyWorld(theme){
   for (let i = 0; i < 46; i++) {
     const x = 60 + rnd() * (W - 120), y = 70 + rnd() * (H - 140);
     if (theme === 'hunt' ? inField(x, y) : nearPath(x, y)) continue;
-    parts.push(`<div class="lw-deco lw-tree" style="left:${x.toFixed(0)}px; top:${y.toFixed(0)}px; font-size:${(34 + rnd() * 18).toFixed(0)}px">${trees[i % trees.length]}</div>`);
+    const size = Math.round(34 + rnd() * 18);
+    block(Math.round(x), Math.round(y), size); // 나무 · 큰 바위
+    parts.push(`<div class="lw-deco lw-tree" style="left:${x.toFixed(0)}px; top:${y.toFixed(0)}px; font-size:${size}px">${trees[i % trees.length]}</div>`);
   }
   for (let i = 0; i < 60; i++) {
     const x = 50 + rnd() * (W - 100), y = 60 + rnd() * (H - 120);
@@ -4012,6 +4106,7 @@ const LOBBY_STEER_MS = 150;          // 이 간격으로 방향을 서버에 보
 const LOBBY_STEER_AHEAD_SEC = 0.45;  // 그 방향으로 이만큼 앞을 목표로 (계속 고쳐서 부드럽게)
 let lobbyStick = null;               // { id, x0, y0, dx, dy, el, dragged }
 let lobbySteerTimer = null;
+let lobbyAutoTarget = null;          // 누른 곳으로 걸어갈 때 목표 (장애물을 돌아가야 할 때만)
 const lobbyKeys = new Set();
 
 function lobbySteerDir(){
@@ -4034,12 +4129,26 @@ function lobbySteerTick(){
   const me = lobbyPlayers.get(lobbyMe);
   const dir = lobbySteerDir();
   if (!me || !lobbyWorld) return;
-  if (!dir) { lobbyStopWalking(); return; }
+  if (dir) lobbyAutoTarget = null; // 조이스틱 · 방향키가 우선
+  if (!dir && !lobbyAutoTarget) { lobbyStopWalking(); return; }
   const cur = lobbyPosAt(me.motion);
   const speed = me.p.speed || LOBBY_WALK_PX_PER_SEC;
+  if (!dir) {
+    // 누른 곳으로 걸어가는 중: 장애물을 돌아서 조금씩 다가감
+    const goal = lobbyAutoTarget;
+    const end = lobbyTraceWalk(cur, goal, speed * LOBBY_STEER_AHEAD_SEC, true);
+    const arrived = lobbyDistPx(end, goal) < 1;
+    if (lobbyDistPx(cur, end) < 1 && !arrived) { lobbyAutoTarget = null; lobbyStopWalking(); return; } // 막힘
+    if (Math.abs(end.x - me.motion.x1) > 1e-6 || Math.abs(end.y - me.motion.y1) > 1e-6) {
+      walkLobbyPlayer(lobbyMe, end.x, end.y);
+      lobbySendMove(end.x, end.y);
+    }
+    if (arrived) { lobbyAutoTarget = null; clearInterval(lobbySteerTimer); lobbySteerTimer = null; }
+    return;
+  }
   const ahead = speed * LOBBY_STEER_AHEAD_SEC * Math.max(0.5, dir.mag);
-  const x = Math.min(LOBBY_WALK.maxX, Math.max(LOBBY_WALK.minX, cur.x + dir.x * ahead / LOBBY_WORLD_W));
-  const y = Math.min(LOBBY_WALK.maxY, Math.max(LOBBY_WALK.minY, cur.y + dir.y * ahead / LOBBY_WORLD_H));
+  const want = { x: cur.x + dir.x * ahead / LOBBY_WORLD_W, y: cur.y + dir.y * ahead / LOBBY_WORLD_H };
+  const { x, y } = lobbyTraceWalk(cur, want, ahead, false);
   walkLobbyPlayer(lobbyMe, x, y);
   lobbySendMove(x, y);
 }
@@ -4111,6 +4220,7 @@ function resetLobbySteering(){
   }
   clearInterval(lobbySteerTimer);
   lobbySteerTimer = null;
+  lobbyAutoTarget = null;
   lobbyKeys.clear();
 }
 let lobbySuppressClick = false;
@@ -4199,8 +4309,26 @@ function hideLobbyMoveHint(){
 }
 
 function lobbyWalkMeTo(rawX, rawY){
-  const x = Math.min(LOBBY_WALK.maxX, Math.max(LOBBY_WALK.minX, rawX));
-  const y = Math.min(LOBBY_WALK.maxY, Math.max(LOBBY_WALK.minY, rawY));
+  let x = Math.min(LOBBY_WALK.maxX, Math.max(LOBBY_WALK.minX, rawX));
+  let y = Math.min(LOBBY_WALK.maxY, Math.max(LOBBY_WALK.minY, rawY));
+  // 장애물 위를 눌렀으면 그 테두리 밖을 목표로
+  const out = lobbyPushOut(x * LOBBY_WORLD_W, y * LOBBY_WORLD_H);
+  x = out.x / LOBBY_WORLD_W; y = out.y / LOBBY_WORLD_H;
+  const me = lobbyPlayers.get(lobbyMe);
+  if (me && !lobbyStick) {
+    const cur = lobbyPosAt(me.motion);
+    const straight = lobbyTraceWalk(cur, { x, y }, Infinity, false);
+    if (lobbyDistPx(straight, { x, y }) > 2) {
+      // 곧장 못 가면 장애물을 돌아서 걸어감
+      lobbyAutoTarget = { x, y };
+      const speed = me.p.speed || LOBBY_WALK_PX_PER_SEC;
+      showLobbyMarker(x, y, lobbyDistPx(cur, { x, y }) / speed * 1300);
+      lobbyStartSteering();
+      return;
+    }
+  }
+  lobbyAutoTarget = null;
+  if (lobbySteerTimer && !lobbySteerDir()) { clearInterval(lobbySteerTimer); lobbySteerTimer = null; }
   const durationMs = walkLobbyPlayer(lobbyMe, x, y);
   showLobbyMarker(x, y, durationMs);
   lobbySendMove(x, y);
