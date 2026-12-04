@@ -695,3 +695,42 @@ test('광장: 레이드가 없어도 황금 상자에 강타를 쓰면 3번 두�
   assert.equal(msgs.filter(x => x.t === 'ghit' && x.skill === 'smash').length, 1);
   ws.close();
 });
+
+test('사냥터 반격: 몬스터가 위험 범위를 예고한 뒤, 범위 안에 있던 사람은 잠깐 기절해서 공격이 안 됨', async () => {
+  const WebSocket = require('ws');
+  const u = await newUser();
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(u.token)}`);
+  const msgs = [];
+  ws.on('message', d => msgs.push(JSON.parse(d)));
+  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  const waitFor = async (pred, ms = 8000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { const m = msgs.find(pred); if (m) return m; await new Promise(r => setTimeout(r, 50)); }
+    throw new Error('메시지 안 옴');
+  };
+  await waitFor(x => x.t === 'init');
+  ws.send(JSON.stringify({ t: 'hcreate', level: 1 }));
+  const wave = await waitFor(x => x.t === 'hwave');
+  // 몬스터 바로 옆까지 걸어감 (몬스터가 움직이므로 따라감)
+  const mid = wave.monsters[0].id;
+  let pos = { x: wave.monsters[0].x, y: wave.monsters[0].y };
+  for (let i = 0; i < 12; i++) {
+    const mv = msgs.filter(x => x.t === 'hmove' && x.id === mid).pop();
+    if (mv) pos = { x: mv.x, y: mv.y };
+    ws.send(JSON.stringify({ t: 'hwalk', x: pos.x, y: pos.y }));
+    await new Promise(r => setTimeout(r, 400));
+  }
+  ws.send(JSON.stringify({ t: 'htestslam' }));
+  const warn = await waitFor(x => x.t === 'hwarn');
+  assert.ok(warn.radius > 0 && warn.ms > 0);
+  ws.send(JSON.stringify({ t: 'hwalk', x: warn.x, y: warn.y })); // 범위 한가운데로
+  const slam = await waitFor(x => x.t === 'hslam', 5000);
+  assert.ok(slam.stunned.some(s => s.id === u.id), '범위 안에 있으면 기절');
+  // 기절 중에는 때려도 맞지 않음
+  const hitsBefore = msgs.filter(x => x.t === 'hhit').length;
+  ws.send(JSON.stringify({ t: 'htap', mid: warn.id }));
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(msgs.filter(x => x.t === 'hhit').length, hitsBefore, '기절 중 공격 막힘');
+  ws.send(JSON.stringify({ t: 'hleave' }));
+  ws.close();
+});
