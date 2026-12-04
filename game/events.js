@@ -1,7 +1,7 @@
 // game/events.js
 // 주간 이벤트: 매주 금요일 오후 6시 ~ 월요일 0시(한국 시간) 주말 동안 이벤트 하나가 열립니다. 주마다 돌아가며 바뀜.
 // 효과는 서버가 적용합니다 (정산 store.settle → claim.active_event, 두드리기, 황금 상자, 광장 레이드).
-// 로컬 시험: EVENT_FORCE=키 (예: tapFever) 를 넣으면 지금 그 이벤트가 열린 것으로 봅니다. 운영에서는 넣지 마십시오.
+// 로컬 시험: EVENT_FORCE=키 (예: tapFever) 를 넣으면 지금 그 이벤트가 열린 것으로 봅니다. EVENT_FORCE=off 는 주말에도 이벤트 없음(자동 시험용). 운영에서는 넣지 마십시오.
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -28,6 +28,7 @@ function eventWindow(now = new Date()) {
   let event = EVENTS[((weekNo % EVENTS.length) + EVENTS.length) % EVENTS.length];
   let active = t >= startsAt.getTime() && t < endsAt.getTime();
   if (process.env.EVENT_FORCE && BY_KEY[process.env.EVENT_FORCE]) { event = BY_KEY[process.env.EVENT_FORCE]; active = true; }
+  if (process.env.EVENT_FORCE === 'off') active = false;
   return { event, startsAt, endsAt, active };
 }
 
