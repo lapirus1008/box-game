@@ -196,14 +196,20 @@
     손님 계정은 구매 전에 계정 저장(이메일)을 먼저 받게 함(기기를 잃으면 구매도 잃으므로)
   - 먼저 할 것: 비공개 테스트·정식 출시로 사용자 확보 후 시작. 시작 시 Play Console 결제 프로필(판매자 계정) 만들기, 광고 포함 표시, 데이터 보안(광고 ID), 개인정보처리방침 수정
 
-- [ ] **앱 포장 방식 바꾸기 검토** (2026-12-04 사용자 질문 "브라우저 말고 다른 툴로 만들면 이런 문제 없나", 사용자 결정 대기)
-  - 지금(TWA): 휴대폰 기본 브라우저를 빌려 씀 → 삼성 인터넷이면 알림 위임이 안 됨, 뒤로가기는 history로 우회, AdMob 보상형 광고 못 씀
-  - 추천: Capacitor로 같은 웹 코드(public/)를 안드로이드 앱 안의 WebView로 포장. 기본 브라우저와 상관없음,
-    알림은 FCM(앱 자체 알림 권한), 뒤로가기는 기기 버튼 이벤트, AdMob 보상형 광고 · Play 결제 플러그인 사용 가능. 게임 코드는 거의 그대로
-  - 필요한 것: PWABuilder가 준 서명 키(signing.keystore · 비밀번호, 잃었으면 Play Console에서 업로드 키 재설정), Firebase 프로젝트(FCM 서버 키는 Render에만),
-    빌드는 GitHub Actions가 .aab를 만들어 줌(사용자는 업로드만). 패키지 이름 com.lapirus.boxgame 그대로 → 비공개 테스트 이어서 진행 가능
-  - 단점: 화면 파일을 앱에 넣으면 고칠 때마다 스토어 심사 → 지금처럼 서버(Vercel) 화면을 불러오는 방식으로 두면 심사 없이 반영(오프라인 불가)
-  - 다시 만들기(Flutter · Unity · 네이티브)는 화면 전체를 새로 짜야 해서 이 게임엔 비용 대비 이득이 적음
+- [ ] **앱 포장 방식 바꾸기: TWA → Capacitor** (2026-12-04 결정: 사용자가 서명 키 파일을 주며 진행)
+  - 이유: TWA는 휴대폰 기본 브라우저를 빌려 씀 → 삼성 인터넷이면 알림 위임이 안 되고 권한 상태가 틀리게 보임(PWABuilder 이슈 #4777). 뒤로가기도 history 우회
+  - 방식: `android-app/` Capacitor 9. 게임 화면은 Vercel 주소를 불러옴(server.url) → 화면·서버 수정은 지금처럼 심사 없이 반영. 오프라인이면 offline.html
+  - 알림: 앱은 FCM(`lib/fcm.js`, push_subscriptions.endpoint = "fcm:토큰"), 웹은 웹 푸시 그대로. 화면은 UA에 "BoxGameApp/fcm"이 있을 때만 FCM 사용(Firebase 없이 만든 앱이 멈추지 않게)
+  - 뒤로가기: 앱은 기기 뒤로 버튼 이벤트(App 플러그인) → handleBack(), 처리할 게 없거나 종료 창에서 한 번 더 → 앱 종료. 웹은 예전 history 방식
+  - 빌드: GitHub Actions "Android app"(수동 실행) → 서명된 .aab (버전 코드 100+실행 번호). 키는 Secrets에만
+  - 사용자 할 일 (확인되면 [x]):
+    - [ ] GitHub Secrets 3개: `ANDROID_KEYSTORE_BASE64`(보내 드린 keystore-base64.txt) · `ANDROID_KEYSTORE_PASSWORD` · `ANDROID_KEY_PASSWORD` (PLAY_STORE.md 8번)
+    - [ ] Firebase 프로젝트 만들기 → `google-services.json`을 Secret `GOOGLE_SERVICES_JSON`에, 서비스 계정 키 JSON을 Render `FIREBASE_SERVICE_ACCOUNT`에
+    - [ ] Actions "Android app" 실행 → .aab 내려받아 비공개 테스트에 업로드
+    - [ ] 휴대폰에서 업데이트 후 확인: 다시 로그인 · 뒤로가기(창 닫기 → 홈 → 종료 창 → 종료) · 알림 켜기 · 시험 알림 · 상태 표시줄 겹침 없는지
+  - 주의: 새 앱은 저장소가 따로라 한 번 다시 로그인. 손님은 업데이트 전에 "계정 저장" 필요 → 테스터 공지
+  - 첫 빌드가 실패하면(안드로이드 SDK 37 다운로드 등) Actions 기록을 보고 고칠 것 (이 환경에서는 dl.google.com이 막혀 직접 빌드 시험을 못 함)
+  - 나중: AdMob 보상형 광고 · Play 결제 플러그인은 이 앱 위에서 붙임
 
 ## 나중에 점검할 것
 - **사냥터 밸런스** (2026-12-03 처음 넣음): 비공개 테스트 기록으로 처치 시간(기준 4초) · 레벨 속도(혼자 10레벨 약 1시간) 을 확인.

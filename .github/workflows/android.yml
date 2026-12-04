@@ -1,0 +1,87 @@
+# 안드로이드 앱(.aab) 만들기 — Capacitor 앱 (android-app/)
+# - Actions 화면 → "Android app" → "Run workflow"로 실행합니다. 끝나면 실행 기록 아래 Artifacts에서 boxgame-aab를 내려받아
+#   Play Console(비공개 테스트 → 새 버전 만들기)에 올립니다. 자세한 순서: docs/PLAY_STORE.md 8번
+# - 게임 화면은 Vercel 주소를 그대로 불러오므로, 화면만 고칠 때는 다시 만들 필요가 없습니다 (앱 설정·아이콘·플러그인을 바꿀 때만)
+# - 필요한 GitHub Secrets (저장소 Settings → Secrets and variables → Actions)
+#     ANDROID_KEYSTORE_BASE64   : 업로드 키 파일(signing.keystore)을 base64로 바꾼 글자
+#     ANDROID_KEYSTORE_PASSWORD : 키 파일 비밀번호
+#     ANDROID_KEY_PASSWORD      : 키 비밀번호 (키 파일 비밀번호와 같으면 비워 둠)
+#     GOOGLE_SERVICES_JSON      : (선택) Firebase의 google-services.json 내용 전체. 있으면 앱 알림(FCM)이 켜집니다
+# - 저장소가 공개라 결과물(.aab)은 7일만 보관합니다. 키 파일·비밀번호는 결과물에 들어가지 않습니다.
+name: Android app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: '앱 버전 이름 (화면에 보이는 버전)'
+        default: '2.0.0'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 설정 확인
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSP" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 또는 ANDROID_KEYSTORE_PASSWORD Secret이 없습니다. docs/PLAY_STORE.md 8번을 보십시오."
+            exit 1
+          fi
+      - run: npm ci
+      - name: Firebase 설정 (있으면 앱 알림 켜기)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GSJ" ]; then
+            printf '%s' "$GSJ" > android/app/google-services.json
+            # 화면(public/app.js)이 "BoxGameApp/fcm"을 보고 앱 알림을 씁니다
+            node -e "const f='capacitor.config.json';const c=require('./'+f);c.android.appendUserAgent='BoxGameApp/fcm';require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+            echo "Firebase 설정 있음: 앱 알림 켬"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON이 없어 앱 알림 없이 만듭니다."
+          fi
+      - run: npx cap sync android
+      - name: 서명 키 준비
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+      - name: .aab 만들기
+        working-directory: android-app/android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/upload.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: my-key-alias
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          # 버전 코드: 이전 TWA 앱(1~2)보다 커야 함. 실행할 때마다 1씩 커짐 (100 + 실행 번호)
+          export VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          echo "버전 코드 $VERSION_CODE"
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease
+          rm -f "$KEYSTORE_FILE"
+          ls -la app/build/outputs/bundle/release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boxgame-aab-run${{ github.run_number }}
+          path: android-app/android/app/build/outputs/bundle/release/*.aab
+          retention-days: 7

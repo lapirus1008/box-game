@@ -285,6 +285,19 @@ test('푸시: 구독하면 상태를 받을 때 다음 "가득" 알림 시각이
   assert.equal((await pool.query('SELECT 1 FROM push_subscriptions WHERE user_id = $1', [u.id])).rowCount, 0);
 });
 
+test('푸시: 앱(Capacitor)은 FCM 토큰으로 구독 → "fcm:토큰"으로 저장, Firebase 설정이 없으면 시험 알림은 502', async () => {
+  const u = await newUser();
+  const token = `fcmTok_${Date.now()}:APA91b-abcdefghijklmnop`;
+  assert.equal((await api('POST', '/push/subscribe', u.token, { fcmToken: token, prefs: {} })).status, 200);
+  assert.equal((await api('POST', '/push/subscribe', u.token, { fcmToken: 'bad token!' })).status, 400);
+  const row = (await pool.query('SELECT endpoint FROM push_subscriptions WHERE user_id = $1', [u.id])).rows[0];
+  assert.equal(row.endpoint, `fcm:${token}`);
+  const t = await api('POST', '/push/test', u.token, { endpoint: `fcm:${token}` });
+  assert.equal(t.status, 502); // 시험 환경에는 FIREBASE_SERVICE_ACCOUNT가 없음
+  assert.equal((await api('POST', '/push/unsubscribe', u.token, { endpoint: `fcm:${token}` })).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM push_subscriptions WHERE user_id = $1', [u.id])).rowCount, 0);
+});
+
 test('게스트: 가입 없이 시작 → 비밀값으로 다시 들어옴 → 계정 저장 → 이메일로 로그인', async () => {
   const g = await api('POST', '/auth/guest', null, {});
   assert.equal(g.status, 201, JSON.stringify(g.data));

@@ -1,0 +1,17 @@
+{
+  "name": "box-game-android",
+  "private": true,
+  "description": "시간의 상자 안드로이드 앱 (Capacitor). 게임 화면은 Vercel 주소를 불러옵니다. 빌드: .github/workflows/android.yml",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

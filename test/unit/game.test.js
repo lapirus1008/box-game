@@ -256,3 +256,10 @@ test('스킬 포인트: 초월 · 사냥 레벨 5마다 늘고, 조각 구매는
 test('사냥 하루 상한: 기본은 꺼짐(null), 환경변수로 켤 수 있음', () => {
   assert.equal(H.DAILY_CAP, null);
 });
+
+test('앱 알림(FCM): "fcm:" 구독만 Firebase로, 설정이 없으면 꺼짐', () => {
+  const fcm = require('../../lib/fcm');
+  assert.equal(fcm.isFcm('fcm:abc'), true);
+  assert.equal(fcm.isFcm('https://fcm.googleapis.com/fcm/send/abc'), false);
+  assert.equal(fcm.enabled(), Boolean(process.env.FIREBASE_SERVICE_ACCOUNT));
+});

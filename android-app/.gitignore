@@ -1,0 +1,5 @@
+node_modules/
+# 비밀·빌드 결과물은 저장소에 넣지 않음
+*.keystore
+*.jks
+android/app/google-services.json
