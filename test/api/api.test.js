@@ -586,7 +586,7 @@ test('사냥 장비: 착용 · 가방 아이템으로 강화 · 분해하면 신
   assert.equal((await api('POST', '/gear/equip', v.token, { id: b })).status, 404);
 });
 
-test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 1분 안에 또 만들 수 없음', async () => {
+test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 멀면 못 때리고 걸어가면 때림, 1분 안에 또 만들 수 없음', async () => {
   const WebSocket = require('ws');
   const u = await newUser();
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(u.token)}`);
@@ -607,9 +607,45 @@ test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 1분 �
   const wave = await waitFor('hwave');
   assert.equal(wave.wave, 1);
   assert.ok(wave.monsters.length >= 3);
-  ws.send(JSON.stringify({ t: 'htap', mid: wave.monsters[0].id }));
-  const hit = await waitFor('hhit');
-  assert.ok(hit.dmg >= 1);
+  // 멀리서 때리면 hfar, 걸어가서 가까이에서 때리면 맞음 (몬스터가 움직이므로 따라가며 계속 시도)
+  const target = wave.monsters.find(m => Math.hypot((m.x - init.room.members[0].x) * 1500, (m.y - init.room.members[0].y) * 1100) > 200) || null;
+  if (target) {
+    ws.send(JSON.stringify({ t: 'htap', mid: target.id }));
+    await waitFor('hfar');
+  }
+  const mid = wave.monsters[0].id;
+  let pos = { x: wave.monsters[0].x, y: wave.monsters[0].y };
+  let hit = null;
+  const end = Date.now() + 15000;
+  while (!hit && Date.now() < end) {
+    const mv = msgs.filter(x => x.t === 'hmove' && x.id === mid).pop();
+    if (mv) pos = { x: mv.x, y: mv.y };
+    ws.send(JSON.stringify({ t: 'hwalk', x: pos.x, y: pos.y }));
+    await new Promise(r => setTimeout(r, 300));
+    ws.send(JSON.stringify({ t: 'htap', mid }));
+    await new Promise(r => setTimeout(r, 100));
+    hit = msgs.find(x => x.t === 'hhit');
+  }
+  assert.ok(hit && hit.dmg >= 1, '가까이 가서 때리면 맞음');
+  // 두 번째 사람이 들어와서 걸으면 첫 사람에게 위치가 보임 (광장처럼 함께 움직임)
+  const v = await newUser();
+  const ws2 = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(v.token)}`);
+  const msgs2 = [];
+  ws2.on('message', d => msgs2.push(JSON.parse(d)));
+  await new Promise((res, rej) => { ws2.on('open', res); ws2.on('error', rej); });
+  while (!msgs2.some(x => x.t === 'init')) await new Promise(r => setTimeout(r, 50));
+  ws2.send(JSON.stringify({ t: 'hjoin', id: init.room.id }));
+  while (!msgs2.some(x => x.t === 'hinit')) await new Promise(r => setTimeout(r, 50));
+  const init2 = msgs2.find(x => x.t === 'hinit');
+  assert.equal(init2.room.members.length, 2);
+  assert.ok(init2.room.members.every(m => typeof m.x === 'number' && m.speed > 0));
+  for (let i = 0; i < 40 && !msgs.some(x => x.t === 'hjoin' && x.member.id === v.id); i++) await new Promise(r => setTimeout(r, 50));
+  assert.ok(msgs.some(x => x.t === 'hjoin' && x.member.id === v.id), '첫 사람에게 들어온 사람이 보임');
+  ws2.send(JSON.stringify({ t: 'hwalk', x: 0.3, y: 0.4 }));
+  const pm = await waitFor('hpm');
+  assert.equal(pm.id, v.id);
+  assert.equal(pm.x, 0.3);
+  ws2.close();
   ws.send(JSON.stringify({ t: 'hleave' }));
   await new Promise(r => setTimeout(r, 200));
   msgs.length = 0;
