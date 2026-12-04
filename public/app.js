@@ -3774,7 +3774,7 @@ function lobbyFocusY(){
   const chat = document.getElementById('lobbyChat');
   const h = lobbyStage.clientHeight;
   const visTop = top ? top.offsetTop + top.offsetHeight : 0;
-  const visBottom = chat && chat.offsetParent ? chat.offsetTop : h;
+  const visBottom = chat && chat.offsetParent && !chat.closest('.lobby-top') ? chat.offsetTop : h - 60; // 아래 조이스틱 줄을 조금 비움
   if (visBottom - visTop < 120) return h / 2;
   return (visTop + visBottom) / 2;
 }
@@ -3968,6 +3968,7 @@ function handleLobbyMessage(msg){
     if (lobbyGolden) {
       lobbyGolden.hp = msg.hp;
       renderGoldenHp();
+      if (msg.skill) showLobbyDamage(msg.dmg || 3, false, msg.by === lobbyMe, 'smash', lobbyPosAt(lobbyGolden.motion));
       const body = lobbyGolden.el.querySelector('.lg-body');
       body.classList.remove('hit'); void body.offsetWidth; body.classList.add('hit');
     }
@@ -4083,7 +4084,7 @@ function walkLobbyPlayer(id, x, y, durOverride){
   // 걷는 도중에 방향을 바꾸면 지금 자리에서 바로 이어 걷도록, 먼저 지금 위치로 고정
   placeLobbyEl(entry.el, cur.x, cur.y, 0);
   void entry.el.offsetWidth;
-  if (Math.abs(x - cur.x) * LOBBY_WORLD_W > 2) entry.el.classList.toggle('face-left', x < cur.x);
+  if (Math.abs(x - cur.x) * LOBBY_WORLD_W > 2) entry.el.classList.toggle('face-right', x > cur.x); // 상자 그림이 왼쪽을 보고 있어서 오른쪽으로 갈 때 뒤집음
   entry.motion = { x0: cur.x, y0: cur.y, x1: x, y1: y, t0: now, dur: durationMs };
   entry.p.x = x;
   entry.p.y = y;
@@ -4436,7 +4437,7 @@ function pointLobbyArrow(arrow, mePos, box){
   const chatEl = document.getElementById('lobbyChat');
   const visTop = Math.max(topEl ? topEl.offsetTop + topEl.offsetHeight : 0,
     hud && !hud.classList.contains('hidden') ? hud.offsetTop + hud.offsetHeight : 0);
-  const visBottom = chatEl && chatEl.offsetParent ? chatEl.offsetTop : lobbyStage.clientHeight;
+  const visBottom = chatEl && chatEl.offsetParent && !chatEl.closest('.lobby-top') ? chatEl.offsetTop : lobbyStage.clientHeight;
   const cx = lobbyStage.clientWidth / 2;
   const cy = lobbyFocusY();
   const screenX = cx + dx;
@@ -4974,8 +4975,10 @@ function lobbySkillHasTarget(sk){
     return false;
   }
   const me = lobbyPlayers.get(lobbyMe);
-  if (!me || !lobbyRaid) return false;
+  if (!me) return false;
   const mp = lobbyPosAt(me.motion);
+  // 레이드가 없으면 강타만 황금 상자에 씀 (lib/lobby.js smashGolden)
+  if (!lobbyRaid) return sk.key === 'smash' && Boolean(lobbyGolden) && lobbyDistPx(mp, lobbyPosAt(lobbyGolden.motion)) <= lobbyTapRange(false) + (sk.rangeBonusPx || 0);
   if (lobbyDistPx(mp, lobbyPosAt(lobbyRaid.motion)) <= lobbySkillReach(sk, 'boss')) return true;
   for (const m of (lobbyRaid.minions || new Map()).values()) {
     if (lobbyDistPx(mp, lobbyPosAt(m.motion)) <= lobbySkillReach(sk, 'minion')) return true;
@@ -5005,8 +5008,9 @@ document.getElementById('lobbySkills').addEventListener('click', (e) => {
     if (window.FX) FX.vibrate(30);
     return;
   }
-  if (!lobbyRaid) { showToast('스킬은 레이드(거대 황금 상자)나 사냥방에서 씁니다'); return; }
-  if (!sk || !lobbySkillHasTarget(sk)) { showToast('닿는 대상이 없습니다. 거대 상자나 미믹 가까이 가십시오'); return; }
+  if (!lobbyRaid && key !== 'smash') { showToast(lobbyGolden ? '황금 상자에는 강타만 씁니다' : '회오리 · 얼음은 레이드(거대 황금 상자)나 사냥방에서 씁니다'); return; }
+  if (!lobbyRaid && !lobbyGolden) { showToast('강타는 황금 상자 · 레이드 · 사냥방에서 씁니다'); return; }
+  if (!sk || !lobbySkillHasTarget(sk)) { showToast(lobbyRaid ? '닿는 대상이 없습니다. 거대 상자나 미믹 가까이 가십시오' : '황금 상자에 더 가까이 가십시오'); return; }
   lobbySend({ t: 'skill', key });
   if (window.FX) FX.vibrate(30);
 });
@@ -5129,9 +5133,10 @@ function relayoutLobby(){
   if (tabBar && tabBar.offsetHeight) document.documentElement.style.setProperty('--tabbar-h', `${tabBar.offsetHeight}px`);
   const top = document.querySelector('#lobbyView .lobby-top');
   if (top) document.documentElement.style.setProperty('--lobby-top-h', `${top.offsetTop + top.offsetHeight}px`);
-  // 조이스틱 · 스킬 버튼은 채팅 칸 바로 위에
+  // 조이스틱 · 스킬 버튼은 화면 아래쪽에 (채팅이 아래에 있으면 그 바로 위)
   const chat = document.getElementById('lobbyChat');
-  if (chat && chat.offsetHeight) document.documentElement.style.setProperty('--lobby-chat-h', `${chat.offsetHeight}px`);
+  const chatBelow = chat && !chat.closest('.lobby-top');
+  document.documentElement.style.setProperty('--lobby-chat-h', chatBelow && chat.offsetHeight ? `${chat.offsetHeight}px` : '0px');
   if (!lobbyWorld || !lobbyPlayers.has(lobbyMe)) return;
   const me = lobbyPlayers.get(lobbyMe);
   const cur = lobbyPosAt(me.motion);
@@ -5155,11 +5160,11 @@ document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
       + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 오른쪽 아래 공격 버튼으로 두드리면 보상을 받습니다.\n'
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
       + '· 레이드 때는 미믹(작은 상자)이 거대 상자를 지킵니다. 미믹이 남아 있으면 거대 상자 피해가 절반이니 먼저 잡으십시오.\n'
-      + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드나 사냥방에서 오른쪽 아래 버튼으로 씁니다. 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.\n'
+      + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드나 사냥방에서 오른쪽 아래 버튼으로 씁니다. 강타는 황금 상자에도 쓸 수 있습니다(3번 두드린 만큼). 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.\n'
       + '· ⚔ 사냥방: 위쪽 "방 · 사냥"에서 만들거나 들어갑니다. 걸어 다니며 몬스터에게 다가가 공격 버튼을 누르십시오.\n'
       + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'
       + '· 초월할수록 이동 속도·사거리·피해가 오르고 캐릭터 효과가 화려해집니다.\n'
-      + '· 💬 채팅은 ▾ 로 접고 ▴ 로 펼칩니다.',
+      + '· 💬 채팅은 위쪽에 있고, ▾ 로 접고 ▴ 로 펼칩니다.',
     ok: '확인', cancel: null,
   });
 });

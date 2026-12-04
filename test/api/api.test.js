@@ -39,7 +39,8 @@ test.before(async () => {
   server = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid',
-      EVENT_FORCE: 'off' }, // 주말 이벤트(두드리기 피버 등)가 열린 날에도 같은 결과가 나오도록
+      EVENT_FORCE: 'off', // 주말 이벤트(두드리기 피버 등)가 열린 날에도 같은 결과가 나오도록
+      LOBBY_GOLDEN_GAP_MS: '1500' }, // 광장 황금 상자가 금방 나오게 (강타 시험)
   });
   server.stdout.on('data', d => { serverLog += d; });
   server.stderr.on('data', d => { serverLog += d; });
@@ -652,5 +653,45 @@ test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 멀면
   msgs.length = 0;
   ws.send(JSON.stringify({ t: 'hcreate', level: 1 }));
   assert.match((await waitFor('hnotice')).text, /1분/);
+  ws.close();
+});
+
+test('광장: 레이드가 없어도 황금 상자에 강타를 쓰면 3번 두드린 만큼 줄고, 대기시간 동안은 다시 안 됨', async () => {
+  const WebSocket = require('ws');
+  const u = await newUser();
+  await pool.query(`UPDATE users SET lobby_skills = '{"smash":1}'::jsonb WHERE id = $1`, [u.id]);
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(u.token)}`);
+  const msgs = [];
+  ws.on('message', d => msgs.push(JSON.parse(d)));
+  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  const end = Date.now() + 20000;
+  let golden = null;
+  while (!golden && Date.now() < end) {
+    const init = msgs.find(x => x.t === 'init');
+    const sp = msgs.filter(x => x.t === 'gspawn').pop();
+    golden = (sp && sp.g) || (init && init.golden);
+    if (!golden) await new Promise(r => setTimeout(r, 100));
+  }
+  assert.ok(golden, '황금 상자가 나옴');
+  const hp0 = golden.hp;
+  // 상자를 따라가며 강타 (상자가 천천히 움직임)
+  let hit = null;
+  let pos = { x: golden.tx ?? golden.x, y: golden.ty ?? golden.y };
+  while (!hit && Date.now() < end) {
+    const gm = msgs.filter(x => x.t === 'gmove').pop();
+    if (gm) pos = { x: gm.x ?? gm.tx, y: gm.y ?? gm.ty };
+    ws.send(JSON.stringify({ t: 'move', x: pos.x, y: pos.y + 0.02 }));
+    await new Promise(r => setTimeout(r, 400));
+    ws.send(JSON.stringify({ t: 'skill', key: 'smash' }));
+    await new Promise(r => setTimeout(r, 150));
+    hit = msgs.find(x => x.t === 'ghit' && x.skill === 'smash');
+  }
+  assert.ok(hit, '강타가 황금 상자에 맞음');
+  assert.equal(hit.hp, hp0 - 3);
+  assert.ok(msgs.some(x => x.t === 'skillok' && x.key === 'smash'));
+  // 대기시간 중에는 다시 쓸 수 없음
+  ws.send(JSON.stringify({ t: 'skill', key: 'smash' }));
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(msgs.filter(x => x.t === 'ghit' && x.skill === 'smash').length, 1);
   ws.close();
 });
