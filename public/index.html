@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261204b">
+<link rel="stylesheet" href="style.css?v=20261204f">
 </head>
 <body>
 
@@ -399,8 +399,10 @@
   <div class="away-card">
     <p class="away-eyebrow">⚔ 사냥터</p>
     <div class="hunt-help">
+      <p>광장의 "방 · 사냥" 목록에서 사냥방을 만들거나 열린 방에 들어갑니다.</p>
       <p>방을 만들 때 고른 수준의 몬스터가 웨이브로 나옵니다.</p>
-      <p>몬스터를 눌러 공격하고, 웨이브를 모두 잡으면 상자와 신화 조각을 받습니다.</p>
+      <p>조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오. 몬스터를 직접 눌러도 됩니다.</p>
+      <p>스킬 버튼(강타 · 회오리 · 얼음)은 가까이 있는 몬스터에게 닿습니다. 웨이브를 모두 잡으면 상자와 신화 조각을 받습니다.</p>
       <p>5웨이브마다 상자 대장이 나오고 보상이 3배입니다.</p>
       <p>제한 시간을 넘기면 마지막 대장 웨이브 다음부터 다시 합니다.</p>
       <p>최대 4명이 함께 사냥할 수 있고, 함께 있으면 잡은 몬스터의 경험치를 모두 받습니다.</p>
@@ -834,20 +836,53 @@
         <div class="lobby-head">
           <span id="lobbyStatus">연결 중...</span>
           <button class="lobby-icon-btn" id="lobbyHelpBtn" aria-label="광장 도움말">?</button>
-          <button class="lobby-rooms-btn hunt-entry-btn" id="lobbyHuntBtn">⚔ 사냥터</button>
+          <button class="lobby-rooms-btn hunt-leave-btn hidden" id="huntLeaveBtn">광장으로</button>
+          <button class="lobby-rooms-btn hidden" id="lobbyGearBtn">장비</button>
           <button class="lobby-rooms-btn" id="lobbySkillTreeBtn">스킬</button>
-          <button class="lobby-rooms-btn hidden" id="lobbyRoomsBtn" aria-expanded="false">🚪 방 목록</button>
+          <button class="lobby-rooms-btn hidden" id="lobbyRoomsBtn" aria-expanded="false">🚪 방 · 사냥</button>
+        </div>
+        <!-- 사냥방 안에서만: 웨이브 · 남은 시간 · 파티 · 경험치 (lib/hunt.js) -->
+        <div class="hunt-hud hidden" id="huntHud">
+          <div class="hunt-hud-row"><strong id="huntRoomTitle"></strong><span class="hunt-wave" id="huntWave"></span><span class="hunt-timer" id="huntTimer"></span></div>
+          <div class="hunt-party" id="huntParty"></div>
+          <div class="hunt-xp"><span id="huntXpFill"></span><small id="huntXpText"></small></div>
         </div>
         <div class="lobby-perks hidden" id="lobbyPerks"></div>
         <!-- 방 목록 (1~9번방): 모든 방이 차면 이 목록에서 대기, 방 안에서는 버튼으로 열어 방 바꾸기 -->
         <div class="lobby-rooms hidden" id="lobbyRooms">
+          <!-- 사냥방: 사람이 만드는 방 (방 수준을 골라 만들기 · 열린 방에 들어가기). 들어가면 광장처럼 걸어 다니며 몬스터를 잡음 -->
+          <div class="hunt-section">
+            <div class="hunt-sec-head">
+              <p class="lobby-rooms-sec">⚔ 사냥방</p>
+              <span class="hunt-me" id="huntMe"></span>
+              <button class="lobby-icon-btn" id="huntHelpBtn" aria-label="사냥 도움말">?</button>
+            </div>
+            <div class="hunt-create">
+              <label for="huntLevel">방 수준</label>
+              <input type="range" id="huntLevel" min="1" max="3" value="1">
+              <span class="hunt-level-val" id="huntLevelVal">Lv 1</span>
+              <button class="btn-primary hunt-create-btn" id="huntCreateBtn">방 만들기</button>
+            </div>
+            <p class="hunt-hint" id="huntCreateHint"></p>
+            <div class="hunt-room-list" id="huntRoomList"></div>
+            <div class="hunt-sec-foot">
+              <button class="link-btn hunt-refresh" id="huntRefreshBtn">새로고침</button>
+              <button class="link-btn hunt-refresh" id="huntGearBtn">사냥 장비</button>
+            </div>
+          </div>
+          <p class="lobby-rooms-sec">광장</p>
           <p class="lobby-rooms-msg" id="lobbyRoomsMsg"></p>
           <div class="lobby-rooms-grid" id="lobbyRoomsGrid"></div>
         </div>
       </div>
 
-      <!-- 레이드 중에만: 배운 스킬 버튼 (강타 · 회오리 · 얼음 결박, game/lobbyskills.js) -->
-      <div class="lobby-skills hidden" id="lobbySkills"></div>
+      <!-- 늘 보이는 조이스틱 (왼쪽 아래) · 오른쪽 아래 공격(사냥방) · 배운 스킬 버튼 (강타 · 회오리 · 얼음 결박, game/lobbyskills.js) -->
+      <div class="lobby-joy hidden" id="lobbyJoy"><span class="ls-knob"></span></div>
+      <div class="lobby-actions hidden" id="lobbyActions">
+        <div class="lobby-skills" id="lobbySkills"></div>
+        <button class="hunt-attack-btn hidden" id="huntAttackBtn" aria-label="공격">공격</button>
+      </div>
+      <div class="hunt-banner hidden" id="huntBanner"></div>
 
       <!-- 아래쪽 층: 채팅 (▾ 접기 / ▴ 펼치기) -->
       <div class="lobby-chat" id="lobbyChat">
@@ -858,49 +893,6 @@
           <div class="lobby-log" id="lobbyLog"></div>
           <form class="lobby-form" id="lobbyForm">
             <input id="lobbyInput" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="광장에 한마디 (60자)">
-            <button type="submit">보내기</button>
-          </form>
-        </div>
-      </div>
-    </div>
-
-    <!-- 사냥터 (lib/hunt.js, game/hunt.js): 방 목록 → 싸움 화면. 광장과 같은 연결을 씀 -->
-    <div id="huntView" class="hidden">
-      <div class="hunt-lobby" id="huntLobby">
-        <div class="hunt-bar">
-          <button class="hunt-back" id="huntCloseBtn" aria-label="광장으로">‹</button>
-          <strong>사냥터</strong>
-          <span class="hunt-me" id="huntMe"></span>
-          <button class="hunt-mini-btn" id="huntGearBtn">장비</button>
-          <button class="hunt-mini-btn" id="huntHelpBtn" aria-label="사냥터 도움말">?</button>
-        </div>
-        <div class="hunt-create">
-          <label for="huntLevel">방 수준</label>
-          <input type="range" id="huntLevel" min="1" max="3" value="1">
-          <span class="hunt-level-val" id="huntLevelVal">Lv 1</span>
-          <button class="btn-primary hunt-create-btn" id="huntCreateBtn">방 만들기</button>
-        </div>
-        <p class="hunt-hint" id="huntCreateHint"></p>
-        <div class="hunt-room-list" id="huntRoomList"></div>
-        <button class="link-btn hunt-refresh" id="huntRefreshBtn">새로고침</button>
-      </div>
-
-      <div class="hunt-battle hidden" id="huntBattle">
-        <div class="hunt-bar">
-          <button class="hunt-back" id="huntLeaveBtn" aria-label="나가기">‹</button>
-          <strong id="huntRoomTitle"></strong>
-          <span class="hunt-wave" id="huntWave"></span>
-          <span class="hunt-timer" id="huntTimer"></span>
-          <button class="hunt-mini-btn" id="huntGearBtn2">장비</button>
-        </div>
-        <div class="hunt-party" id="huntParty"></div>
-        <div class="hunt-xp"><span id="huntXpFill"></span><small id="huntXpText"></small></div>
-        <div class="hunt-arena" id="huntArena"><div class="hunt-field" id="huntField"></div><div class="hunt-banner hidden" id="huntBanner"></div></div>
-        <div class="hunt-skills" id="huntSkills"></div>
-        <div class="hunt-chat">
-          <div class="hunt-log" id="huntLog"></div>
-          <form class="lobby-form" id="huntForm">
-            <input id="huntInput" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="파티에 한마디 (60자)">
             <button type="submit">보내기</button>
           </form>
         </div>
@@ -939,11 +931,11 @@
   <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261204b"></script>
-<script src="profanity.js?v=20261204b"></script>
-<script src="fx.js?v=20261204b"></script>
-<script src="icons.js?v=20261204b"></script>
-<script src="app.js?v=20261204b"></script>
+<script src="art/manifest.js?v=20261204f"></script>
+<script src="profanity.js?v=20261204f"></script>
+<script src="fx.js?v=20261204f"></script>
+<script src="icons.js?v=20261204f"></script>
+<script src="app.js?v=20261204f"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {
