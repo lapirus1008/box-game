@@ -1,0 +1,30 @@
+{
+  "appId": "com.lapirus.boxgame",
+  "appName": "시간의 상자",
+  "webDir": "www",
+  "server": {
+    "url": "https://box-game-eight-jade.vercel.app/",
+    "allowNavigation": [
+      "box-game-eight-jade.vercel.app",
+      "box-game-6y1g.onrender.com"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "appendUserAgent": "BoxGameApp",
+    "backgroundColor": "#0B1220"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK"
+    }
+  }
+}

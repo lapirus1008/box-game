@@ -9,8 +9,14 @@ const API_BASE = 'https://box-game-6y1g.onrender.com';
 // 앱(TWA)으로 열면 첫 화면의 referrer가 android-app://패키지 입니다. 한 번 앱으로 열린 기기는 기억합니다
 // (TWA는 이 기기 크롬과 저장소를 같이 써서, 알림을 눌러 새 창으로 열려도 통과). 화면에서만 막는 가벼운 장치입니다.
 const APP_PACKAGE = 'com.lapirus.boxgame';
+// 새 앱(Capacitor, android-app/)은 앱 안의 화면(WebView)에 window.Capacitor가 있습니다.
+// NATIVE_PUSH: 빌드할 때 Firebase 설정(google-services.json)을 넣은 앱만 "BoxGameApp/fcm"을 붙입니다 (.github/workflows/android.yml)
+const NATIVE_APP = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const NATIVE_PUSH = NATIVE_APP && /BoxGameApp\/fcm/.test(navigator.userAgent);
+const nativePlugin = (name) => (NATIVE_APP && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
 const IN_APP = (() => {
   try {
+    if (NATIVE_APP) localStorage.setItem('boxGameInApp', '1');
     if (document.referrer.startsWith(`android-app://${APP_PACKAGE}`)) localStorage.setItem('boxGameInApp', '1');
     return localStorage.getItem('boxGameInApp') === '1';
   } catch (e) { return false; }
@@ -3133,28 +3139,30 @@ const OVERLAY_CLOSE_BUTTONS = {
 // 그 위에 새로 쌓아야 합니다. (예전엔 true 하나라 다시 불러온 뒤 보호 기록이 없어 뒤로가기로 앱이 꺼졌음)
 const BACK_GUARD_ID = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function armBackGuard(){
+  if (NATIVE_APP) return; // 새 앱은 뒤로 버튼을 직접 받음 (아래 backButton)
   if (!history.state || history.state.boxGameGuard !== BACK_GUARD_ID) history.pushState({ boxGameGuard: BACK_GUARD_ID }, '');
 }
 // 크롬(앱 포함)은 사람이 화면을 만지지 않은 채 쌓인 기록을 뒤로가기에서 건너뛸 수 있음 → 화면을 만질 때 보호 기록이 없으면 다시 쌓음
 document.addEventListener('pointerdown', () => {
   if (document.body.classList.contains('in-game') && !exitOverlay.classList.contains('show')) armBackGuard();
 }, true);
-window.addEventListener('popstate', () => {
-  if (!document.body.classList.contains('in-game')) return; // 로그인 화면에서는 기본 동작(종료)
-  if (exitOverlay.classList.contains('show')) return; // 종료 창에서 한 번 더 누름 → 이미 앱 밖으로 나가는 중
-  if (!guideLayer.classList.contains('hidden')) { endGuide(); armBackGuard(); return; }
-  if (confirmOverlay.classList.contains('show')) { closeConfirm(false); armBackGuard(); return; }
+// 뒤로가기 처리. false = 처리할 것이 없음(종료해도 됨)
+function handleBack(){
+  if (!document.body.classList.contains('in-game')) return false; // 로그인 화면에서는 기본 동작(종료)
+  if (exitOverlay.classList.contains('show')) return false; // 종료 창에서 한 번 더 누름 → 종료
+  if (!guideLayer.classList.contains('hidden')) { endGuide(); armBackGuard(); return true; }
+  if (confirmOverlay.classList.contains('show')) { closeConfirm(false); armBackGuard(); return true; }
   // 사냥터: 싸우는 중이면 나가기 확인, 방 목록이면 광장으로
   if (typeof hunt !== 'undefined' && hunt.open && !document.querySelector('.info-overlay.show')) {
     armBackGuard();
     if (hunt.room) document.getElementById('huntLeaveBtn').click(); else closeHunt();
-    return;
+    return true;
   }
   const openOverlay = Object.keys(OVERLAY_CLOSE_BUTTONS).find(id => document.getElementById(id).classList.contains('show'));
   if (openOverlay) {
     document.getElementById(OVERLAY_CLOSE_BUTTONS[openOverlay]).click();
     armBackGuard();
-    return;
+    return true;
   }
   // 목록에 없는 창(미션·출석·오늘의 신화·상자 구매·알림 설정 등)도 열려 있으면 그 창만 닫습니다.
   // 창 안의 "…CloseBtn" 버튼이 있으면 그것을 눌러 닫고(닫을 때 하는 일까지), 없으면 그냥 숨김
@@ -3163,20 +3171,27 @@ window.addEventListener('popstate', () => {
     const closeBtn = anyOpen.querySelector('[id$="CloseBtn"]');
     if (closeBtn) closeBtn.click(); else anyOpen.classList.remove('show');
     armBackGuard();
-    return;
+    return true;
   }
   if (currentTab !== 'home') {
     goTab('home');
     armBackGuard();
-    return;
+    return true;
   }
   exitOverlay.classList.add('show'); // 보호용 기록 없이 띄움: 다음 뒤로가기는 종료
-});
+  return true;
+}
+window.addEventListener('popstate', () => { if (!NATIVE_APP) handleBack(); });
+// 새 앱(Capacitor): 안드로이드 뒤로 버튼을 직접 받음. 처리할 것이 없으면 앱 종료
+if (nativePlugin('App')) {
+  nativePlugin('App').addListener('backButton', () => { if (!handleBack()) nativePlugin('App').exitApp(); });
+}
 document.getElementById('exitStayBtn').addEventListener('click', () => {
   exitOverlay.classList.remove('show');
   armBackGuard();
 });
 document.getElementById('exitQuitBtn').addEventListener('click', () => {
+  if (nativePlugin('App')) { nativePlugin('App').exitApp(); return; }
   // 앱(TWA·설치 앱)에서는 첫 화면에서 뒤로 가면 종료됩니다. 안 되는 환경이면 창 닫기를 시도하고, 그래도 남아 있으면 안내.
   history.back();
   setTimeout(() => { window.close(); }, 150);
@@ -5301,7 +5316,41 @@ renderChatFilterSetting();
 // 이 기기에서 켜면 서버가 "골드 창고 가득 · 상자 가득 · 레이드"를 알려 줍니다.
 // -------------------------------
 const PUSH_PREF_IDS = { storage: 'pushStorage', charges: 'pushCharges', raid: 'pushRaid', daily: 'pushDaily' };
+// 새 앱(Capacitor)의 알림은 Firebase(FCM). 기기 토큰을 서버에 "fcm:토큰"으로 저장합니다 (lib/fcm.js)
+const NativePush = nativePlugin('PushNotifications');
+const nativePush = {
+  token: (() => { try { return localStorage.getItem('boxGameFcmToken') || ''; } catch (e) { return ''; } })(),
+  waiting: null, // register()의 답(registration 이벤트)을 기다리는 중
+  async perm(){ return (await NativePush.checkPermissions()).receive; }, // granted | denied | prompt…
+  async ask(){
+    let p = await this.perm();
+    if (p !== 'granted' && p !== 'denied') p = (await NativePush.requestPermissions()).receive;
+    return p === 'granted';
+  },
+  fetchToken(){
+    return new Promise((resolve, reject) => {
+      this.waiting = { resolve, reject };
+      setTimeout(() => { if (this.waiting) { this.waiting = null; reject(new Error('토큰 받기 시간 초과')); } }, 20000);
+      NativePush.register().catch(err => { this.waiting = null; reject(err); });
+    });
+  },
+  setToken(t){
+    this.token = t || '';
+    try { if (t) localStorage.setItem('boxGameFcmToken', t); else localStorage.removeItem('boxGameFcmToken'); } catch (e) { /* 무시 */ }
+  },
+  sub(){ return this.token ? { endpoint: `fcm:${this.token}` } : null; },
+};
+if (NATIVE_PUSH && NativePush) {
+  NativePush.addListener('registration', (t) => { if (nativePush.waiting) { nativePush.waiting.resolve(t.value); nativePush.waiting = null; } });
+  NativePush.addListener('registrationError', (e) => { if (nativePush.waiting) { nativePush.waiting.reject(new Error(e && e.error || '등록 실패')); nativePush.waiting = null; } });
+  // 알림을 눌러 들어오면: 레이드 알림은 광장으로
+  NativePush.addListener('pushNotificationActionPerformed', (a) => {
+    const url = a && a.notification && a.notification.data && a.notification.data.url;
+    if (url && url.includes('#lobby') && currentUser) goTab('lobby');
+  });
+}
 function pushSupported(){
+  if (NATIVE_APP) return Boolean(NATIVE_PUSH && NativePush);
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 function urlBase64ToUint8Array(base64){
@@ -5315,6 +5364,7 @@ function swReady(ms = 4000){
 }
 async function currentPushSub(){
   if (!pushSupported()) return null;
+  if (NATIVE_APP) return nativePush.sub();
   const reg = await swReady();
   return reg.pushManager.getSubscription();
 }
@@ -5326,7 +5376,22 @@ let lastPushError = '';
 async function renderPushState(waitMs = 4000){
   const state = document.getElementById('pushState');
   const diag = document.getElementById('pushDiag');
-  if (!pushSupported()) { state.textContent = '이 기기·브라우저는 알림을 지원하지 않습니다'; diag.textContent = '알림 미지원'; return; }
+  if (!pushSupported()) {
+    state.textContent = NATIVE_APP ? '이 앱 버전은 아직 알림을 지원하지 않습니다' : '이 기기·브라우저는 알림을 지원하지 않습니다';
+    diag.textContent = `알림 미지원 · ${NATIVE_APP ? '앱' : '웹'} ${APP_VERSION}`; return;
+  }
+  if (NATIVE_APP) {
+    const perm = await nativePush.perm().catch(() => 'error');
+    const on = Boolean(nativePush.token) && perm === 'granted';
+    state.textContent = on ? '켜짐 · 창고 가득 · 상자 가득 · 레이드'
+      : perm === 'denied' ? '꺼짐 · 휴대폰 설정에서 이 앱의 알림이 꺼져 있음' : '꺼짐';
+    const KO = { granted: '허용', denied: '차단', prompt: '묻기 전', 'prompt-with-rationale': '묻기 전' };
+    diag.textContent = `권한 ${KO[perm] || perm} · 이 기기 등록 ${nativePush.token ? '있음' : '없음'}${lastPushError ? ` · 오류 ${lastPushError}` : ''} · 앱 ${APP_VERSION}`;
+    document.getElementById('pushEnableBtn').textContent = on ? '알림 종류 저장' : '이 기기에서 알림 받기';
+    pushIsOn = on;
+    document.getElementById('pushDisableBtn').classList.toggle('hidden', !on);
+    return;
+  }
   let sub = null, swOk = true, pushPerm = null;
   try {
     const reg = await swReady(waitMs);
@@ -5354,6 +5419,7 @@ const IS_SAMSUNG = /SamsungBrowser/.test(navigator.userAgent);
 // 알림 권한 얻기. 앱(TWA)·삼성 인터넷에서는 Notification.permission이 실제와 다르게 "묻기 전"으로 남을 수 있어
 // 푸시 권한(permissionState)을 먼저 보고, 삼성 인터넷은 구독(subscribe)이 직접 한 번만 묻게 둡니다.
 async function ensurePushPermission(){
+  if (NATIVE_APP) return nativePush.ask();
   try {
     const reg = await swReady(8000);
     const state = await reg.pushManager.permissionState({ userVisibleOnly: true }).catch(() => null);
@@ -5368,6 +5434,14 @@ async function ensurePushPermission(){
 async function resyncPushSubscription(){
   try {
     if (!pushSupported() || !authToken) return;
+    if (NATIVE_APP) {
+      // 토큰은 바뀔 수 있어 켤 때마다 새로 받아 알림 (권한이 있고 전에 켠 기기만)
+      if (!nativePush.token || (await nativePush.perm()) !== 'granted') return;
+      nativePush.setToken(await nativePush.fetchToken());
+      await authFetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fcmToken: nativePush.token, prefs: JSON.parse(localStorage.getItem('pushPrefs') || 'null') || pushPrefs() }) });
+      return;
+    }
     const reg = await swReady(20000);
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
@@ -5376,6 +5450,16 @@ async function resyncPushSubscription(){
   } catch (e) { /* 다음에 */ }
 }
 async function savePushSubscription(){
+  if (NATIVE_APP) {
+    const token = await nativePush.fetchToken();
+    const res = await authFetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fcmToken: token, prefs: pushPrefs() }) });
+    const data = await res.json();
+    if (res.ok) nativePush.setToken(token);
+    showToast(data.message, !res.ok);
+    try { localStorage.setItem('pushPrefs', JSON.stringify(pushPrefs())); } catch (e) { /* 무시 */ }
+    return;
+  }
   const keyRes = await authFetch('/api/push/key');
   const { publicKey } = await keyRes.json();
   const reg = await swReady(8000);
@@ -5440,7 +5524,8 @@ document.getElementById('pushDisableBtn').addEventListener('click', async functi
   const sub = await currentPushSub().catch(() => null);
   if (sub) {
     await authFetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
-    await sub.unsubscribe().catch(() => {});
+    if (NATIVE_APP) { nativePush.setToken(''); await NativePush.unregister().catch(() => {}); }
+    else await sub.unsubscribe().catch(() => {});
   }
   showToast('이 기기 알림을 껐습니다.');
   renderPushState();

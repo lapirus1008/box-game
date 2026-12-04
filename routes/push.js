@@ -1,6 +1,6 @@
 // routes/push.js — 푸시 알림 구독 (lib/push.js)
 //   GET  /api/push/key           VAPID 공개 키
-//   POST /api/push/subscribe     { subscription, prefs } 이 기기 구독 · 알림 종류 저장
+//   POST /api/push/subscribe     { subscription | fcmToken, prefs } 이 기기 구독 · 알림 종류 저장 (fcmToken = 앱)
 //   POST /api/push/unsubscribe   { endpoint } 이 기기 구독 해제
 //   POST /api/push/test          이 계정의 기기로 시험 알림
 const express = require('express');
@@ -8,6 +8,7 @@ const db = require('../db');
 const verifyToken = require('../middleware/auth');
 const { HttpError, handle } = require('../lib/http');
 const push = require('../lib/push');
+const fcm = require('../lib/fcm');
 
 const router = express.Router();
 router.use(verifyToken);
@@ -20,10 +21,16 @@ function cleanPrefs(p) {
 router.get('/key', handle('알림 설정을 불러오지 못했습니다.', async () => ({ publicKey: await push.publicKey() })));
 
 router.post('/subscribe', handle('알림을 켜지 못했습니다.', async (req) => {
+  // 앱(Capacitor)은 Firebase 기기 토큰을 보냄 → endpoint "fcm:토큰"으로 같은 표에 저장 (lib/fcm.js)
+  if (typeof req.body.fcmToken === 'string') {
+    const token = req.body.fcmToken;
+    if (!/^[A-Za-z0-9_:\-.]{20,900}$/.test(token)) throw new HttpError(400, '알림 구독 정보가 올바르지 않습니다.');
+    req.body.subscription = { endpoint: `${fcm.PREFIX}${token}`, keys: { p256dh: '', auth: '' } };
+  }
   const sub = req.body.subscription || {};
   const endpoint = typeof sub.endpoint === 'string' ? sub.endpoint : '';
   const k = sub.keys || {};
-  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || typeof k.p256dh !== 'string' || typeof k.auth !== 'string') {
+  if (!(/^https:\/\//.test(endpoint) || fcm.isFcm(endpoint)) || endpoint.length > 1000 || typeof k.p256dh !== 'string' || typeof k.auth !== 'string') {
     throw new HttpError(400, '알림 구독 정보가 올바르지 않습니다.');
   }
   // 한 계정 기기 10대까지 (오래된 것부터 정리)
@@ -53,6 +60,9 @@ router.post('/test', handle('시험 알림을 보내지 못했습니다.', async
     throw new HttpError(400, subs.length
       ? `이 기기는 아직 알림이 켜져 있지 않습니다. (다른 기기 ${subs.length}대에는 켜져 있음) "이 기기에서 알림 받기"를 먼저 눌러 주십시오.`
       : '이 계정에 알림을 켠 기기가 없습니다. "이 기기에서 알림 받기"를 먼저 눌러 주십시오.');
+  }
+  if (mine.every(s => fcm.isFcm(s.endpoint)) && !fcm.enabled()) {
+    throw new HttpError(502, '서버에 앱 알림(Firebase) 설정이 아직 없습니다. 운영자가 설정하면 알림이 옵니다.');
   }
   let ok = 0;
   for (const s of mine) if (await push.send(s, { title: '시간의 상자', body: '알림이 잘 도착합니다.', tag: 'test', url: './' })) ok++;

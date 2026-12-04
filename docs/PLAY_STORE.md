@@ -119,7 +119,7 @@ TWA는 크롬 엔진으로 우리 웹 게임을 주소창 없이 전체 화면�
 | 바꾼 것 | 할 일 | 스토어 심사 |
 |---|---|---|
 | 화면(`public/`) · 서버(`routes/`·`lib/`·`game/`) · 그림(`public/art/`) | PR → **Check 통과 확인** → main에 합치기 (Vercel·Render 자동 배포) | 없음 |
-| 앱 이름 · 런처 아이콘 · 테마 색 · 시작 화면 · 패키지 설정 | PWABuilder로 `.aab` 다시 만들기 → **Version code +1** → 콘솔에 업로드 | 있음 |
+| 앱 이름 · 런처 아이콘 · 테마 색 · 시작 화면 · 패키지 설정 · 앱 플러그인 | GitHub Actions **Android app**으로 `.aab` 다시 만들기(버전 코드 자동 +1) → 콘솔에 업로드 (8번) | 있음 |
 | 데이터 수집 방식 · 광고 · 결제 · 알림 같은 새 권한 | 콘솔 "앱 콘텐츠"(데이터 보안 등) 먼저 수정 | 있음 |
 
 ### 화면을 바꿀 때 (매번)
@@ -138,12 +138,48 @@ TWA는 크롬 엔진으로 우리 웹 게임을 주소창 없이 전체 화면�
 - 그림·글꼴은 서비스 워커가 따로 보관해서 배포 때마다 다시 받지 않습니다. 앱 크기·데이터 사용이 늘지 않습니다.
 
 ### 앱(.aab)을 다시 만들 때
+- 2026-12-04부터 새 앱(Capacitor)은 8번 순서로 만듭니다. 아래 PWABuilder 설명은 예전 방식(TWA) 기록입니다.
 - PWABuilder에서 **처음과 같은 Package ID(`com.lapirus.boxgame`)와 같은 서명 키(`signing.keystore`)**를 써야 업데이트로 올라갑니다.
   키 파일을 잃어버리면 콘솔 "앱 무결성 → 업로드 키 재설정"을 요청해야 하고 며칠 걸립니다.
 - Version code는 올릴 때마다 1씩 올립니다(1 → 2 → 3). Version(1.0.0)은 사람이 보는 번호라 자유롭게 정합니다.
 - 런처 아이콘을 AI 그림으로 바꾸려면 `public/icons/app/`과 `manifest.webmanifest`를 먼저 배포한 뒤 `.aab`를 다시 만듭니다.
 
 ---
+
+## 8. 새 앱(Capacitor) 만들기 · 올리기 (2026-12-04~)
+예전 앱(TWA)은 휴대폰 기본 브라우저를 빌려 써서 삼성 인터넷에서 알림이 안 오는 문제가 있었습니다.
+새 앱은 앱 안에 화면(WebView)을 직접 넣고, 게임 화면은 지금처럼 Vercel 주소를 불러옵니다. 화면·서버를 고칠 때는 심사 없이 반영됩니다.
+- 코드: `android-app/` (설정 `capacitor.config.json`, 안드로이드 프로젝트 `android/`)
+- 빌드: GitHub Actions **Android app** (`.github/workflows/android.yml`). 내 컴퓨터에 안드로이드 개발 도구가 필요 없습니다.
+- 패키지 이름 `com.lapirus.boxgame`, 업로드 키(`signing.keystore`, 별칭 `my-key-alias`)는 예전 앱과 같아서 **업데이트로 올라갑니다.**
+
+### 처음 한 번: GitHub Secrets 넣기
+저장소 Settings → Secrets and variables → Actions → New repository secret
+| 이름 | 값 |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `signing.keystore`를 base64 글자로 바꾼 것 (Claude가 만든 `keystore-base64.txt` 내용 전체) |
+| `ANDROID_KEYSTORE_PASSWORD` | PWABuilder에서 받은 signing-key-info.txt의 **Key store password** |
+| `ANDROID_KEY_PASSWORD` | 같은 파일의 **Key password** (같으면 안 넣어도 됨) |
+| `GOOGLE_SERVICES_JSON` | (알림용) Firebase의 `google-services.json` 파일 내용 전체 |
+
+### 알림(Firebase) 준비 — 처음 한 번
+1. https://console.firebase.google.com → 프로젝트 추가(이름 예: box-game, 애널리틱스 꺼도 됨)
+2. 안드로이드 앱 추가 → 패키지 이름 `com.lapirus.boxgame` → `google-services.json` 내려받기 → 위 `GOOGLE_SERVICES_JSON` Secret에 내용 전체 붙여 넣기
+3. 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성** → 받은 JSON 파일 내용 전체를 Render Environment `FIREBASE_SERVICE_ACCOUNT`에 넣기 (저장소·채팅에 올리지 않음)
+- 서버는 `lib/fcm.js`가 이 키로 앱 기기에 알림을 보냅니다. 웹(브라우저)은 예전처럼 웹 푸시를 씁니다.
+
+### 만들기 · 올리기 (매번)
+1. GitHub → Actions → **Android app** → Run workflow (버전 이름은 그대로 두거나 2.0.1처럼 올림)
+2. 10분쯤 뒤 초록불 → 실행 기록 아래 **Artifacts**의 `boxgame-aab-run번호` 내려받기 → 압축을 풀면 `app-release.aab`
+3. Play Console → 테스트 → 비공개 테스트 → 새 버전 만들기 → `.aab` 업로드 → 출시 노트 → 검토 후 출시
+- 버전 코드는 100 + 실행 번호로 자동으로 올라갑니다(예전 앱은 1~2).
+- 결과물은 7일만 보관합니다(저장소가 공개라서). 키 파일·비밀번호는 결과물에 들어가지 않습니다.
+
+### 새 앱으로 바꿀 때 주의
+- 새 앱은 앱 안에 저장소가 따로 있어서 **한 번 다시 로그인**해야 합니다.
+  **손님 계정은 업데이트 전에 설정 → 계정 저장(이메일)** 을 해 두어야 이어서 할 수 있습니다. 테스터에게 미리 알립니다.
+- 처음 알림을 켜면 안드로이드가 "알림 허용"을 한 번 묻습니다. 삼성 인터넷·Chrome 설정과는 상관없습니다.
+- Digital Asset Links(3번)는 새 앱에서는 필요 없습니다. 지워도 되고 그대로 둬도 됩니다.
 
 ## DB 백업·복구 (GitHub Actions, 매주)
 
@@ -187,7 +223,8 @@ TWA는 크롬 엔진으로 우리 웹 게임을 주소창 없이 전체 화면�
 
 ## 푸시 알림
 - 게임 설정 → 알림에서 기기마다 켭니다(골드 창고 가득 · 상자 충전 가득 · 광장 레이드). 서버 설정은 필요 없습니다(키는 서버가 만들어 DB에 보관).
-- **앱(TWA)에서 알림이 오지 않으면** PWABuilder로 `.aab`를 다시 만들 때 **Notification delegation(알림 위임)** 을 켜고, Version code를 올려 업로드합니다.
+- **새 앱(Capacitor, 8번)** 은 Firebase(FCM)로 보냅니다. Render `FIREBASE_SERVICE_ACCOUNT`가 있어야 합니다. Render Logs에서 `[FCM]`으로 실패를 확인합니다.
+- **예전 앱(TWA)에서 알림이 오지 않으면** PWABuilder로 `.aab`를 다시 만들 때 **Notification delegation(알림 위임)** 을 켜고, Version code를 올려 업로드합니다.
   Android 13 이상은 처음 켤 때 알림 권한을 묻습니다.
 - 데이터 보안 양식: "기기 또는 기타 ID"(알림 구독 정보)를 수집 · 앱 기능 · 공유 안 함 · 사용자가 끌 수 있음으로 추가합니다.
 - 확인: Render Logs에서 `[PUSH]`를 검색합니다(보내기 실패만 찍힘).
