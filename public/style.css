@@ -2071,7 +2071,7 @@ body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum)
   transition-property:transform; transition-timing-function:linear; will-change:transform; pointer-events:none;
 }
 .lp-body{ position:relative; width:44px; height:44px; }
-.lobby-player.face-left .lp-body{ transform:scaleX(-1); }
+.lobby-player.face-right .lp-body{ transform:scaleX(-1); }
 .lp-body::after{ content:''; position:absolute; left:6px; right:6px; bottom:-2px; height:7px; border-radius:50%; background:rgba(0,0,0,0.35); }
 .lp-chest{ position:relative; z-index:1; display:block; width:44px; height:44px; }
 .lobby-player.walking .lp-chest{ animation:lpBob 0.32s ease-in-out infinite alternate; }
@@ -3129,3 +3129,8 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
   .chest-anchor{ padding-top:50px; }
   .open-all-btn{ margin-top:8px; }
 }
+
+/* 채팅은 위쪽 정보 층 안 (2026-12-04 사용자 요청: 아래 → 위). 아래는 조이스틱 · 공격 · 스킬만 */
+#lobbyView .lobby-top .lobby-chat{ position:static; left:auto; right:auto; bottom:auto; }
+#lobbyView .lobby-top .lobby-log{ max-height:min(13vh, 92px); min-height:30px; }
+#lobbyView.hunting .lobby-perks{ display:none !important; } /* 사냥방은 위쪽(파티 · 채팅)이 길어서 초월 혜택 줄은 광장에서만 */
