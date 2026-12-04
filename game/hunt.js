@@ -64,6 +64,17 @@ const MONSTER_KINDS = {
   tank:   { name: '돌상자',   hpX: 2.5, speed: 35,  xpX: 2,   art: 'lobby/mimic' },
   boss:   { name: '상자 대장', hpX: 12,  speed: 45,  xpX: 8,   art: 'lobby/raid_boss' },
 };
+// 몬스터 반격 (2026-12-04 사용자 요청): 가까이 있는 사람 쪽에 위험 범위를 먼저 보여 주고(windupMs), 그 안에 남아 있으면 잠깐 기절.
+// 피해는 없음. 기절 중에는 걷기 · 공격 · 스킬이 막힘. 얼음 결박으로 멈추면 반격도 취소됨
+// chancePerSec: 가까이(SLAM_TRIGGER_PX) 사람이 있을 때 1초마다 반격을 시작할 확률, 한 번 반격하면 SLAM_COOLDOWN_MS 쉼
+const MONSTER_SLAM = {
+  normal: { chancePerSec: 0.06, radiusPx: 110, windupMs: 1200, stunMs: 1400 },
+  fast:   { chancePerSec: 0.04, radiusPx: 90,  windupMs: 1000, stunMs: 1200 },
+  tank:   { chancePerSec: 0.10, radiusPx: 140, windupMs: 1400, stunMs: 1600 },
+  boss:   { chancePerSec: 0.20, radiusPx: 200, windupMs: 1600, stunMs: 2000 },
+};
+const SLAM_TRIGGER_PX = 200;
+const SLAM_COOLDOWN_MS = 5000;
 const partyHpX = (n) => 1 + 0.7 * (Math.max(1, n) - 1);
 function monsterHp(M, kind, partySize) {
   return Math.max(5, Math.round(TTK_REF_SEC * TAP_RATE_REF * refDamage(M) * MONSTER_KINDS[kind].hpX * partyHpX(partySize)));
@@ -128,4 +139,5 @@ module.exports = {
   GEAR_RARITIES, GEAR_RARITY_WEIGHT, GEAR_SLOTS, SLOT_KEYS, GEAR_ENHANCE_MAX, gearStat,
   tapDamage, refDamage, MONSTER_KINDS, monsterHp, partyHpX, WAVE_TIME_MS, BOSS_WAVE_TIME_MS, waveMonsters,
   rewardX, killXp, waveReward, DAILY_CAP, gearDropChance, enhanceCost, dismantleShards, ROOM_LIMITS,
+  MONSTER_SLAM, SLAM_TRIGGER_PX, SLAM_COOLDOWN_MS,
 };

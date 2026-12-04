@@ -3078,7 +3078,7 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .lobby-joy.hidden{ display:none; }
 .lobby-joy .ls-knob{ position:absolute; left:50%; top:50%; width:48px; height:48px; margin:-24px 0 0 -24px; border-radius:50%; pointer-events:none;
   background:radial-gradient(circle at 35% 30%, #ffe9a8, #e3b23c 60%, #9a6a12); box-shadow:0 4px 12px rgba(0,0,0,.45); }
-/* 화면 빈 곳을 끌면 조이스틱이 그 자리로 따라왔다가(.floating), 손을 떼면 부드럽게 제자리로 */
+/* 화면 빈 곳을 끌면 조이스틱이 그 자리로 옮겨 오고(.floating), 손을 떼도 그 자리에 남음 */
 .lobby-joy{ transition:transform .18s ease-out; }
 .lobby-joy.active{ border-color:rgba(255,226,122,.6); }
 .lobby-joy.floating{ transition:none; opacity:.92; }
@@ -3134,3 +3134,23 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 #lobbyView .lobby-top .lobby-chat{ position:static; left:auto; right:auto; bottom:auto; }
 #lobbyView .lobby-top .lobby-log{ max-height:min(13vh, 92px); min-height:30px; }
 #lobbyView.hunting .lobby-perks{ display:none !important; } /* 사냥방은 위쪽(파티 · 채팅)이 길어서 초월 혜택 줄은 광장에서만 */
+/* 새 사냥 장비: 배너를 누르면 장비 창, 위쪽 "장비" 버튼에 빨간 점 */
+.hunt-banner.tappable{ pointer-events:auto; cursor:pointer; border:1px solid #ffe27a; }
+#lobbyGearBtn.has-new{ position:relative; border-color:#ffe27a; color:#ffe27a; }
+#lobbyGearBtn.has-new::after{ content:''; position:absolute; top:-2px; right:-2px; width:9px; height:9px; border-radius:50%; background:#ff5a5a; }
+/* 대기 중인 스킬을 누르면 살짝 흔들림 */
+.lobby-skill-btn.denied{ animation:skillDenied .28s ease-out; }
+@keyframes skillDenied{ 0%,100%{ translate:0 0; } 25%{ translate:-4px 0; } 75%{ translate:4px 0; } }
+.lobby-skills, .lobby-skill-btn{ touch-action:none; }
+
+/* 몬스터 반격: 빨간 위험 범위가 가운데부터 차오름(--ms) → 쾅 · 범위 안 사람은 잠깐 기절(별이 돎) */
+.hunt-warn{ position:absolute; left:0; top:0; border-radius:50%; pointer-events:none; z-index:4; border:2px dashed rgba(255,90,90,.9); background:rgba(255,60,60,.12); }
+.hunt-warn .hw-fill{ position:absolute; inset:0; border-radius:50%; background:rgba(255,60,60,.38); transform:scale(0); animation:huntWarnFill var(--ms, 1200ms) linear forwards; }
+@keyframes huntWarnFill{ to{ transform:scale(1); } }
+.hunt-mon.winding .hm-body{ animation:huntWinding .18s ease-in-out infinite alternate; }
+@keyframes huntWinding{ from{ translate:-2px 0; } to{ translate:2px 0; } }
+.lobby-ring.slam{ border:5px solid rgba(255,110,80,.95); background:rgba(255,80,60,.22); }
+.lobby-player.stunned .lp-body{ filter:grayscale(.5) brightness(.85); }
+.lobby-player.stunned::after{ content:'✦ ✧ ✦'; position:absolute; left:50%; top:-14px; transform:translateX(-50%); color:#ffe27a; font-size:13px; letter-spacing:2px;
+  text-shadow:0 1px 3px rgba(0,0,0,.8); pointer-events:none; animation:stunSpin .6s linear infinite; }
+@keyframes stunSpin{ 0%{ transform:translateX(-50%) rotate(0); } 50%{ transform:translateX(-50%) rotate(8deg) scale(1.1); } 100%{ transform:translateX(-50%) rotate(0); } }

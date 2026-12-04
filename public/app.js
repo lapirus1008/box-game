@@ -907,10 +907,12 @@ function handleAutoEvents(data){
   if (data.autoOpened && data.autoOpened.sealed > 0) {
     lines.push(`🔮 신화 상자 +${data.autoOpened.sealed} 도착! 위 버튼으로 개봉`);
   }
-  if (data.autoDismantled && data.autoDismantled.count > 0) {
+  // 광장 · 사냥 중에는 자동 분해 · 자동 합성 알림을 띄우지 않음 (놀이를 가리지 않게, 2026-12-04 사용자 요청)
+  const inLobby = Boolean(document.getElementById('lobbyView')?.offsetParent);
+  if (!inLobby && data.autoDismantled && data.autoDismantled.count > 0) {
     lines.push(`💎 중복 신화 ${data.autoDismantled.count}개 → 신화 조각 +${data.autoDismantled.shards}`);
   }
-  if (data.autoCrafted && data.autoCrafted.count > 0) {
+  if (!inLobby && data.autoCrafted && data.autoCrafted.count > 0) {
     lines.push(`⚙️ 자동 합성 ${data.autoCrafted.count}번`);
   }
   // 결과 칸(직접 연 상자 결과)을 덮어쓰지 않도록, 화면 위 짧은 알림으로만 보여줍니다.
@@ -4133,6 +4135,7 @@ function lobbySteerTick(){
   const me = lobbyPlayers.get(lobbyMe);
   const dir = lobbySteerDir();
   if (!me || !lobbyWorld) return;
+  if (hunt.room && huntStunned()) return; // 기절 중 (사냥방 반격)
   if (dir) lobbyAutoTarget = null; // 조이스틱 · 방향키가 우선
   if (!dir && !lobbyAutoTarget) { lobbyStopWalking(); return; }
   const cur = lobbyPosAt(me.motion);
@@ -4233,15 +4236,15 @@ function resetLobbySteering(){
   lobbyAutoTarget = null;
   lobbyKeys.clear();
 }
-// 조이스틱 손잡이 · 자리를 처음대로 (따라왔던 조이스틱은 제자리로 돌아감)
+// 조이스틱 손잡이를 가운데로 (조이스틱 자리는 그대로)
 function releaseLobbyStickEl(){
   const st = lobbyStick;
   lobbyStick = null;
   if (!st) return;
   if (!st.fixed) { st.el.remove(); return; }
+  // 따라왔던 조이스틱은 손을 뗀 자리에 그대로 남음 (다음에 그 자리를 바로 누를 수 있게, 2026-12-04 사용자 요청)
   st.el.classList.remove('active', 'floating');
   st.el.firstChild.style.transform = '';
-  st.el.style.transform = '';
 }
 // 늘 보이는 조이스틱의 가운데를 화면 (x, y) 로 옮김 (제자리 기준으로 얼마나 옮길지 계산)
 function moveLobbyJoyTo(x, y){
@@ -4254,7 +4257,7 @@ let lobbySuppressClick = false;
 lobbyStage.addEventListener('pointerup', lobbyEndStick);
 lobbyStage.addEventListener('pointercancel', lobbyEndStick);
 
-// 늘 보이는 조이스틱 (아래 가운데). 누르고 끄는 방향으로 걷습니다. 화면 아무 데나 끌면 이 조이스틱이 그 자리로 따라옴
+// 늘 보이는 조이스틱 (처음엔 아래 가운데). 누르고 끄는 방향으로 걷습니다. 화면 아무 데나 끌면 이 조이스틱이 그 자리로 옮겨 와 거기 남음
 lobbyJoyEl.addEventListener('pointerdown', (e) => {
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
   e.preventDefault();
@@ -4336,6 +4339,7 @@ function hideLobbyMoveHint(){
 }
 
 function lobbyWalkMeTo(rawX, rawY){
+  if (huntStunned()) return; // 사냥방에서 기절 중
   let x = Math.min(LOBBY_WALK.maxX, Math.max(LOBBY_WALK.minX, rawX));
   let y = Math.min(LOBBY_WALK.maxY, Math.max(LOBBY_WALK.minY, rawY));
   // 장애물 위를 눌렀으면 그 테두리 밖을 목표로
@@ -4996,11 +5000,16 @@ function renderLobbySkill(){
     btn.classList.toggle('near', left === 0 && lobbySkillHasTarget(sk)); // 닿는 대상이 있으면 빛남
   }
 }
-document.getElementById('lobbySkills').addEventListener('click', (e) => {
+// 누르는 순간 바로 씀 (pointerdown): 다른 손가락으로 공격 버튼을 누르고 있으면 휴대폰이 click 을 빼먹어서 강타가 안 써지던 것
+document.getElementById('lobbySkills').addEventListener('pointerdown', (e) => {
   const btn = e.target.closest('[data-lobby-skill]');
   if (!btn) return;
+  e.preventDefault();
   const key = btn.dataset.lobbySkill;
-  if (Date.now() < (lobbySkillReadyAt[key] || 0)) return;
+  if (Date.now() < (lobbySkillReadyAt[key] || 0) || huntStunned()) { // 대기 · 기절 중이면 흔들어서 알려 줌
+    btn.classList.remove('denied'); void btn.offsetWidth; btn.classList.add('denied');
+    return;
+  }
   const sk = learnedLobbySkills().find(x => x.key === key);
   if (hunt.room) {
     if (!sk || !lobbySkillHasTarget(sk)) { huntTooFar('스킬이 닿는 몬스터가 없습니다. 더 가까이 가십시오'); return; }
@@ -5975,7 +5984,7 @@ const huntHudEl = document.getElementById('huntHud');
 const huntAttackBtn = document.getElementById('huntAttackBtn');
 const hunt = { room: null, me: null, hunter: null, members: new Map(), monsters: new Map(), skills: {}, perks: { rangePx: 0 },
   range: { hitPx: 120, bossBonusPx: 60 }, target: null, endsAt: 0, timer: null, myLevel: 1, lastTapAt: 0, lastFarAt: 0,
-  dirty: false, bannerTimer: null, rooms: [] };
+  dirty: false, bannerTimer: null, rooms: [], stunUntil: 0 };
 
 function huntMonArt(kind){
   return (window.GameIcons && (GameIcons.artSrc(HUNT_MON_ART[kind]) || GameIcons.artSrc('lobby/mimic'))) || lobbyArt('lobby/mimic', 'gold_chest');
@@ -6034,9 +6043,11 @@ function updateHuntLevelPicker(){
 }
 
 // ── 사냥방 화면 (광장 지형 위) ──
-function huntBanner(text, ms = 1600){
+function huntBanner(text, ms = 1600, onTap = null){
   const b = document.getElementById('huntBanner');
   b.textContent = text;
+  b.classList.toggle('tappable', Boolean(onTap));
+  b.onclick = onTap ? () => { b.classList.add('hidden'); onTap(); } : null;
   b.classList.remove('hidden');
   clearTimeout(hunt.bannerTimer);
   hunt.bannerTimer = setTimeout(() => b.classList.add('hidden'), ms);
@@ -6122,7 +6133,7 @@ function huntMoveMonster(id, x, y, dur){
   placeLobbyEl(m.el, cur.x, cur.y, 0);
   void m.el.offsetWidth;
   placeLobbyEl(m.el, x, y, dur);
-  if (Math.abs(x - cur.x) * LOBBY_WORLD_W > 2) m.el.classList.toggle('flip', x < cur.x);
+  if (Math.abs(x - cur.x) * LOBBY_WORLD_W > 2) m.el.classList.toggle('flip', x > cur.x); // 몬스터 그림은 왼쪽을 봄 → 오른쪽으로 갈 때 뒤집음
 }
 function huntSetHp(id, hp){
   const m = hunt.monsters.get(id);
@@ -6141,8 +6152,53 @@ function huntSetWave(monsters, endsInMs){
   hunt.endsAt = endsInMs ? Date.now() + endsInMs : 0;
 }
 // 공격 한 번 (몬스터를 누르거나 공격 버튼). 서버가 거리를 다시 판정함
+// ── 몬스터 반격 (lib/hunt.js slamTick): 빨간 범위가 차오르는 동안 피하면 됨, 남아 있으면 잠깐 기절 ──
+function huntStunned(){ return Boolean(hunt.room) && Date.now() < hunt.stunUntil; }
+function huntShowWarn(msg){
+  const m = hunt.monsters.get(msg.id);
+  if (m) {
+    m.motion = { x0: msg.x, y0: msg.y, x1: msg.x, y1: msg.y, t0: performance.now(), dur: 0 };
+    placeLobbyEl(m.el, msg.x, msg.y, 0);
+    m.el.classList.add('winding');
+  }
+  if (!lobbyWorld) return;
+  const el = document.createElement('div');
+  el.className = 'hunt-warn';
+  el.dataset.mid = msg.id;
+  el.style.width = el.style.height = `${msg.radius * 2}px`;
+  el.style.transform = `translate3d(${msg.x * LOBBY_WORLD_W - msg.radius}px, ${msg.y * LOBBY_WORLD_H - msg.radius}px, 0)`;
+  el.style.setProperty('--ms', `${msg.ms}ms`);
+  el.innerHTML = '<span class="hw-fill"></span>';
+  lobbyWorld.appendChild(el);
+  setTimeout(() => el.remove(), msg.ms + 400);
+  // 내가 범위 안에 있으면 한 번 알려 줌
+  const me = huntMyPos();
+  if (me && lobbyDistPx(me, msg) <= msg.radius) { huntBanner('반격! 빨간 범위 밖으로 피하십시오', Math.min(1400, msg.ms)); if (window.FX) FX.vibrate(25); }
+}
+function huntDoSlam(msg){
+  lobbyWorld?.querySelectorAll(`.hunt-warn[data-mid="${msg.id}"]`).forEach(el => el.remove());
+  const m = hunt.monsters.get(msg.id);
+  if (m) m.el.classList.remove('winding');
+  if (msg.canceled) return; // 얼음 결박으로 취소
+  showLobbyRing(msg.x, msg.y, msg.radius, 'slam');
+  for (const st of msg.stunned || []) {
+    const p = lobbyPlayers.get(st.id);
+    if (!p) continue;
+    walkLobbyPlayer(st.id, st.x, st.y, 0);
+    p.el.classList.add('stunned');
+    clearTimeout(p.stunTimer);
+    p.stunTimer = setTimeout(() => p.el.classList.remove('stunned'), msg.ms);
+    if (st.id === lobbyMe) {
+      hunt.stunUntil = Date.now() + msg.ms;
+      lobbyAutoTarget = null;
+      huntBanner('기절! 잠깐 움직일 수 없습니다', msg.ms);
+      if (window.FX) FX.vibrate([60, 40, 60]);
+    }
+  }
+}
 function huntAttack(m){
   const now = Date.now();
+  if (huntStunned()) return;
   if (now - hunt.lastTapAt < 110) return;
   hunt.lastTapAt = now;
   lobbySend({ t: 'htap', mid: m.id });
@@ -6200,6 +6256,7 @@ function huntResetRoom(clearStage = true){
   clearInterval(hunt.timer);
   hunt.timer = null;
   hunt.endsAt = 0;
+  hunt.stunUntil = 0;
   huntHudEl.classList.add('hidden');
   huntAttackBtn.classList.add('hidden');
   document.getElementById('huntBanner').classList.add('hidden');
@@ -6290,6 +6347,10 @@ function handleHuntMessage(msg){
       placeLobbyEl(m.el, cur.x, cur.y, 0);
       setLobbyFrozen(m.el, msg.ms);
     });
+  } else if (msg.t === 'hwarn') {
+    huntShowWarn(msg);
+  } else if (msg.t === 'hslam') {
+    huntDoSlam(msg);
   } else if (msg.t === 'hskillfx') {
     showLobbyRing(msg.x, msg.y, msg.radius, msg.key);
   } else if (msg.t === 'hskillok') {
@@ -6319,7 +6380,11 @@ function handleHuntMessage(msg){
     (msg.gear || []).forEach(g => huntLog(g.auto
       ? `장비 칸이 가득 차 ${RARITY_LABEL[g.rarity]} 장비를 분해했습니다 (조각 ${g.shards})`
       : `${RARITY_LABEL[g.rarity]} ${g.name} Lv ${g.level} 획득`, 'reward'));
-    if ((msg.gear || []).some(g => !g.auto)) huntBanner('새 장비 획득 · 장비에서 착용하십시오', 2200);
+    if ((msg.gear || []).some(g => !g.auto)) {
+      // 어디서 끼는지 바로 보이게: 위쪽 "장비" 버튼에 빨간 점 · 배너를 누르면 장비 창
+      document.getElementById('lobbyGearBtn').classList.add('has-new');
+      huntBanner('새 장비 획득! 눌러서 착용 (위쪽 "장비")', 3200, openGear);
+    }
     if (msg.capped) huntLog('오늘 받을 수 있는 사냥 상자 · 조각을 모두 받았습니다. 경험치와 장비는 계속 얻습니다.');
   } else if (msg.t === 'hlevel') {
     const m = hunt.members.get(msg.id);
@@ -6429,6 +6494,7 @@ function renderGear(data){
   }).join('');
 }
 async function openGear(){
+  document.getElementById('lobbyGearBtn').classList.remove('has-new');
   gearOverlay.classList.add('show');
   document.getElementById('gearList').innerHTML = '<p class="guestbook-empty">불러오는 중...</p>';
   try {
