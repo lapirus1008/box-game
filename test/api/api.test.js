@@ -38,7 +38,8 @@ test.before(async () => {
   if (!exists.rows[0].t) await pool.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'base_schema.sql'), 'utf8'));
   server = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid' },
+    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid',
+      EVENT_FORCE: 'off' }, // 주말 이벤트(두드리기 피버 등)가 열린 날에도 같은 결과가 나오도록
   });
   server.stdout.on('data', d => { serverLog += d; });
   server.stderr.on('data', d => { serverLog += d; });

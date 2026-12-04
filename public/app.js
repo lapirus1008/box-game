@@ -4173,10 +4173,17 @@ function lobbyStopWalking(){
   lobbySendMove(cur.x, cur.y);
 }
 
+const lobbyJoyEl = document.getElementById('lobbyJoy');
 lobbyStage.addEventListener('pointerdown', (e) => {
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
   if (e.button > 0) return;
   if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result, .lobby-player:not(.me), .hunt-mon')) return; // 상자·사람·몬스터 누르기는 따로
+  // 늘 보이는 조이스틱이 있으면, 끌기 시작할 때 그 조이스틱이 누른 자리로 옮겨 옴 (손을 떼면 제자리로)
+  if (!lobbyJoyEl.classList.contains('hidden')) {
+    lobbyStick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, el: lobbyJoyEl, dragged: false, fixed: true, floating: true };
+    try { lobbyStage.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    return;
+  }
   const rect = lobbyStage.getBoundingClientRect();
   const el = document.createElement('div');
   el.className = 'lobby-stick';
@@ -4193,7 +4200,12 @@ lobbyStage.addEventListener('pointermove', (e) => {
   let dy = e.clientY - lobbyStick.y0;
   const len = Math.hypot(dx, dy);
   if (!lobbyStick.dragged && len < 8) return; // 살짝 흔들린 건 탭으로
-  if (!lobbyStick.dragged) { lobbyStick.dragged = true; lobbyStick.el.classList.add('active'); hideLobbyMoveHint(); }
+  if (!lobbyStick.dragged) {
+    lobbyStick.dragged = true;
+    lobbyStick.el.classList.add('active');
+    if (lobbyStick.floating) moveLobbyJoyTo(lobbyStick.x0, lobbyStick.y0);
+    hideLobbyMoveHint();
+  }
   lobbyStick.dx = dx;
   lobbyStick.dy = dy;
   if (len > LOBBY_STICK_RADIUS) { dx = dx / len * LOBBY_STICK_RADIUS; dy = dy / len * LOBBY_STICK_RADIUS; }
@@ -4203,9 +4215,7 @@ lobbyStage.addEventListener('pointermove', (e) => {
 function lobbyEndStick(e){
   if (!lobbyStick || (e && e.pointerId !== lobbyStick.id)) return;
   const wasDrag = lobbyStick.dragged;
-  if (lobbyStick.fixed) { lobbyStick.el.classList.remove('active'); lobbyStick.el.firstChild.style.transform = ''; }
-  else lobbyStick.el.remove();
-  lobbyStick = null;
+  releaseLobbyStickEl();
   if (!wasDrag) return;
   if (!lobbySteerDir()) lobbyStopWalking(); // 방향키를 누르고 있으면 계속
   lobbySuppressClick = true; // 드래그 끝의 click 은 탭으로 치지 않음
@@ -4213,22 +4223,34 @@ function lobbyEndStick(e){
 }
 // 광장을 떠나거나 방이 바뀌면 조이스틱·걷기 정리
 function resetLobbySteering(){
-  if (lobbyStick) {
-    if (lobbyStick.fixed) { lobbyStick.el.classList.remove('active'); lobbyStick.el.firstChild.style.transform = ''; }
-    else lobbyStick.el.remove();
-    lobbyStick = null;
-  }
+  if (lobbyStick) releaseLobbyStickEl();
   clearInterval(lobbySteerTimer);
   lobbySteerTimer = null;
   lobbyAutoTarget = null;
   lobbyKeys.clear();
 }
+// 조이스틱 손잡이 · 자리를 처음대로 (따라왔던 조이스틱은 제자리로 돌아감)
+function releaseLobbyStickEl(){
+  const st = lobbyStick;
+  lobbyStick = null;
+  if (!st) return;
+  if (!st.fixed) { st.el.remove(); return; }
+  st.el.classList.remove('active', 'floating');
+  st.el.firstChild.style.transform = '';
+  st.el.style.transform = '';
+}
+// 늘 보이는 조이스틱의 가운데를 화면 (x, y) 로 옮김 (제자리 기준으로 얼마나 옮길지 계산)
+function moveLobbyJoyTo(x, y){
+  lobbyJoyEl.classList.add('floating');
+  lobbyJoyEl.style.transform = '';
+  const r = lobbyJoyEl.getBoundingClientRect();
+  lobbyJoyEl.style.transform = `translate(${x - (r.left + r.width / 2)}px, ${y - (r.top + r.height / 2)}px)`;
+}
 let lobbySuppressClick = false;
 lobbyStage.addEventListener('pointerup', lobbyEndStick);
 lobbyStage.addEventListener('pointercancel', lobbyEndStick);
 
-// 늘 보이는 조이스틱 (왼쪽 아래). 누르고 끄는 방향으로 걷습니다. 화면 아무 데나 끌어도 똑같이 걸음
-const lobbyJoyEl = document.getElementById('lobbyJoy');
+// 늘 보이는 조이스틱 (왼쪽 아래). 누르고 끄는 방향으로 걷습니다. 화면 아무 데나 끌면 이 조이스틱이 그 자리로 따라옴
 lobbyJoyEl.addEventListener('pointerdown', (e) => {
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
   e.preventDefault();

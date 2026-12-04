@@ -3076,7 +3076,10 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .lobby-joy.hidden{ display:none; }
 .lobby-joy .ls-knob{ position:absolute; left:50%; top:50%; width:48px; height:48px; margin:-24px 0 0 -24px; border-radius:50%; pointer-events:none;
   background:radial-gradient(circle at 35% 30%, #ffe9a8, #e3b23c 60%, #9a6a12); box-shadow:0 4px 12px rgba(0,0,0,.45); }
+/* 화면 빈 곳을 끌면 조이스틱이 그 자리로 따라왔다가(.floating), 손을 떼면 부드럽게 제자리로 */
+.lobby-joy{ transition:transform .18s ease-out; }
 .lobby-joy.active{ border-color:rgba(255,226,122,.6); }
+.lobby-joy.floating{ transition:none; opacity:.92; }
 .lobby-actions{ position:absolute; right:12px; bottom:calc(var(--lobby-chat-h, 120px) + 18px); z-index:26; display:flex; align-items:flex-end; gap:10px; }
 .lobby-actions.hidden{ display:none; }
 #lobbyView .lobby-actions .lobby-skills{ position:static; flex-direction:column-reverse; gap:8px; }
