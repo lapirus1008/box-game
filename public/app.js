@@ -6171,9 +6171,8 @@ function huntShowWarn(msg){
   el.innerHTML = '<span class="hw-fill"></span>';
   lobbyWorld.appendChild(el);
   setTimeout(() => el.remove(), msg.ms + 400);
-  // 내가 범위 안에 있으면 한 번 알려 줌
-  const me = huntMyPos();
-  if (me && lobbyDistPx(me, msg) <= msg.radius) { huntBanner('반격! 빨간 범위 밖으로 피하십시오', Math.min(1400, msg.ms)); if (window.FX) FX.vibrate(25); }
+    const me = huntMyPos();
+  if (me && lobbyDistPx(me, msg) <= msg.radius && window.FX) FX.vibrate(25); // 안내 문구 없이 떨림만 (빨간 범위로 충분)
 }
 function huntDoSlam(msg){
   lobbyWorld?.querySelectorAll(`.hunt-warn[data-mid="${msg.id}"]`).forEach(el => el.remove());
@@ -6191,7 +6190,6 @@ function huntDoSlam(msg){
     if (st.id === lobbyMe) {
       hunt.stunUntil = Date.now() + msg.ms;
       lobbyAutoTarget = null;
-      huntBanner('기절! 잠깐 움직일 수 없습니다', msg.ms);
       if (window.FX) FX.vibrate([60, 40, 60]);
     }
   }
