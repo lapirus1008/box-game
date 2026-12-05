@@ -4882,7 +4882,8 @@ function showLobbyRing(x, y, radius, kind){
   const el = document.createElement('div');
   el.className = `lobby-ring ${kind}`;
   el.style.width = el.style.height = `${radius * 2}px`;
-  el.style.transform = `translate3d(${x * LOBBY_WORLD_W - radius}px, ${y * LOBBY_WORLD_H - radius}px, 0)`;
+  // 자리는 translate 속성으로 (transform 에 넣으면 커지는 애니메이션의 scale 이 자리까지 줄여서, 원이 지도 구석에서 날아오는 것처럼 보였음)
+  el.style.translate = `${x * LOBBY_WORLD_W - radius}px ${y * LOBBY_WORLD_H - radius}px`;
   lobbyWorld.appendChild(el);
   setTimeout(() => el.remove(), 700);
 }
@@ -6157,8 +6158,12 @@ function huntStunned(){ return Boolean(hunt.room) && Date.now() < hunt.stunUntil
 function huntShowWarn(msg){
   const m = hunt.monsters.get(msg.id);
   if (m) {
-    m.motion = { x0: msg.x, y0: msg.y, x1: msg.x, y1: msg.y, t0: performance.now(), dur: 0 };
-    placeLobbyEl(m.el, msg.x, msg.y, 0);
+    // 서버 자리로 짧게 미끄러지며 멈춤 (순간 이동 없이)
+    const cur = lobbyPosAt(m.motion);
+    m.motion = { x0: cur.x, y0: cur.y, x1: msg.x, y1: msg.y, t0: performance.now(), dur: 150 };
+    placeLobbyEl(m.el, cur.x, cur.y, 0);
+    void m.el.offsetWidth;
+    placeLobbyEl(m.el, msg.x, msg.y, 150);
     m.el.classList.add('winding');
   }
   if (!lobbyWorld) return;
@@ -6183,7 +6188,9 @@ function huntDoSlam(msg){
   for (const st of msg.stunned || []) {
     const p = lobbyPlayers.get(st.id);
     if (!p) continue;
-    walkLobbyPlayer(st.id, st.x, st.y, 0);
+    // 내 캐릭터는 화면에 보이는 자리에서 멈춤 (서버 자리로 순간 이동하면 화면 전체가 튀어서 반격 원이 날아오는 것처럼 보였음)
+    if (st.id === lobbyMe) { const cur = lobbyPosAt(p.motion); walkLobbyPlayer(st.id, cur.x, cur.y, 0); }
+    else walkLobbyPlayer(st.id, st.x, st.y, 200);
     p.el.classList.add('stunned');
     clearTimeout(p.stunTimer);
     p.stunTimer = setTimeout(() => p.el.classList.remove('stunned'), msg.ms);
