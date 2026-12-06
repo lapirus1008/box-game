@@ -3143,13 +3143,21 @@ const OVERLAY_CLOSE_BUTTONS = {
 // 보호용 기록에는 이 페이지만의 표시를 붙입니다. 새 버전 안내로 다시 불러오면 이전 기록(표시가 다름)이 지금 칸이 되므로
 // 그 위에 새로 쌓아야 합니다. (예전엔 true 하나라 다시 불러온 뒤 보호 기록이 없어 뒤로가기로 앱이 꺼졌음)
 const BACK_GUARD_ID = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-function armBackGuard(){
+// 크롬(TWA 앱 포함)은 사람이 화면을 만지지 않은 채(뒤로가기 처리 중 등) 쌓인 기록을 뒤로가기에서 건너뜀 → 그 기록은 믿을 수 없음
+// guardByTouch: 지금 보호 기록이 화면을 만지는 중에 쌓였는지. 아니면 다음에 화면을 만질 때 새로 한 번 더 쌓음
+// (예전: 보호 기록이 이미 있으면 다시 안 쌓아서, 팝업을 뒤로가기로 닫은 다음 팝업에서 뒤로가기를 누르면 앱이 꺼졌음 · 2026-12-06 제보)
+let guardByTouch = false;
+function armBackGuard(force = false){
   if (NATIVE_APP) return; // 새 앱은 뒤로 버튼을 직접 받음 (아래 backButton)
-  if (!history.state || history.state.boxGameGuard !== BACK_GUARD_ID) history.pushState({ boxGameGuard: BACK_GUARD_ID }, '');
+  if (!force && history.state && history.state.boxGameGuard === BACK_GUARD_ID) return;
+  history.pushState({ boxGameGuard: BACK_GUARD_ID }, '');
+  guardByTouch = Boolean(navigator.userActivation ? navigator.userActivation.isActive : true);
 }
-// 크롬(앱 포함)은 사람이 화면을 만지지 않은 채 쌓인 기록을 뒤로가기에서 건너뛸 수 있음 → 화면을 만질 때 보호 기록이 없으면 다시 쌓음
-document.addEventListener('pointerdown', () => {
-  if (document.body.classList.contains('in-game') && !exitOverlay.classList.contains('show')) armBackGuard();
+// 손가락은 떼는 순간(pointerup)부터 '사람이 만짐'으로 쳐짐 → 그때 다시 쌓아야 건너뛰지 않음
+document.addEventListener('pointerup', () => {
+  if (!document.body.classList.contains('in-game') || exitOverlay.classList.contains('show')) return;
+  const guarded = history.state && history.state.boxGameGuard === BACK_GUARD_ID;
+  if (!guarded || !guardByTouch) armBackGuard(true);
 }, true);
 // 뒤로가기 처리. false = 처리할 것이 없음(종료해도 됨)
 function handleBack(){
