@@ -711,19 +711,10 @@ test('사냥터 반격: 몬스터가 위험 범위를 예고한 뒤, 범위 안�
   await waitFor(x => x.t === 'init');
   ws.send(JSON.stringify({ t: 'hcreate', level: 1 }));
   const wave = await waitFor(x => x.t === 'hwave');
-  // 몬스터 바로 옆까지 걸어감 (몬스터가 움직이므로 따라감)
-  const mid = wave.monsters[0].id;
-  let pos = { x: wave.monsters[0].x, y: wave.monsters[0].y };
-  for (let i = 0; i < 12; i++) {
-    const mv = msgs.filter(x => x.t === 'hmove' && x.id === mid).pop();
-    if (mv) pos = { x: mv.x, y: mv.y };
-    ws.send(JSON.stringify({ t: 'hwalk', x: pos.x, y: pos.y }));
-    await new Promise(r => setTimeout(r, 400));
-  }
+  // 시험 전용 명령: 가장 가까운 몬스터가 내 자리로 와서 바로 반격 예고
   ws.send(JSON.stringify({ t: 'htestslam' }));
   const warn = await waitFor(x => x.t === 'hwarn');
   assert.ok(warn.radius > 0 && warn.ms > 0);
-  ws.send(JSON.stringify({ t: 'hwalk', x: warn.x, y: warn.y })); // 범위 한가운데로
   const slam = await waitFor(x => x.t === 'hslam', 5000);
   assert.ok(slam.stunned.some(s => s.id === u.id), '범위 안에 있으면 기절');
   // 기절 중에는 때려도 맞지 않음
