@@ -198,7 +198,7 @@
 
 - [ ] **앱 포장 방식 바꾸기: TWA → Capacitor** (2026-12-04 결정: 사용자가 서명 키 파일을 주며 진행)
   - 이유: TWA는 휴대폰 기본 브라우저를 빌려 씀 → 삼성 인터넷이면 알림 위임이 안 되고 권한 상태가 틀리게 보임(PWABuilder 이슈 #4777). 뒤로가기도 history 우회
-  - 방식: `android-app/` Capacitor 9. 게임 화면은 Vercel 주소를 불러옴(server.url) → 화면·서버 수정은 지금처럼 심사 없이 반영. 오프라인이면 offline.html
+  - 방식: `android-app/` Capacitor 8 (2026-12-07 사용자 결정: 나온 지 1주인 9 대신 1년 쓰인 안정판 8.6.3 · 안드로이드 SDK 36 · AGP 8.13 · Gradle 8.14). 게임 화면은 Vercel 주소를 불러옴(server.url) → 화면·서버 수정은 지금처럼 심사 없이 반영. 오프라인이면 offline.html
   - 알림: 앱은 FCM(`lib/fcm.js`, push_subscriptions.endpoint = "fcm:토큰"), 웹은 웹 푸시 그대로. 화면은 UA에 "BoxGameApp/fcm"이 있을 때만 FCM 사용(Firebase 없이 만든 앱이 멈추지 않게)
   - 뒤로가기: 앱은 기기 뒤로 버튼 이벤트(App 플러그인) → handleBack(), 처리할 게 없거나 종료 창에서 한 번 더 → 앱 종료. 웹은 예전 history 방식
   - 빌드: GitHub Actions "Android app"(수동 실행) → 서명된 .aab (버전 코드 100+실행 번호). 키는 Secrets에만
@@ -208,7 +208,7 @@
     - [ ] Actions "Android app" 실행 → .aab 내려받아 비공개 테스트에 업로드
     - [ ] 휴대폰에서 업데이트 후 확인: 다시 로그인 · 뒤로가기(창 닫기 → 홈 → 종료 창 → 종료) · 알림 켜기 · 시험 알림 · 상태 표시줄 겹침 없는지
   - 주의: 새 앱은 저장소가 따로라 한 번 다시 로그인. 손님은 업데이트 전에 "계정 저장" 필요 → 테스터 공지
-  - 첫 빌드가 실패하면(안드로이드 SDK 37 다운로드 등) Actions 기록을 보고 고칠 것 (이 환경에서는 dl.google.com이 막혀 직접 빌드 시험을 못 함)
+  - 첫 빌드가 실패하면(안드로이드 SDK 36 다운로드 등) Actions 기록을 보고 고칠 것 (이 환경에서는 dl.google.com이 막혀 직접 빌드 시험을 못 함)
   - 나중: AdMob 보상형 광고 · Play 결제 플러그인은 이 앱 위에서 붙임
 
 - [x] 첫 로딩(자동 로그인) 화면에서 작은 상자·문구가 왼쪽으로 쏠림 (2026-12-04 사용자 제보) → boot-login 스타일이 가운데 정렬(flex)을 block으로 덮어쓰던 것 고침. 20261204b
