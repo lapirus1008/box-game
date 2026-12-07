@@ -628,7 +628,8 @@ document.getElementById('switchModeBtn').addEventListener('click', openModePicke
 document.getElementById('modeBadge').addEventListener('click', openModePicker);
 
 // -------------------------------
-// 아래 고정 탭 바: 홈 · 가방 · 도감(수집모드) · 강화 · 업적 · 랭킹
+// 아래 고정 탭 바: 홈 · 가방(도감 포함) · 강화 · 광장
+// 랭킹 · 방명록은 홈의 바로가기 줄에서 엽니다 (탭이 많아 2026-12-07 줄임)
 // -------------------------------
 const TAB_OPENERS = {
   bag: 'openCollectionBtn',
@@ -644,7 +645,9 @@ function goTab(tab){
   if (tab !== 'lobby') lobbyDisconnect(); // 광장을 떠나면 실시간 연결을 닫아 배터리·데이터를 아낍니다
   currentTab = tab;
   document.body.dataset.tab = tab;
-  document.querySelectorAll('#tabBar .tab-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+  // 탭 바에 없는 화면은 들어온 곳의 탭을 밝힘 (도감 → 가방, 랭킹·방명록 → 홈)
+  const lit = tab === 'dex' ? 'bag' : (tab === 'ranking' || tab === 'guestbook') ? 'home' : tab;
+  document.querySelectorAll('#tabBar .tab-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === lit));
   // 화면마다 안쪽 스크롤이라(style.css "화면 안쪽만 스크롤") 탭을 바꾸면 각 화면을 맨 위로
   [gameScreen, collectionScreen, upgradeScreen, lobbyScreen, rankingScreen, document.getElementById('guestbookScreen')].forEach(el => { el.classList.add('hidden'); el.scrollTop = 0; });
   if (tab === 'home') {
@@ -656,11 +659,11 @@ function goTab(tab){
   if (tab === 'guestbook') { document.getElementById('guestbookScreen').classList.remove('hidden'); loadGuestbook(); return; }
   if (tab === 'lobby') { lobbyScreen.classList.remove('hidden'); requestAnimationFrame(relayoutLobby); lobbyConnect(); return; }
   document.getElementById(TAB_OPENERS[tab]).click();
-  if (tab === 'bag' || tab === 'dex') {
-    showCollectionTab(tab === 'dex' ? 'dex' : 'run');
-    document.getElementById('collectionTitle').textContent = tab === 'dex' ? '도감' : '가방';
-  }
+  if (tab === 'bag' || tab === 'dex') showCollectionTab(tab === 'dex' ? 'dex' : 'run');
 }
+document.getElementById('qRankBtn').addEventListener('click', () => goTab('ranking'));
+document.getElementById('qGuestbookBtn').addEventListener('click', () => goTab('guestbook'));
+document.getElementById('backFromGuestbookBtn').addEventListener('click', () => goTab('home'));
 document.querySelectorAll('#tabBar .tab-item').forEach(btn => {
   btn.addEventListener('click', () => goTab(btn.dataset.tab));
 });
@@ -1914,6 +1917,7 @@ function showCollectionTab(which){
     document.getElementById(tabId).classList.toggle('active', name === which);
     document.getElementById(viewId).classList.toggle('hidden', name !== which);
   }
+  document.getElementById('collectionTitle').textContent = which === 'dex' ? '도감' : '가방';
   if (which === 'dex') loadCodex();
 }
 function showBagTab(){ showCollectionTab('run'); }
@@ -3218,12 +3222,12 @@ document.getElementById('exitQuitBtn').addEventListener('click', () => {
 const GUIDE_STEPS = [
   { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다.' },
   { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
-  { target: () => currentMode === 'collection' ? '#tabBar [data-tab="dex"]' : '#rebirthGoalBox',
+  { target: () => currentMode === 'collection' ? '#tabBar [data-tab="bag"]' : '#rebirthGoalBox',
     title: () => currentMode === 'collection' ? '📖 수집모드 목표' : '🏁 기록모드 목표',
     text: () => currentMode === 'collection'
-      ? '신화 100종 도감을 채우는 모드. 도감 탭에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
+      ? '신화 100종 도감을 채우는 모드. 가방 탭 위쪽의 도감에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
       : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
-  { target: '#quickRow', title: '바로가기', text: '오늘의 신화, 골드로 상자 구매, 미션을 여기서 엽니다. 출석 보상은 설정에 있고, 받을 것이 있으면 빨간 점이 표시됩니다.' },
+  { target: '#quickRow', title: '바로가기', text: '오늘의 신화, 골드로 상자 구매, 미션, 랭킹, 방명록을 여기서 엽니다. 출석 보상은 설정에 있고, 받을 것이 있으면 빨간 점이 표시됩니다.' },
   { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·상자 생성 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
   { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다.' },
 ];

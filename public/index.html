@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261206a">
+<link rel="stylesheet" href="style.css?v=20261207a">
 </head>
 <body>
 
@@ -695,9 +695,11 @@
 
     <!-- 홈 아래 바로가기: 자세한 내용은 눌러서 창으로 (홈은 스크롤 없이 상자에 집중) -->
     <div class="quick-row" id="quickRow">
-      <button class="quick-btn" id="qMythicBtn"><span class="q-ic">🔮</span><span class="q-label">오늘의 신화</span></button>
+      <button class="quick-btn" id="qMythicBtn"><span class="q-ic">🔮</span><span class="q-label">오늘 신화</span></button>
       <button class="quick-btn" id="qBuyBtn"><span class="q-ic">💰</span><span class="q-label">상자 구매</span></button>
       <button class="quick-btn collection-only" id="qMissionBtn"><span class="q-ic">🏅</span><span class="q-label">미션</span><i class="q-dot hidden" id="qMissionDot"></i></button>
+      <button class="quick-btn" id="qRankBtn"><span class="q-ic">🏆</span><span class="q-label">랭킹</span></button>
+      <button class="quick-btn" id="qGuestbookBtn"><span class="q-ic">💬</span><span class="q-label">방명록</span></button>
     </div>
     <!-- 화면 이동은 아래 고정 탭 바(tabBar)로 합니다. 이 버튼들은 탭 바가 내부에서 누르는 용도로만 남겨둡니다. -->
     <div class="nav-grid hidden">
@@ -905,6 +907,7 @@
   <div class="card hidden" id="guestbookScreen">
     <div class="top-row">
       <h1 style="margin:0; font-size:20px;">💬 방명록</h1>
+      <button id="backFromGuestbookBtn">← 돌아가기</button>
     </div>
     <div id="guestbookView">
     <p class="screen-sub">자유롭게 한마디 · 불쾌한 글은 신고 시 즉시 숨김</p>
@@ -925,18 +928,15 @@
 <nav class="tab-bar" id="tabBar">
   <button class="tab-item active" data-tab="home"><span class="tab-icon">🏠</span><small>홈</small></button>
   <button class="tab-item" data-tab="bag"><span class="tab-icon">🎒</span><small>가방</small></button>
-  <button class="tab-item" data-tab="dex"><span class="tab-icon">📖</span><small>도감</small></button>
   <button class="tab-item" data-tab="upgrade"><span class="tab-icon">🛠</span><small>강화</small></button>
-  <button class="tab-item" data-tab="ranking"><span class="tab-icon">🏆</span><small>랭킹</small></button>
   <button class="tab-item" data-tab="lobby"><span class="tab-icon">🎪</span><small>광장</small></button>
-  <button class="tab-item" data-tab="guestbook"><span class="tab-icon">💬</span><small>방명록</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261206a"></script>
-<script src="profanity.js?v=20261206a"></script>
-<script src="fx.js?v=20261206a"></script>
-<script src="icons.js?v=20261206a"></script>
-<script src="app.js?v=20261206a"></script>
+<script src="art/manifest.js?v=20261207a"></script>
+<script src="profanity.js?v=20261207a"></script>
+<script src="fx.js?v=20261207a"></script>
+<script src="icons.js?v=20261207a"></script>
+<script src="app.js?v=20261207a"></script>
 <script>
   // 앱처럼 설치(홈 화면 추가 · 플레이스토어 TWA)할 수 있도록 서비스 워커를 등록합니다.
   if ('serviceWorker' in navigator) {

@@ -1560,9 +1560,9 @@ body.in-game .tab-bar{
 .tab-item.active{ color:var(--gold); background:var(--surface-2); }
 .tab-item.active .tab-icon{ filter:none; opacity:1; }
 .tab-item .nav-badge{ position:absolute; top:2px; right:calc(50% - 22px); }
-/* 탭 바가 있으니 화면별 '돌아가기'와 가방/도감 전환 탭은 숨깁니다. */
-#backToGameBtn, #backFromUpgradeBtn, #backFromRankingBtn,
-#collectionScreen .mode-tabs{ display:none !important; }
+/* 탭 바에 있는 화면은 '돌아가기'를 숨깁니다. 랭킹·방명록은 홈에서 여는 화면이라 돌아가기를 둡니다.
+   도감은 탭 바에서 빠져 가방 화면 위쪽의 가방/도감 전환으로 엽니다(수집모드). */
+#backToGameBtn, #backFromUpgradeBtn{ display:none !important; }
 .bottom-actions button{ white-space:nowrap; }
 
 /* 상단: 닉네임 + 수집가 칭호, 설정 버튼 */
