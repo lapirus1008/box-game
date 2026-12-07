@@ -73,7 +73,7 @@ box-game/                    ← GitHub 저장소 루트
 ├── .github/workflows/backup.yml  주간 DB 백업 (암호화, Actions Artifacts 90일)
 ├── .github/workflows/check.yml  PR마다 자동 검사 (문법·이모지·버전·마이그레이션)
 ├── .github/workflows/android.yml  안드로이드 앱 .aab 만들기 (수동 실행, 서명 키는 Secrets)
-├── android-app/               안드로이드 앱 (Capacitor 9, PLAY_STORE.md 8번)
+├── android-app/               안드로이드 앱 (Capacitor 8, PLAY_STORE.md 8번)
 │   ├── capacitor.config.json  앱 설정 (Vercel 화면 주소 · 허용 주소 · 알림)
 │   ├── www/                   앱 안 기본 화면 · offline.html(인터넷 끊김 안내)
 │   └── android/               안드로이드 프로젝트 (아이콘·시작 화면·서명 설정 app/build.gradle)
