@@ -274,9 +274,13 @@ test('푸시: 구독하면 상태를 받을 때 다음 "가득" 알림 시각이
   const key = await api('GET', '/push/key', u.token);
   assert.equal(key.status, 200);
   assert.ok(key.data.publicKey.length > 60);
-  const sub = { endpoint: `https://push.example.invalid/${Date.now()}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+  const sub = { endpoint: `https://fcm.googleapis.com/fcm/send/t${Date.now()}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
   assert.equal((await api('POST', '/push/subscribe', u.token, { subscription: sub, prefs: { raid: false } })).status, 200);
   assert.equal((await api('POST', '/push/subscribe', u.token, { subscription: { endpoint: 'http://bad' } })).status, 400);
+  // 브라우저 알림 서버가 아닌 주소는 거절 (서버가 아무 곳에나 요청을 보내게 되는 것 방지)
+  for (const endpoint of ['https://push.example.invalid/x', 'https://127.0.0.1/x', 'https://fcm.googleapis.com.evil.invalid/x', 'https://fcm.googleapis.com:8443/x']) {
+    assert.equal((await api('POST', '/push/subscribe', u.token, { subscription: { ...sub, endpoint } })).status, 400, endpoint);
+  }
   await api('GET', '/box/status', u.token);
   await new Promise(r => setTimeout(r, 300));
   const row = (await pool.query('SELECT notify_at, notify_kind, prefs FROM push_subscriptions WHERE user_id = $1', [u.id])).rows[0];
@@ -724,4 +728,32 @@ test('사냥터 반격: 몬스터가 위험 범위를 예고한 뒤, 범위 안�
   assert.equal(msgs.filter(x => x.t === 'hhit').length, hitsBefore, '기절 중 공격 막힘');
   ws.send(JSON.stringify({ t: 'hleave' }));
   ws.close();
+});
+
+test('보안: 비밀번호를 바꾸면 예전 로그인 토큰은 거절되고, 지운 계정 · 다른 용도 서명은 로그인으로 못 씀', async () => {
+  const crypto = require('crypto');
+  const jwt = require('jsonwebtoken');
+  const u = await newUser();
+  const other = (await api('POST', '/auth/login', null, { email: (await pool.query('SELECT email FROM users WHERE id = $1', [u.id])).rows[0].email, password: 'test1234' })).data.token;
+  assert.equal((await api('GET', '/box/status', u.token)).status, 200);
+  // 비밀번호 찾기 코드를 직접 넣고(메일 대신) 재설정
+  const code = '123456';
+  const hash = crypto.createHmac('sha256', 'test-secret').update(`${u.id}:${code}`).digest('hex');
+  await pool.query("INSERT INTO password_resets (user_id, code_hash, expires_at) VALUES ($1, $2, NOW() + INTERVAL '10 minutes')", [u.id, hash]);
+  const email = (await pool.query('SELECT email FROM users WHERE id = $1', [u.id])).rows[0].email;
+  const reset = await api('POST', '/auth/reset', null, { email, code, newPassword: 'newpass99' });
+  assert.equal(reset.status, 200, JSON.stringify(reset.data));
+  assert.equal((await api('GET', '/box/status', u.token)).status, 401, '바꾸기 전 토큰');
+  assert.equal((await api('GET', '/box/status', other)).status, 401, '다른 기기 토큰');
+  assert.equal((await api('GET', '/box/status', reset.data.token)).status, 200, '새 토큰');
+  const me = await api('GET', '/auth/me', reset.data.token);
+  assert.equal(me.status, 200);
+  assert.equal((await api('GET', '/box/status', me.data.token)).status, 200, '/me 로 갱신한 토큰도 됨');
+  // 운영 처리 링크 서명(같은 비밀 키)은 로그인 토큰이 아님
+  const action = jwt.sign({ purpose: 'moderate', uid: u.id, level: 1, userId: u.id }, 'test-secret', { expiresIn: '1h' });
+  assert.equal((await api('GET', '/box/status', action)).status, 401);
+  // 지운 계정의 토큰
+  const g = await api('POST', '/auth/guest', null, {});
+  assert.equal((await api('POST', '/auth/guest/delete', g.data.token, {})).status, 200);
+  assert.equal((await api('GET', '/box/status', g.data.token)).status, 401);
 });

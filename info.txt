@@ -51,7 +51,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── … 026_nickname_history.sql  닉네임 바꾼 기록 (프로필 창)
 │   └── … 027_push_daily.sql  매일 오전 9시 알림 보낸 날
 │   └── … 028_tap_guard.sql · 029_lobby_skills.sql  매크로 감지 장부 · 광장 스킬
-│   └── … 030_hunt.sql  사냥 경험치 · 하루 보상 · 사냥 장비 표
+│   └── … 031_token_version.sql  로그인 토큰 버전(비밀번호를 바꾸면 예전 토큰 무효)
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
@@ -81,6 +81,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── auth.js                로그인 토큰(JWT) 검증
 └── public/
     ├── index.html              프론트엔드 화면 구조 (HTML)
+    ├── boot.js                 처음 그리기 전 실행(자동 로그인 표시 · 서비스 워커 등록). 보안 정책(CSP)상 HTML 안 스크립트 대신
     ├── style.css               스타일
     ├── app.js                  화면 동작 스크립트
     ├── icons/items/            아이템 아이콘 (111종, 스크립트로 생성)

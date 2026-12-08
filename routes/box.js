@@ -2046,7 +2046,8 @@ async function collectionLeaderboard(userId, page, pageSize, offset) {
 router.get('/leaderboard', handle('서버 오류가 발생했습니다.', async (req) => {
   const userId = req.user.userId;
   const pageSize = LEADERBOARD_PAGE_SIZE;
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  // 아주 큰 쪽 번호는 DB에 무거운 OFFSET 만 시키므로 상한을 둠
+  const page = Math.min(10000, Math.max(1, parseInt(req.query.page, 10) || 1));
   const offset = (page - 1) * pageSize;
   if (req.query.type === 'collection') return collectionLeaderboard(userId, page, pageSize, offset);
 

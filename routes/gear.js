@@ -46,8 +46,13 @@ async function state(client, userId) {
 function refresh(userId) {
   require('../lib/hunt').refreshHunter(userId).catch(() => {});
 }
+// 장비 번호: 1 이상 정수(DB integer 범위)만. 소수 · 거대한 수는 DB 오류(500) 대신 "없음"으로
+function parseGearId(id) {
+  const n = Number(id);
+  return Number.isInteger(n) && n >= 1 && n <= 2147483647 ? n : 0;
+}
 async function ownGear(client, userId, id, lock = true) {
-  const g = (await client.query(`SELECT * FROM hunt_gear WHERE id = $1 AND user_id = $2${lock ? ' FOR UPDATE' : ''}`, [Number(id) || 0, userId])).rows[0];
+  const g = (await client.query(`SELECT * FROM hunt_gear WHERE id = $1 AND user_id = $2${lock ? ' FOR UPDATE' : ''}`, [parseGearId(id), userId])).rows[0];
   if (!g) throw new HttpError(404, '장비를 찾을 수 없습니다.');
   return g;
 }
