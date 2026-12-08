@@ -375,8 +375,9 @@ test('두드리기: 쌓인 상자는 1번에 1개, 없으면 20번마다 1개, �
   assert.equal(r.data.charges, 2);
   assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 3);
   // 쌓인 상자 없음 → 22번 두드리면 1개 열리고 게이지 2 (쉬었다 오면 24번까지 몰아서 인정)
-  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute'");
-  r = await api('POST', '/box/tap', u.token, { taps: 22 });
+  // (처음 가속이 끝난 계정 기준: 연 상자 500개)
+  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute', lifetime_stats = '{\"boxes\":500}'");
+  r = await api('POST', '/box/tap', u.token, { taps: 22, testJackpot: false });
   assert.equal(r.data.quantity, 1);
   assert.equal(r.data.tapProgress, 2);
   assert.equal((await api('GET', '/box/status', u.token)).data.tapProgress, 2);
@@ -756,4 +757,61 @@ test('보안: 비밀번호를 바꾸면 예전 로그인 토큰은 거절되고,
   const g = await api('POST', '/auth/guest', null, {});
   assert.equal((await api('POST', '/auth/guest/delete', g.data.token, {})).status, 200);
   assert.equal((await api('GET', '/box/status', g.data.token)).status, 401);
+});
+
+test('두드리기 재미: 처음엔 5번에 1개, 두드려서 상자 8개를 열면 피버 타임(2배 빠름), 쉬면 칸이 사라짐', async () => {
+  const u = await newUser();
+  const fresh = "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute'";
+  await setClaim(u.id, 'record', `${fresh}, lifetime_stats = '{}', tap_fever = '{}'`);
+  let st = await api('GET', '/box/status', u.token);
+  assert.equal(st.data.tapsPerBox, 5, '처음 가속');
+  assert.equal(st.data.fever.gauge, 0);
+  let r = await api('POST', '/box/tap', u.token, { taps: 24, testJackpot: false });
+  assert.equal(r.data.quantity, 4);
+  assert.equal(r.data.tapProgress, 4);
+  assert.equal(r.data.fever.gauge, 4);
+  assert.equal(r.data.fever.active, false);
+  // 몰아친 몫을 다시 채우고 24번 더 → 상자 5개, 칸 4+5 ≥ 8 → 피버 시작
+  await setClaim(u.id, 'record', "last_tap_at = NOW() - interval '1 minute', box_charges = 0, last_charge_calculated_at = NOW()");
+  r = await api('POST', '/box/tap', u.token, { taps: 24, testJackpot: false });
+  assert.equal(r.data.quantity, 5);
+  assert.equal(r.data.fever.started, true);
+  assert.equal(r.data.fever.active, true);
+  assert.ok(r.data.fever.endsInMs > 15000);
+  assert.equal(r.data.tapsPerBox, 3, '피버: 5번 → 3번');
+  assert.equal(r.data.tapsPerBoxNormal, 5);
+  assert.ok(r.data.tapProgress < 3);
+  st = await api('GET', '/box/status', u.token);
+  assert.equal(st.data.fever.active, true);
+  assert.equal(st.data.tapsPerBox, 3);
+  // 피버가 끝나면 원래대로
+  await setClaim(u.id, 'record', `tap_fever = '{"gauge":0,"until":${Date.now() - 1000},"lastAt":${Date.now() - 2000}}'`);
+  st = await api('GET', '/box/status', u.token);
+  assert.equal(st.data.fever.active, false);
+  assert.equal(st.data.tapsPerBox, 5);
+  // 1분 넘게 쉬면 모은 칸은 사라짐
+  await setClaim(u.id, 'record', `tap_fever = '{"gauge":6,"until":0,"lastAt":${Date.now() - 2 * 60 * 1000}}'`);
+  assert.equal((await api('GET', '/box/status', u.token)).data.fever.gauge, 0);
+  // 처음 가속은 연 상자 수에 따라: 30개부터 10번, 100개부터 20번
+  await setClaim(u.id, 'record', "tap_fever = '{}', lifetime_stats = '{\"boxes\":40}'");
+  assert.equal((await api('GET', '/box/status', u.token)).data.tapsPerBox, 10);
+  await setClaim(u.id, 'record', "lifetime_stats = '{\"boxes\":100}'");
+  assert.equal((await api('GET', '/box/status', u.token)).data.tapsPerBox, 20);
+});
+
+test('대박 상자: 두드려서 연 상자가 대박이면 상자 5개를 한 번에 (쌓인 상자를 연 것은 해당 없음)', async () => {
+  const u = await newUser();
+  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute', lifetime_stats = '{}', tap_fever = '{}'");
+  // 시험 전용 testJackpot: 대박 확정 → 게이지로 4개 열림 → 4개 모두 대박 → 4 × 5 = 20개
+  const r = await api('POST', '/box/tap', u.token, { taps: 24, testJackpot: true });
+  assert.equal(r.data.jackpots, 4);
+  assert.equal(r.data.quantity, 20);
+  assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 20);
+  const c = await claim(u.id, 'record');
+  assert.equal(Number(c.lifetime_stats.boxes), 20);
+  // 쌓인 상자 열기는 대박 없음
+  await setClaim(u.id, 'record', 'box_charges = 3, last_charge_calculated_at = NOW()');
+  const r2 = await api('POST', '/box/tap', u.token, { taps: 3, testJackpot: true });
+  assert.equal(r2.data.quantity, 3);
+  assert.equal(r2.data.jackpots, 0);
 });

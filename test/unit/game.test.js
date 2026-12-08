@@ -263,3 +263,33 @@ test('앱 알림(FCM): "fcm:" 구독만 Firebase로, 설정이 없으면 꺼짐'
   assert.equal(fcm.isFcm('https://fcm.googleapis.com/fcm/send/abc'), false);
   assert.equal(fcm.enabled(), Boolean(process.env.FIREBASE_SERVICE_ACCOUNT));
 });
+
+test('두드리기 재미 계산: 처음 가속 · 주말 이벤트 · 피버 · 최소 3번', () => {
+  const F = require('../../game/tapfever');
+  const none = F.feverState({}, 0);
+  assert.equal(F.tapsPerBox(none, 0, 0, false), 5);
+  assert.equal(F.tapsPerBox(none, 0, 29, false), 5);
+  assert.equal(F.tapsPerBox(none, 0, 30, false), 10);
+  assert.equal(F.tapsPerBox(none, 0, 100, false), 20);
+  assert.equal(F.tapsPerBox(none, 0, 100, true), 10, '주말 이벤트 절반');
+  const { state, started } = F.advance(none, 1000, { tapped: 40, boxesFromTaps: F.FEVER_GAUGE });
+  assert.equal(started, true);
+  assert.equal(state.gauge, 0);
+  assert.equal(F.tapsPerBox(state, 2000, 100, false), 10, '피버 절반');
+  assert.equal(F.tapsPerBox(state, 2000, 0, true), 3, '최소 3번');
+  assert.equal(F.tapsPerBox(state, 1000 + F.FEVER_MS + 1, 100, false), 20, '끝나면 원래대로');
+  // 피버 중에는 칸이 차지 않음
+  assert.equal(F.advance(state, 3000, { tapped: 10, boxesFromTaps: 3 }).state.gauge, 0);
+  // 오래 쉬면 칸 사라짐
+  assert.equal(F.feverState({ gauge: 5, lastAt: 0 }, F.FEVER_IDLE_RESET_MS + 1).gauge, 0);
+  assert.equal(F.feverState({ gauge: 5, lastAt: 0 }, 1000).gauge, 5);
+});
+
+test('대박 상자 확률: 평소 3%, 피버 중 6%', () => {
+  const F = require('../../game/tapfever');
+  assert.equal(F.rollJackpots(10, false, () => 0.029), 10);
+  assert.equal(F.rollJackpots(10, false, () => 0.031), 0);
+  assert.equal(F.rollJackpots(10, true, () => 0.059), 10);
+  let n = 0; for (let i = 0; i < 20; i++) n += F.rollJackpots(1000, false);
+  assert.ok(n > 450 && n < 750, `20000개 중 대박 ${n} (기대 600)`);
+});

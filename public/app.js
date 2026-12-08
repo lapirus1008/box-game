@@ -1331,7 +1331,50 @@ function stockLeft(){ return Math.max(0, cachedCharges - inflightStockTaps - pen
 let tapFlushTimer = null;
 const TAP_FLUSH_MS = 280;
 
+// 피버 타임 (game/tapfever.js): 게이지로 상자 max개를 열면 잠깐 2배 빠르게
+let feverInfo = { gauge: 0, max: 8, active: false, endsAt: 0 };
+let cachedTapsPerBoxNormal = 20;
+let feverTimer = null;
+function applyFever(f){
+  if (!f || typeof f !== 'object') return;
+  const endsAt = f.active ? Date.now() + (Number(f.endsInMs) || 0) : 0;
+  feverInfo = { gauge: Number(f.gauge) || 0, max: Number(f.max) || 8, active: Boolean(f.active), endsAt };
+  clearTimeout(feverTimer);
+  if (feverInfo.active) feverTimer = setTimeout(endFeverLocally, Math.max(0, endsAt - Date.now()) + 50);
+  if (f.started) celebrateFever(f.durationMs);
+}
+// 화면 시계로 피버가 끝나면 원래 칸 수로 (서버도 같은 시각에 끝남)
+function endFeverLocally(){
+  feverInfo.active = false;
+  cachedTapsPerBox = cachedTapsPerBoxNormal;
+  if (cachedTapProgress >= cachedTapsPerBox) cachedTapProgress = 0;
+  renderTapGauge();
+}
+function celebrateFever(ms){
+  const chest = document.getElementById('chest');
+  if (window.FX) {
+    FX.sound('fever'); FX.vibrate([30, 30, 60]);
+    const c = FX.centerOf(chest);
+    if (c) {
+      FX.burst(c.x, c.y, { ...FX.RARITY_FX.legendary, colors: ['#ff9d3c', '#ffd36b', '#ff5e3a'] }, 40);
+      FX.flash('rgba(255,140,60,.55)', 0.5);
+      FX.floatText('피버 타임!', c.x, c.y - 70, 'fever');
+    }
+  }
+  showToast(`피버 타임! ${Math.round((ms || 20000) / 1000)}초 동안 2배 빠르게 열립니다`);
+}
+// 대박 상자: 두드려서 연 상자가 한 번에 여러 개로 (game/tapfever.js rollJackpots)
+function celebrateJackpot(count, boxes){
+  if (!window.FX) return;
+  const c = FX.centerOf(document.getElementById('chest'));
+  FX.sound('success'); FX.sound('coin'); FX.vibrate([20, 30, 40]);
+  if (!c) return;
+  FX.burst(c.x, c.y - 10, { ...FX.RARITY_FX.legendary, colors: ['#ffe28c', '#ffd36b', '#fff6d0', '#e3b23c'] }, 46);
+  FX.floatText(count > 1 ? `대박 ×${count}` : `대박! 상자 ${boxes}개`, c.x, c.y - 90, 'jackpot');
+}
 function applyTapInfo(data){
+  if (typeof data.tapsPerBoxNormal === 'number') cachedTapsPerBoxNormal = data.tapsPerBoxNormal;
+  applyFever(data.fever);
   if (typeof data.tapsPerBox === 'number') cachedTapsPerBox = data.tapsPerBox;
   if (typeof data.tapRate === 'number') cachedTapRate = data.tapRate;
   if (typeof data.tapBurst === 'number') cachedTapBurst = data.tapBurst;
@@ -1414,7 +1457,8 @@ async function flushTaps(){
       bumpStarterBoxes(data.quantity);
       playChestOpen(data.obtained);
       spawnTapPops(data.obtained);
-      showOpenResult(data.quantity > 1 ? `상자 ${data.quantity}개` : '상자 1개', data.obtained);
+      if (data.jackpots > 0) celebrateJackpot(data.jackpots, data.jackpotBoxes);
+      showOpenResult(data.jackpots > 0 ? `대박! 상자 ${data.quantity}개` : data.quantity > 1 ? `상자 ${data.quantity}개` : '상자 1개', data.obtained);
       updatePityUI(data.mythicPity, data.mythicPityLimit);
       checkAndTriggerLegendary(data.obtained, data.mythicPityTriggered);
       markFirstOpen();
@@ -1461,8 +1505,17 @@ function renderTapGauge(){
     text.textContent = `쌓인 상자 ${stock}개 · 두드릴 때마다 1개`;
   } else {
     fill.style.width = `${(cachedTapProgress / cachedTapsPerBox) * 100}%`;
-    text.textContent = `두드려서 열기 ${cachedTapProgress} / ${cachedTapsPerBox}`;
+    text.textContent = feverInfo.active
+      ? `피버! ${cachedTapProgress} / ${cachedTapsPerBox} · ${Math.max(0, Math.ceil((feverInfo.endsAt - Date.now()) / 1000))}초`
+      : `두드려서 열기 ${cachedTapProgress} / ${cachedTapsPerBox}`;
   }
+  // 피버 칸: 두드려서 연 상자 수 (쌓인 상자를 열 때는 숨김)
+  gauge.classList.toggle('fever', feverInfo.active && stock === 0);
+  document.getElementById('chest').classList.toggle('fever', feverInfo.active && stock === 0);
+  const pips = document.getElementById('feverPips');
+  pips.classList.toggle('hidden', stock > 0 || feverInfo.active);
+  if (pips.children.length !== feverInfo.max) pips.innerHTML = '<i></i>'.repeat(feverInfo.max);
+  [...pips.children].forEach((el, i) => el.classList.toggle('on', i < feverInfo.gauge));
   const openAllBtn = document.getElementById('openAllBtn');
   openAllBtn.classList.toggle('hidden', stock < 1);
   if (stock >= 1) openAllBtn.textContent = `${formatGold(stock)}개 모두 열기`;
@@ -3230,7 +3283,7 @@ document.getElementById('exitQuitBtn').addEventListener('click', () => {
 // 실제 화면의 해당 부분을 밝게 비추고(나머지는 어둡게) 설명 말풍선을 띄웁니다.
 // -------------------------------
 const GUIDE_STEPS = [
-  { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다.' },
+  { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다. 두드려서 상자 8개를 열면 피버 타임(20초 동안 2배 빠르게)이 됩니다. 가끔 상자 5개가 한 번에 열리는 대박 상자도 나옵니다.' },
   { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
   { target: () => currentMode === 'collection' ? '#tabBar [data-tab="bag"]' : '#rebirthGoalBox',
     title: () => currentMode === 'collection' ? '📖 수집모드 목표' : '🏁 기록모드 목표',

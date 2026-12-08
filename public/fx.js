@@ -322,6 +322,8 @@
     coin() { tone(NOTES.B5, 0, 0.06, 'square', 0.025); tone(NOTES.E6, 0.06, 0.16, 'square', 0.025); },
     fail() { tone(260, 0, 0.25, 'triangle', 0.06, 160); },
     success() { [NOTES.G5, NOTES.C6, NOTES.E6].forEach((f, i) => tone(f, i * 0.07, 0.25, 'triangle', 0.06)); },
+    // 피버 타임 시작: 빠르게 올라가는 소리
+    fever() { [NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6, NOTES.E6, NOTES.G6].forEach((f, i) => tone(f, i * 0.045, 0.18, 'square', 0.03)); noise(0.25, 0.35, 0.03, 3000, 8000); },
   };
   function sound(name) {
     try { if (SOUNDS[name]) SOUNDS[name](); } catch (e) { /* 소리는 실패해도 게임에 영향 없음 */ }

@@ -103,6 +103,7 @@ const store = require('../game/store');
 const { starterState } = require('../game/starter');
 const { eventResponse } = require('../game/events');
 const tapGuard = require('../game/tapguard');
+const TapFever = require('../game/tapfever');
 
 // 매크로로 감지된 뒤 HOLD_MS가 지났으면: 감지 시점으로 되돌리고 경고 (game/tapguard.js)
 // 장부(감지 뒤 두드리기로 얻은 것)만큼 아이템·누적 상자 수를 빼고, 천장·게이지는 감지 때 값으로
@@ -135,7 +136,11 @@ async function rollbackTapGuard(client, userId, mode, save) {
   return { boxes: ledger.boxes || 0, minutes, warns, reason: guard.reason };
 }
 // 두드리기 피버 주간 이벤트면 게이지가 2배 빨리
-const tapsPerBoxOf = (save) => (save.claim.active_event === 'tapFever' ? Math.round(TAPS_PER_BOX / 2) : TAPS_PER_BOX);
+// 몇 번 두드리면 상자 1개: 처음 가속 · 주말 이벤트 · 피버 타임 (game/tapfever.js)
+const feverOf = (save) => TapFever.feverState(save.claim.tap_fever, save.now.getTime());
+const lifetimeBoxesOf = (save) => Number((save.claim.lifetime_stats || {}).boxes) || 0;
+const tapsPerBoxOf = (save, fever = feverOf(save)) =>
+  TapFever.tapsPerBox(fever, save.now.getTime(), lifetimeBoxesOf(save), save.claim.active_event === 'tapFever');
 // 돌아온 선물: 이만큼 쉬었다 오면 상자를 열어 줌
 const COMEBACK_MIN_MS = 2 * 24 * 60 * 60 * 1000;
 const COMEBACK_BOXES = 30;
@@ -1020,12 +1025,22 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
     const progressTaps = Math.min(requested - fromStock, TAP_MAX_PER_REQUEST, Math.floor((now.getTime() - usedUntil) / msPerTap));
     const allowed = fromStock + progressTaps;
     const progressTotal = (Number(save.claim.tap_progress) || 0) + progressTaps;
-    const perBox = tapsPerBoxOf(save);
+    const fever = feverOf(save);
+    const perBox = tapsPerBoxOf(save, fever);
     const fromTaps = Math.floor(progressTotal / perBox);
-    const tapProgress = progressTotal % perBox;
-    const quantity = fromStock + fromTaps;
+    let tapProgress = progressTotal % perBox;
+    // 대박 상자: 게이지로 연 상자 중 몇 개는 상자 5개를 한 번에
+    // (자동 시험 NODE_ENV=test 에서만 요청의 testJackpot true/false 로 확정 · 없음을 고를 수 있음)
+    const testJackpot = process.env.NODE_ENV === 'test' && typeof req.body.testJackpot === 'boolean' ? req.body.testJackpot : null;
+    const jackpotRand = testJackpot === null ? Math.random : () => (testJackpot ? 0 : 1);
+    const jackpots = TapFever.rollJackpots(fromTaps, TapFever.feverActive(fever, now.getTime()), jackpotRand);
+    const quantity = fromStock + fromTaps + jackpots * (TapFever.JACKPOT_BOXES - 1);
+    // 피버 칸 채우기 (게이지로 연 상자만). 피버가 시작되면 다음 묶음부터 2배 빠름
+    const feverStep = TapFever.advance(fever, now.getTime(), { tapped: progressTaps, boxesFromTaps: fromTaps });
+    const perBoxNext = tapsPerBoxOf(save, feverStep.state);
+    if (tapProgress >= perBoxNext) tapProgress = perBoxNext - 1; // 피버 시작으로 칸 수가 줄면 넘치지 않게
 
-    const fields = { tap_progress: tapProgress, last_tap_at: new Date(usedUntil + progressTaps * msPerTap) };
+    const fields = { tap_progress: tapProgress, last_tap_at: new Date(usedUntil + progressTaps * msPerTap), tap_fever: JSON.stringify(feverStep.state) };
     // 매크로 감지: 이번 묶음의 간격을 보고, 감지됐으면 얻은 것을 장부에 적어 둠 (바로 막지 않음)
     let guard = tapGuard.observe(save.claim.tap_guard || {}, { taps: requested, iv: req.body.iv }, now,
       { pity: save.claim.mythic_pity, progress: Number(save.claim.tap_progress) || 0 });
@@ -1049,7 +1064,10 @@ router.post('/tap', handle('서버 오류로 상자를 두드리지 못했습니
       accepted: allowed,
       quantity,
       tapProgress,
-      tapsPerBox: perBox,
+      tapsPerBox: perBoxNext,
+      tapsPerBoxNormal: tapsPerBoxOf(save, { gauge: 0, until: 0, lastAt: 0 }),
+      fever: TapFever.feverResponse(feverStep.state, now.getTime(), feverStep.started),
+      jackpots, jackpotBoxes: TapFever.JACKPOT_BOXES,
       tapRate: TAP_MAX_PER_SEC,
       tapBurst: TAP_BURST,
       ...pityResponse(save, rolled ? rolled.pity : save.claim.mythic_pity, rolled ? rolled.pityTriggered : false),
@@ -1327,6 +1345,8 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       ...chargeResponse(save.chargeInfo),
       tapProgress: Number(save.claim.tap_progress) || 0,
       tapsPerBox: tapsPerBoxOf(save),
+      tapsPerBoxNormal: tapsPerBoxOf(save, { gauge: 0, until: 0, lastAt: 0 }),
+      fever: TapFever.feverResponse(feverOf(save), save.now.getTime()),
       event: eventResponse(save.now),
       tapRate: TAP_MAX_PER_SEC,
       tapBurst: TAP_BURST,

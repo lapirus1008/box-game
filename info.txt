@@ -18,6 +18,7 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── starter.js             초보 미션 5단계 (조건·보상 상자 수)
 │   ├── events.js              주간(주말) 이벤트 일정·종류
 │   ├── tapguard.js            두드리기 매크로 감지 (장부 → 3분 뒤 되돌림)
+│   ├── tapfever.js            두드리기 재미: 처음 가속 · 피버 타임 · 대박 상자 (수치 한 곳)
 │   ├── lobbyskills.js         광장 스킬 표 (강타·회오리·얼음 결박·질주, 스킬 포인트: 초월·사냥 레벨·조각)
 │   ├── hunt.js                사냥터 밸런스 식 (레벨·몬스터 체력·보상·장비 능력치·강화 재료·방 제한)
 │   └── transcend.js           상자 강화(+0~+20) 확률·비용표와 초월 규칙
@@ -51,7 +52,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── … 026_nickname_history.sql  닉네임 바꾼 기록 (프로필 창)
 │   └── … 027_push_daily.sql  매일 오전 9시 알림 보낸 날
 │   └── … 028_tap_guard.sql · 029_lobby_skills.sql  매크로 감지 장부 · 광장 스킬
-│   └── … 031_token_version.sql  로그인 토큰 버전(비밀번호를 바꾸면 예전 토큰 무효)
+│   └── … 032_tap_fever.sql  두드리기 피버 타임 상태 (031 로그인 토큰 버전)
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
