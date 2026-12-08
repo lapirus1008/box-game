@@ -30,7 +30,7 @@ router.post('/subscribe', handle('알림을 켜지 못했습니다.', async (req
   const sub = req.body.subscription || {};
   const endpoint = typeof sub.endpoint === 'string' ? sub.endpoint : '';
   const k = sub.keys || {};
-  if (!(/^https:\/\//.test(endpoint) || fcm.isFcm(endpoint)) || endpoint.length > 1000 || typeof k.p256dh !== 'string' || typeof k.auth !== 'string') {
+  if (!(push.isPushEndpoint(endpoint) || fcm.isFcm(endpoint)) || endpoint.length > 1000 || typeof k.p256dh !== 'string' || typeof k.auth !== 'string') {
     throw new HttpError(400, '알림 구독 정보가 올바르지 않습니다.');
   }
   // 한 계정 기기 10대까지 (오래된 것부터 정리)

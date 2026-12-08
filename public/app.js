@@ -729,11 +729,21 @@ function enterGameNow(){
 }
 
 async function authFetch(path, options = {}){
-  return fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: { ...(options.headers || {}), 'Authorization': `Bearer ${authToken}` },
   });
+  // 게임 중에 로그인이 풀림(다른 기기에서 비밀번호를 바꿈 · 계정 삭제): 안내 후 처음 화면으로.
+  // 시작 확인(/api/auth/me)은 자체 처리(손님 다시 들어오기)가 있어 제외합니다.
+  if (res.status === 401 && authToken && currentUser && path !== '/api/auth/me' && !sessionExpiredShown) {
+    sessionExpiredShown = true;
+    localStorage.removeItem('boxGameToken');
+    showToast('로그인이 풀렸습니다. 다시 로그인해 주십시오.');
+    setTimeout(() => location.reload(), 1800);
+  }
+  return res;
 }
+let sessionExpiredShown = false;
 
 // 화면에서 난 오류를 서버(Render 로그)로 보내 둡니다. 사용자가 캡처해 주지 않아도 원인을 볼 수 있게.
 // 같은 오류는 한 번만, 한 번 접속에 최대 5번까지만 보냅니다. 보내기에 실패해도 게임에는 영향이 없습니다.

@@ -17,6 +17,18 @@ const app = express();
 // express-rate-limit이 모든 요청을 "프록시 서버 IP 하나"로 착각해서 한 사람이 실수해도
 // 전체 사용자가 같이 차단될 수 있습니다. 이 값을 켜야 실제 접속자의 IP를 구분합니다.
 app.set('trust proxy', 1);
+app.disable('x-powered-by'); // 서버 종류(Express)를 알리지 않음
+
+// 기본 보안 머리글: API 응답이 다른 사이트 화면에 끼워지거나(클릭재킹) 다른 형식으로 해석되지 않게
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': 'max-age=15552000',
+  });
+  next();
+});
 
 // 3. 미들웨어 설정
 // 미들웨어란 요청(request)이 실제 처리되기 전에 거치는 중간 단계입니다.

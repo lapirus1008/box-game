@@ -12,6 +12,14 @@ router.use(verifyToken);
 
 const MAX_LENGTH = 1000;
 const PER_DAY = 5;
+// 운영자 메일함 보호: 손님 계정을 여러 개 만들어 의견을 쏟아내도 메일은 하루 이만큼만 (나머지는 DB · 로그에는 남음)
+const ADMIN_MAIL_PER_DAY = 40;
+let adminMail = { day: '', count: 0 };
+function adminMailAllowed() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (adminMail.day !== day) adminMail = { day, count: 0 };
+  return ++adminMail.count <= ADMIN_MAIL_PER_DAY;
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function deviceOf(ua) {
@@ -37,7 +45,7 @@ router.post('/', handle('의견을 보내지 못했습니다.', async (req) => {
   console.warn(`[FEEDBACK] user=${userId} ${device} v${appVersion || '?'} · ${message.slice(0, 200).replace(/\n/g, ' ')}`);
 
   const to = process.env.ADMIN_EMAIL;
-  if (to && mail.isMailConfigured()) {
+  if (to && mail.isMailConfigured() && adminMailAllowed()) {
     const who = `${user.nickname || '?'} (#${userId}${user.is_guest ? ' · 손님' : ''})`;
     mail.sendMail({
       to,

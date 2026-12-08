@@ -5,7 +5,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const db = require('../db');
 const verifyToken = require('../middleware/auth');
-const { signToken } = require('../lib/token');
+const { signToken, forgetTokenVersion } = require('../lib/token');
 const { createLimiter } = require('../lib/rateLimit');
 const { HttpError, withTransaction, handle } = require('../lib/http');
 const { INITIAL_GOLD } = require('../game/config');
@@ -175,7 +175,7 @@ router.post('/login', loginLimiter, handle('서버 오류로 로그인에 실패
   }
 
   // 1. 이메일로 사용자 찾기
-  const result = await db.query('SELECT id, email, nickname, password_hash, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE email = $1', [email]);
+  const result = await db.query('SELECT id, email, nickname, password_hash, token_version, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE email = $1', [email]);
   const user = result.rows[0];
 
   // 2. 입력한 비밀번호와 저장된 해시를 비교
@@ -194,7 +194,7 @@ router.post('/login', loginLimiter, handle('서버 오류로 로그인에 실패
   return {
     message: '로그인 성공',
     user: { id: user.id, email: user.email, nickname: user.nickname, email_verified: user.email_verified },
-    token: signToken(user),
+    token: signToken(user), // user.token_version 포함
   };
 }));
 
@@ -240,13 +240,13 @@ router.post('/guest/login', guestLoginLimiter, handle('서버 오류로 이어�
   const id = Number(req.body.id);
   const secret = typeof req.body.secret === 'string' ? req.body.secret : '';
   if (!Number.isInteger(id) || !secret) throw new HttpError(400, '게스트 정보가 올바르지 않습니다.');
-  const row = (await db.query('SELECT id, email, nickname, is_guest, guest_secret_hash FROM users WHERE id = $1', [id])).rows[0];
+  const row = (await db.query('SELECT id, email, nickname, is_guest, guest_secret_hash, token_version FROM users WHERE id = $1', [id])).rows[0];
   const expected = row && row.guest_secret_hash ? Buffer.from(row.guest_secret_hash, 'hex') : Buffer.alloc(32);
   const given = Buffer.from(hashGuestSecret(secret), 'hex');
   if (!row || !row.is_guest || !crypto.timingSafeEqual(expected, given)) {
     throw new HttpError(401, '게스트 계정을 찾을 수 없습니다. 이미 계정을 저장했다면 이메일로 로그인해 주십시오.');
   }
-  const user = { id: row.id, email: null, nickname: row.nickname, is_guest: true, email_verified: false };
+  const user = { id: row.id, email: null, nickname: row.nickname, is_guest: true, email_verified: false, token_version: row.token_version };
   return { message: '이어서 합니다.', user, token: signToken(user) };
 }));
 
@@ -264,7 +264,7 @@ router.post('/guest/upgrade', verifyToken, signupLimiter, handle('서버 오류�
     const result = await db.query(
       `UPDATE users SET email = $2, password_hash = $3, nickname = $4, is_guest = FALSE, guest_secret_hash = NULL
        WHERE id = $1 AND is_guest
-       RETURNING id, email, nickname, is_guest, (email_verified_at IS NOT NULL) AS email_verified`,
+       RETURNING id, email, nickname, is_guest, token_version, (email_verified_at IS NOT NULL) AS email_verified`,
       [me.id, email, passwordHash, nickname.trim()]
     );
     user = result.rows[0];
@@ -316,7 +316,7 @@ router.post('/nickname', verifyToken, handle('서버 오류로 닉네임을 바�
 
 router.get('/me', verifyToken, handle('서버 오류가 발생했습니다.', async (req) => {
   const result = await db.query(
-    'SELECT id, email, nickname, active_mode, transcend_count, is_guest, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id = $1',
+    'SELECT id, email, nickname, active_mode, transcend_count, is_guest, token_version, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE id = $1',
     [req.user.userId]
   );
   if (result.rows.length === 0) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
@@ -452,7 +452,9 @@ router.post('/reset', resetLimiter, handle('서버 오류로 비밀번호를 바
       return { wrongCode: true, left };
     }
 
-    await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, user.id]);
+    // 토큰 버전을 올려 예전에 나간 로그인 토큰(다른 기기 · 훔친 토큰)을 모두 무효로 만듭니다
+    const tvRow = await client.query('UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING token_version', [passwordHash, user.id]);
+    user.token_version = tvRow.rows[0].token_version;
     await client.query('DELETE FROM password_resets WHERE user_id = $1', [user.id]);
     console.log(`[AUTH] 비밀번호 재설정 완료 user=${user.id}`);
     return {
@@ -461,6 +463,7 @@ router.post('/reset', resetLimiter, handle('서버 오류로 비밀번호를 바
       token: signToken(user),
     };
   }).then((result) => {
+    if (!result.wrongCode) forgetTokenVersion(user.id);
     if (result.wrongCode) {
       throw new HttpError(400, result.left > 0
         ? `인증 코드가 맞지 않습니다. (남은 시도 ${result.left}번)`
@@ -663,7 +666,7 @@ router.post('/email/change/confirm', verifyToken, emailLimiter, handle('서버 �
       html: `<div style="font-family:sans-serif;line-height:1.6"><p>${escapeHtmlText(me.nickname)}님, 「시간의 상자」 계정 이메일이 다른 주소로 변경되었습니다.</p><p>직접 바꾸지 않으셨다면 개인정보처리방침의 문의처로 바로 연락해 주십시오.</p></div>`,
     }).catch(err => console.error(`[MAIL] 이메일 변경 알림 발송 실패 user=${me.id} · ${err.message}`));
   }
-  const user = { id: me.id, email: row.email, nickname: me.nickname };
+  const user = { id: me.id, email: row.email, nickname: me.nickname, token_version: req.user.tv };
   // 토큰에 이메일이 들어 있어 새 토큰으로 바꿔 줍니다
   return { message: '✅ 이메일을 바꿨습니다.', user, token: signToken(user), verified: true };
 }));
@@ -683,6 +686,7 @@ async function deleteUserData(userId) {
     }
     await client.query('DELETE FROM users WHERE id = $1', [userId]);
   });
+  forgetTokenVersion(userId); // 지운 계정의 토큰은 바로 거절
 }
 
 // 계정 삭제: POST /api/auth/delete-account
