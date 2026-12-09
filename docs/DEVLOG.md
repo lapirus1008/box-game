@@ -203,12 +203,13 @@
   - 뒤로가기: 앱은 기기 뒤로 버튼 이벤트(App 플러그인) → handleBack(), 처리할 게 없거나 종료 창에서 한 번 더 → 앱 종료. 웹은 예전 history 방식
   - 빌드: GitHub Actions "Android app"(수동 실행) → 서명된 .aab (버전 코드 100+실행 번호). 키는 Secrets에만
   - 사용자 할 일 (확인되면 [x]):
-    - [ ] GitHub Secrets 3개: `ANDROID_KEYSTORE_BASE64`(보내 드린 keystore-base64.txt) · `ANDROID_KEYSTORE_PASSWORD` · `ANDROID_KEY_PASSWORD` (PLAY_STORE.md 8번)
+    - [x] (2026-12-09 완료) GitHub Secrets 3개: `ANDROID_KEYSTORE_BASE64`(보내 드린 keystore-base64.txt) · `ANDROID_KEYSTORE_PASSWORD` · `ANDROID_KEY_PASSWORD` (PLAY_STORE.md 8번)
     - [ ] Firebase 프로젝트 만들기 → `google-services.json`을 Secret `GOOGLE_SERVICES_JSON`에, 서비스 계정 키 JSON을 Render `FIREBASE_SERVICE_ACCOUNT`에
-    - [ ] Actions "Android app" 실행 → .aab 내려받아 비공개 테스트에 업로드
+    - [x] (2026-12-09) Actions "Android app" 첫 실행 성공: 버전 코드 101, 서명 확인 단계 통과, Firebase 없이(앱 알림 꺼짐) 빌드. 결과물 boxgame-aab-run1은 2026-12-16까지만 보관
+    - [ ] 내려받은 .aab를 비공개 테스트(Alpha)에 업로드. Play가 "다른 키로 서명됨"이라고 거절하면 Secrets의 키 파일·별칭(my-key-alias) 확인
     - [ ] 휴대폰에서 업데이트 후 확인: 다시 로그인 · 뒤로가기(창 닫기 → 홈 → 종료 창 → 종료) · 알림 켜기 · 시험 알림 · 상태 표시줄 겹침 없는지
   - 주의: 새 앱은 저장소가 따로라 한 번 다시 로그인. 손님은 업데이트 전에 "계정 저장" 필요 → 테스터 공지
-  - 첫 빌드가 실패하면(안드로이드 SDK 36 다운로드 등) Actions 기록을 보고 고칠 것 (이 환경에서는 dl.google.com이 막혀 직접 빌드 시험을 못 함)
+  - 첫 빌드 성공(2026-12-09). 경고만 있음: actions v4 → Node 20 지원 종료 예고(지금은 동작), Gradle 9 호환 경고. 급하지 않음
   - 나중: AdMob 보상형 광고 · Play 결제 플러그인은 이 앱 위에서 붙임
 
 - [x] 첫 로딩(자동 로그인) 화면에서 작은 상자·문구가 왼쪽으로 쏠림 (2026-12-04 사용자 제보) → boot-login 스타일이 가운데 정렬(flex)을 block으로 덮어쓰던 것 고침. 20261204b
