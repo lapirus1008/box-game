@@ -812,14 +812,19 @@ body.mode-collection .collection-mode-notice{ display:block; }
 }
 
 /* 도감 화면 */
+#collectionScreen .top-row h1, #rankingScreen .top-row h1, #upgradeScreen .top-row h1, #guestbookScreen .top-row h1{ white-space:nowrap; min-width:0; }
 #collectionScreen .top-row, #rankingScreen .top-row, #upgradeScreen .top-row, #guestbookScreen .top-row{
+  gap:10px;
   display:flex;
   justify-content:space-between;
   align-items:center;
   margin-bottom:20px;
 }
-#backToGameBtn, #backFromRankingBtn, #backFromUpgradeBtn{
+#backToGameBtn, #backFromRankingBtn, #backFromUpgradeBtn, #backFromGuestbookBtn{
   all:unset;
+  flex-shrink:0;
+  padding:8px 2px; /* 손가락으로 누르기 쉽게 */
+  white-space:nowrap;
   color:var(--ink-dim);
   font-size:13px;
   cursor:pointer;
@@ -3045,23 +3050,43 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 
 .gear-card{ max-width:380px; max-height:86vh; display:flex; flex-direction:column; }
 .gear-equipped{ display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px; }
-.gear-slot{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 2px; border-radius:10px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.08); font-size:10px; }
-.gear-slot b{ font-size:11px; text-align:center; word-break:keep-all; }
+/* 부위 칸: 누르면 그 부위 장비만 봄 */
+.gear-slot{ all:unset; box-sizing:border-box; position:relative; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 2px; border-radius:10px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.08); font-size:10px; }
+.gear-slot b{ font-size:12px; text-align:center; word-break:keep-all; }
 .gear-slot small{ color:var(--ink-dim); }
 .gear-slot.rare{ border-color:#4c8cf0; } .gear-slot.epic{ border-color:#b15cf0; } .gear-slot.legendary{ border-color:#f0a53c; } .gear-slot.mythic{ border-color:#ff6fb1; }
+.gear-slot.sel{ background:rgba(240,200,90,0.16); box-shadow:0 0 0 2px var(--gold) inset; }
+.gear-slot-up{ position:absolute; top:-6px; right:-4px; padding:1px 5px; border-radius:8px; background:#3fbf7f; color:#08130d; font-size:9px; font-weight:800; }
 .gear-ic{ width:30px; height:30px; object-fit:contain; flex-shrink:0; border-radius:8px; }
 span.gear-ic{ display:inline-block; background:rgba(255,255,255,0.08); }
 .gear-mats{ margin:0 0 8px; font-size:11px; color:var(--ink-dim); text-align:center; line-height:1.6; }
+.gear-best-btn{ display:block; width:100%; margin:6px 0 0; padding:9px; font-size:13px; font-weight:800; background:#3fbf7f; color:#08130d; border-radius:10px; }
+.gear-filter{ margin:0 0 2px; font-size:11px; color:var(--ink-dim); text-align:center; }
+.gear-filter .link-btn{ font-size:11px; }
 .gear-list{ flex:1; min-height:60px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:8px; scrollbar-width:none; }
 .gear-list::-webkit-scrollbar{ display:none; }
-.gear-item{ display:flex; align-items:center; gap:8px; padding:8px; border-radius:10px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.06); }
+.gear-item{ padding:8px; border-radius:10px; background:var(--surface-2); border:1px solid rgba(255,255,255,0.06); cursor:pointer; flex-shrink:0; }
 .gear-item.on{ border-color:var(--gold); }
-.gear-info{ flex:1; min-width:0; display:flex; flex-direction:column; text-align:left; }
+.gear-item.open{ background:rgba(255,255,255,0.07); }
+.gear-row{ display:flex; align-items:center; gap:8px; }
+.gear-info{ flex:1; min-width:0; display:flex; flex-direction:column; text-align:left; gap:2px; }
 .gear-info b{ font-size:12px; } .gear-info i{ font-style:normal; color:var(--gold); }
 .gear-info small{ font-size:11px; color:var(--ink-dim); }
-.gear-btns{ display:flex; gap:4px; flex-shrink:0; }
-.gear-btns button{ margin:0; width:auto; padding:5px 7px; font-size:11px; display:flex; flex-direction:column; align-items:center; line-height:1.2; }
-.gear-btns button small{ font-size:9px; opacity:.8; }
+.gear-cmp{ display:inline-block; margin-left:4px; padding:0 5px; border-radius:6px; font-size:10px; font-weight:800; background:rgba(255,255,255,0.08); color:var(--ink-dim); }
+.gear-cmp.up{ background:rgba(63,191,127,0.18); color:#5fe0a0; }
+.gear-cmp.down{ background:rgba(240,90,90,0.15); color:#ff8a8a; }
+.gear-tag.on{ display:inline-block; margin-left:4px; padding:0 5px; border-radius:6px; font-size:10px; font-weight:800; background:var(--gold); color:#1a1405; }
+.gear-equip{ margin:0; width:auto; flex-shrink:0; padding:7px 12px; font-size:12px; font-weight:800; white-space:nowrap; }
+.gear-equip.better{ background:#3fbf7f; color:#08130d; }
+.gear-chev{ flex-shrink:0; font-size:10px; color:var(--ink-dim); white-space:nowrap; }
+.gear-detail{ margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:8px; cursor:default; }
+.gear-act{ display:flex; align-items:center; gap:8px; text-align:left; }
+.gear-act > div{ flex:1; min-width:0; font-size:12px; line-height:1.4; }
+.gear-act em{ font-style:normal; color:#5fe0a0; font-weight:800; }
+.gear-act small{ display:block; font-size:10px; color:var(--ink-dim); }
+.gear-act button{ margin:0; width:auto; flex-shrink:0; padding:7px 12px; font-size:12px; font-weight:800; white-space:nowrap; }
+.gear-act button.gear-danger{ background:transparent; color:var(--danger); box-shadow:inset 0 0 0 1px var(--danger); }
+.gear-act button.gear-sub{ background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.3); }
 
 .push-diag{ margin:6px 0 4px; font-size:10px; color:var(--ink-dim); text-align:center; word-break:keep-all; }
 
