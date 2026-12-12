@@ -3059,7 +3059,27 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 .gear-slot-up{ position:absolute; top:-6px; right:-4px; padding:1px 5px; border-radius:8px; background:#3fbf7f; color:#08130d; font-size:9px; font-weight:800; }
 .gear-ic{ width:30px; height:30px; object-fit:contain; flex-shrink:0; border-radius:8px; }
 span.gear-ic{ display:inline-block; background:rgba(255,255,255,0.08); }
-.gear-mats{ margin:0 0 8px; font-size:11px; color:var(--ink-dim); text-align:center; line-height:1.6; }
+.gear-mats{ margin:0 0 8px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+.gear-res{ flex:1; display:flex; flex-direction:column; align-items:center; padding:5px 2px; border-radius:8px; background:rgba(255,255,255,0.05); }
+.gear-res b{ font-size:14px; } .gear-res small{ font-size:10px; color:var(--ink-dim); }
+.gear-enh{ display:flex; flex-direction:column; gap:6px; padding:8px; border-radius:10px; background:rgba(0,0,0,0.18); text-align:left; }
+.gear-enh-head{ display:flex; justify-content:space-between; align-items:baseline; gap:6px; font-size:12px; }
+.gear-enh-head b{ font-size:15px; color:var(--gold); } .gear-enh-head em{ font-style:normal; color:#5fe0a0; font-weight:800; }
+.gear-enh-rate{ display:flex; justify-content:space-between; font-size:12px; color:var(--ink-dim); }
+.gear-enh-rate b{ font-size:15px; color:var(--ink); } .gear-enh-rate b.sure{ color:#5fe0a0; }
+.gear-gauge{ position:relative; height:16px; border-radius:8px; background:rgba(255,255,255,0.08); overflow:hidden; }
+.gear-gauge i{ position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg, #f0a53c, #ffd36b); border-radius:8px; transition:width .4s; }
+.gear-gauge span{ position:relative; display:block; text-align:center; font-size:10px; line-height:16px; font-weight:700; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+.gear-enh-cost{ display:flex; justify-content:space-between; font-size:11px; }
+.gear-enh-cost .lack{ color:#ff8a8a; }
+.gear-enh-btn{ margin:0; padding:10px; font-size:14px; font-weight:800; }
+.gear-enh-btn.rolling{ animation:gearRoll .16s linear infinite; }
+@keyframes gearRoll{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.04); } }
+.gear-item.enh-ok{ animation:gearOk .7s ease-out; }
+@keyframes gearOk{ 0%{ box-shadow:0 0 0 0 rgba(95,224,160,.9); } 100%{ box-shadow:0 0 0 14px rgba(95,224,160,0); } }
+.gear-item.enh-fail{ animation:gearFail .4s ease-in-out; }
+@keyframes gearFail{ 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-6px); } 40%{ transform:translateX(6px); } 60%{ transform:translateX(-4px); } 80%{ transform:translateX(4px); } }
+@media (prefers-reduced-motion: reduce){ .gear-enh-btn.rolling, .gear-item.enh-ok, .gear-item.enh-fail{ animation:none; } }
 .gear-best-btn{ display:block; width:100%; margin:6px 0 0; padding:9px; font-size:13px; font-weight:800; background:#3fbf7f; color:#08130d; border-radius:10px; }
 .gear-filter{ margin:0 0 2px; font-size:11px; color:var(--ink-dim); text-align:center; }
 .gear-filter .link-btn{ font-size:11px; }

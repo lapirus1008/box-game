@@ -225,15 +225,14 @@ test('사냥: 같은 레벨 · 같은 레벨 일반 무기면 처치 시간이 �
   assert.ok(H.monsterHp(10, 'normal', 4) < H.monsterHp(10, 'normal', 1) * 4);
 });
 
-test('사냥 장비: 등급 · 강화가 높을수록 능력치가 높고, 강화 재료는 단계마다 등급이 오름', () => {
+test('사냥 장비: 등급 · 강화가 높을수록 능력치가 높음 (+11부터 단계마다 더 크게)', () => {
   let prev = 0;
   for (const r of H.GEAR_RARITIES) { const v = H.gearStat('weapon', 10, r); assert.ok(v > prev); prev = v; }
   assert.ok(H.gearStat('weapon', 10, 'common', 10) > H.gearStat('weapon', 10, 'common', 0));
   assert.ok(H.gearStat('boots', 50, 'mythic', 10) <= 40, '치명타 상한');
-  assert.equal(H.enhanceCost(1).rarity, 'common');
-  assert.equal(H.enhanceCost(5).rarity, 'rare');
-  assert.equal(H.enhanceCost(8).rarity, 'epic');
-  assert.equal(H.enhanceCost(10).rarity, 'legendary');
+  assert.ok(H.gearStat('weapon', 10, 'common', 15) > H.gearStat('weapon', 10, 'common', 10), '+15까지');
+  assert.equal(H.enhanceMult(10), 1.6);
+  assert.equal(Math.round(H.enhanceMult(15) * 100) / 100, 2.1);
 });
 
 test('사냥 보상: 높은 방 · 보스 웨이브일수록 크고, 부적이 있으면 늘어남', () => {
@@ -292,4 +291,30 @@ test('대박 상자 확률: 평소 3%, 피버 중 6%', () => {
   assert.equal(F.rollJackpots(10, true, () => 0.059), 10);
   let n = 0; for (let i = 0; i < 20; i++) n += F.rollJackpots(1000, false);
   assert.ok(n > 450 && n < 750, `20000개 중 대박 ${n} (기대 600)`);
+});
+
+test('장비 강화: 성공률 표 · 장인의 기운 · 합성해도 재료 점수 그대로 · 분해 환급', () => {
+  const { CRAFT_COST } = require('../../game/config');
+  assert.equal(H.ENHANCE_TABLE.length, H.GEAR_ENHANCE_MAX);
+  for (let i = 1; i < H.ENHANCE_TABLE.length; i++) {
+    assert.ok(H.ENHANCE_TABLE[i].rate <= H.ENHANCE_TABLE[i - 1].rate, '성공률은 내려감');
+    assert.ok(H.ENHANCE_TABLE[i].stones > H.ENHANCE_TABLE[i - 1].stones, '비용은 올라감');
+  }
+  assert.ok(H.enhanceCost(5, 30).stones > H.enhanceCost(5, 10).stones, '높은 레벨 장비일수록 비쌈');
+  assert.equal(H.enhanceCost(16, 10), null);
+  // 실패: 기운이 성공률 × 0.5만큼 참 · 100이면 확정
+  assert.deepEqual(H.rollEnhance(15, 0, () => 0.99), { ok: false, gauge: 2.5, guaranteed: false });
+  assert.deepEqual(H.rollEnhance(15, 100, () => 0.99), { ok: true, gauge: 0, guaranteed: true });
+  assert.equal(H.rollEnhance(1, 0, () => 0.999).ok, true, '+1은 100%');
+  let gauge = 0, tries = 0;
+  while (true) { tries++; const r = H.rollEnhance(15, gauge, () => 0.99); if (r.ok) break; gauge = r.gauge; }
+  assert.equal(tries, 41, '5% 구간도 40번 실패하면 확정');
+  // 합성(같은 것 3개 → 다음 등급 1개)해도 재료 점수가 같음 → 자동 합성이 강화 재료를 줄이지 않음
+  assert.equal(H.MAT_VALUE.rare, H.MAT_VALUE.common * CRAFT_COST);
+  assert.equal(H.MAT_VALUE.epic, H.MAT_VALUE.rare * CRAFT_COST);
+  assert.equal(H.MAT_VALUE.legendary, H.MAT_VALUE.epic * CRAFT_COST);
+  // 분해: 강화에 쓴 강화석의 절반을 돌려줌
+  const spent = [1, 2, 3, 4, 5].reduce((a, n) => a + H.enhanceCost(n, 20).stones, 0);
+  assert.equal(H.dismantleStones(20, 'rare', 5) - H.dismantleStones(20, 'rare', 0), Math.floor(spent / 2));
+  assert.ok(H.waveStones(10, 5) === 3 * H.waveStones(10, 4), '보스 웨이브 3배');
 });

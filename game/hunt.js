@@ -28,8 +28,9 @@ function levelOf(xp) {
 const GEAR_RARITIES = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const GEAR_RARITY_MULT = { common: 1, rare: 1.15, epic: 1.3, legendary: 1.5, mythic: 1.8 };
 const GEAR_RARITY_WEIGHT = { common: 60, rare: 25, epic: 10, legendary: 4, mythic: 1 };
-const GEAR_ENHANCE_MAX = 10;
-const GEAR_ENHANCE_STEP = 0.06;   // 강화 1단계마다 주 능력치 +6%
+const GEAR_ENHANCE_MAX = 15;
+// 강화 능력치 배율: +1~10은 단계마다 +6%, +11~15는 단계마다 +10% (높은 단계일수록 한 번 성공이 크게 느껴지게) → +10 = 1.6배, +15 = 2.1배
+const enhanceMult = (e) => { const n = Math.max(0, Number(e) || 0); return 1 + 0.06 * Math.min(n, 10) + 0.10 * Math.max(0, n - 10); };
 // 장비 부위: 무기(두드리기 피해) · 장갑(스킬 피해 %) · 장화(치명타 확률 %) · 부적(사냥 보상 %)
 const GEAR_SLOTS = {
   weapon: { name: '무기', stat: '공격력' },
@@ -42,7 +43,7 @@ const SLOT_KEYS = Object.keys(GEAR_SLOTS);
 // 장비 주 능력치 (아이템 레벨 · 등급 · 강화)
 function gearStat(slot, level, rarity, enhance = 0) {
   const m = GEAR_RARITY_MULT[rarity] || 1;
-  const e = 1 + GEAR_ENHANCE_STEP * (Number(enhance) || 0);
+  const e = enhanceMult(enhance);
   switch (slot) {
     case 'weapon': return Math.round(10 * Math.pow(1.06, level - 1) * m * e);           // 맨손 10
     case 'gloves': return Math.round((5 + level * 0.8) * m * e * 10) / 10;              // 스킬 피해 +%
@@ -114,15 +115,60 @@ const DAILY_CAP = (() => {
 // 장비가 떨어질 확률: 보통 몬스터 3%, 보스는 반드시
 const gearDropChance = (kind) => (kind === 'boss' ? 1 : kind === 'tank' ? 0.08 : 0.03);
 
-// 강화 재료: 가방의 일반~전설 아이템 (지금 모드 세이브에서 씀). +1~3 일반, +4~6 희귀, +7~8 영웅, +9~10 전설
-function enhanceCost(next) {
-  if (next <= 3) return { rarity: 'common', count: 5 * next };
-  if (next <= 6) return { rarity: 'rare', count: 2 * (next - 3) + 1 };
-  if (next <= 8) return { rarity: 'epic', count: next - 6 };
-  return { rarity: 'legendary', count: next - 8 };
+// ── 장비 강화 (2026-12-12 개편: 강화하는 재미 + 사냥 노가다의 목표) ──
+// 목표 단계(+1~+15)마다 성공률 · 강화석(사냥 웨이브 · 장비 분해로 얻음) · 가방 재료 점수가 듭니다.
+// - 실패해도 단계는 내려가지 않고 재료만 씀. 대신 "장인의 기운"이 (성공률 × 0.5)만큼 차고, 100%가 되면 다음 강화는 반드시 성공
+//   (단계 하락까지 넣으면 +15 기대 비용이 수천 시간으로 터짐 · 2026-12-12 시뮬레이션)
+// - 강화석 · 재료는 장비 레벨이 높을수록 많이 듦 (× (1 + 장비 레벨/10)). 높은 방은 강화석도 많이 주므로 걸리는 시간은 비슷함
+// - 기준(방 수준 10에서 혼자 사냥): +10까지 약 2시간, +15까지 약 하루 (장비 하나당)
+const ENHANCE_TABLE = [
+  //       성공률 %   강화석 (레벨 0 기준)
+  { rate: 100, stones: 6 },   // +1
+  { rate: 95,  stones: 9 },   // +2
+  { rate: 90,  stones: 12 },  // +3
+  { rate: 80,  stones: 18 },  // +4
+  { rate: 70,  stones: 24 },  // +5
+  { rate: 60,  stones: 33 },  // +6
+  { rate: 50,  stones: 45 },  // +7
+  { rate: 40,  stones: 60 },  // +8
+  { rate: 35,  stones: 78 },  // +9
+  { rate: 30,  stones: 100 }, // +10
+  { rate: 25,  stones: 130 }, // +11
+  { rate: 20,  stones: 170 }, // +12
+  { rate: 15,  stones: 210 }, // +13
+  { rate: 10,  stones: 260 }, // +14
+  { rate: 5,   stones: 330 }, // +15
+];
+const ENHANCE_GAUGE_PER_FAIL = 0.5;   // 실패하면 장인의 기운 += 성공률 × 0.5
+const ENHANCE_MAT_PER_STONE = 2;      // 가방 재료 점수 = 강화석 × 2
+// 가방 재료 점수: 합성(같은 것 3개 → 다음 등급 1개)해도 점수가 그대로라 자동 합성이 강화 재료를 줄이지 않음
+const MAT_VALUE = { common: 1, rare: 3, epic: 9, legendary: 27 };
+const levelCostX = (gearLevel) => 1 + (Number(gearLevel) || 1) / 10;
+function enhanceCost(next, gearLevel = 1) {
+  const row = ENHANCE_TABLE[next - 1];
+  if (!row) return null;
+  const stones = Math.round(row.stones * levelCostX(gearLevel));
+  return { rate: row.rate, stones, mats: stones * ENHANCE_MAT_PER_STONE };
 }
-// 분해: 신화 조각
+// 강화 한 번 굴리기: 장인의 기운이 100이면 확정. rand는 시험용
+function rollEnhance(next, gauge = 0, rand = Math.random) {
+  const row = ENHANCE_TABLE[next - 1];
+  if (gauge >= 100) return { ok: true, gauge: 0, guaranteed: true };
+  if (rand() * 100 < row.rate) return { ok: true, gauge: 0, guaranteed: false };
+  return { ok: false, gauge: Math.min(100, Math.round((gauge + row.rate * ENHANCE_GAUGE_PER_FAIL) * 10) / 10), guaranteed: false };
+}
+// 분해: 신화 조각 + 강화석 (기본 + 지금까지 강화에 든 강화석의 절반을 돌려줌 → 더 좋은 장비로 갈아타도 덜 아까움)
 const dismantleShards = (level, rarity) => Math.max(1, Math.round((1 + level / 5) * (GEAR_RARITIES.indexOf(rarity) + 1)));
+function dismantleStones(level, rarity, enhance = 0) {
+  let spent = 0;
+  for (let n = 1; n <= enhance; n++) spent += enhanceCost(n, level).stones;
+  return Math.round((2 + level / 5) * (GEAR_RARITIES.indexOf(rarity) + 1)) + Math.floor(spent / 2);
+}
+// 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 부적 +%
+function waveStones(M, wave, charmPct = 0) {
+  const boss = wave % 5 === 0;
+  return Math.round((2 + M * 0.2) * (1 + charmPct / 100) * (boss ? 3 : 1));
+}
 
 // 방 만들기 · 들어가기 제한
 const ROOM_LIMITS = {
@@ -139,5 +185,6 @@ module.exports = {
   GEAR_RARITIES, GEAR_RARITY_WEIGHT, GEAR_SLOTS, SLOT_KEYS, GEAR_ENHANCE_MAX, gearStat,
   tapDamage, refDamage, MONSTER_KINDS, monsterHp, partyHpX, WAVE_TIME_MS, BOSS_WAVE_TIME_MS, waveMonsters,
   rewardX, killXp, waveReward, DAILY_CAP, gearDropChance, enhanceCost, dismantleShards, ROOM_LIMITS,
+  ENHANCE_TABLE, enhanceMult, rollEnhance, dismantleStones, waveStones, MAT_VALUE,
   MONSTER_SLAM, SLAM_TRIGGER_PX, SLAM_COOLDOWN_MS,
 };

@@ -52,7 +52,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── … 026_nickname_history.sql  닉네임 바꾼 기록 (프로필 창)
 │   └── … 027_push_daily.sql  매일 오전 9시 알림 보낸 날
 │   └── … 028_tap_guard.sql · 029_lobby_skills.sql  매크로 감지 장부 · 광장 스킬
-│   └── … 032_tap_fever.sql  두드리기 피버 타임 상태 (031 로그인 토큰 버전)
+│   └── … 033_gear_enhance.sql  장비 강화석 · 장인의 기운 (032 피버 · 031 로그인 토큰 버전)
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
