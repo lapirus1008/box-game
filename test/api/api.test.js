@@ -560,12 +560,13 @@ test('광장 스킬: 포인트로 배우고, 모자라면 거절, 조각으로 �
   assert.equal((await api('POST', '/skills/learn', u.token, { key: 'nope' })).status, 400);
 });
 
-test('사냥 장비: 착용 · 가방 아이템으로 강화 · 분해하면 신화 조각', async () => {
+test('사냥 장비: 착용 · 강화석+가방 재료로 강화(성공률 · 장인의 기운) · 분해하면 강화석과 조각', async () => {
   const u = await newUser();
   let r = await api('GET', '/gear', u.token);
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.hunter.level, 1);
   assert.equal(r.data.gear.length, 0);
+  assert.equal(r.data.stones, 0);
   const ins = (slot, rarity) => pool.query('INSERT INTO hunt_gear (user_id, slot, rarity, level) VALUES ($1, $2, $3, 10) RETURNING id', [u.id, slot, rarity]);
   const a = (await ins('weapon', 'rare')).rows[0].id;
   const b = (await ins('weapon', 'common')).rows[0].id;
@@ -573,20 +574,55 @@ test('사냥 장비: 착용 · 가방 아이템으로 강화 · 분해하면 신
   assert.equal(r.status, 200, JSON.stringify(r.data));
   r = await api('POST', '/gear/equip', u.token, { id: b });
   assert.deepEqual(r.data.gear.filter(g => g.equipped).map(g => g.id), [b], '같은 부위는 하나만');
-  // 강화 +1: 가방(지금 모드 = 기록모드)의 일반 아이템 5개
+  // +1 (장비 레벨 10): 강화석 12 · 재료 24점
+  const cost = r.data.gear.find(g => g.id === b).enhanceCost;
+  assert.deepEqual(cost, { rate: 100, stones: 12, mats: 24 });
+  assert.equal((await api('POST', '/gear/enhance', u.token, { id: b })).status, 400, '강화석 없음');
+  await pool.query('UPDATE users SET hunt_stones = 100 WHERE id = $1', [u.id]);
   assert.equal((await api('POST', '/gear/enhance', u.token, { id: b })).status, 400, '재료 없음');
-  await pool.query(`INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'record', 'rusty_coin', 7)
-    ON CONFLICT (user_id, mode, item_key) DO UPDATE SET count = 7`, [u.id]);
-  r = await api('POST', '/gear/enhance', u.token, { id: b });
+  // 재료: 일반 20개(20점) + 희귀 2개(6점). 잠근 아이템 · 효과 있는 아이템(별의 파편)은 쓰지 않음
+  await pool.query(`INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'record', 'rusty_coin', 20), ($1, 'record', 'silver_pouch', 2),
+    ($1, 'record', 'small_gem', 50), ($1, 'record', 'star_fragment', 30)
+    ON CONFLICT (user_id, mode, item_key) DO UPDATE SET count = EXCLUDED.count`, [u.id]);
+  await pool.query(`UPDATE box_claims SET locked_items = '["small_gem"]' WHERE user_id::text = $1::text AND mode = 'record'`, [u.id]);
+  r = await api('GET', '/gear', u.token);
+  assert.equal(r.data.materials.points, 26, '잠금 · 효과 아이템 제외');
+  r = await api('POST', '/gear/enhance', u.token, { id: b, testRoll: 0.5 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.success, true);
   assert.equal(r.data.gear.find(g => g.id === b).enhance, 1);
-  assert.equal(r.data.materials.common, 2);
-  // 착용 중이면 분해 못 함, 벗으면 분해 → 조각
+  assert.equal(r.data.stones, 88);
+  assert.equal(r.data.materials.common, 0, '일반부터 씀');
+  assert.equal(r.data.materials.rare, 0, '모자란 4점은 희귀 2개로');
+  // 실패: 단계는 그대로, 재료는 쓰고, 장인의 기운이 (성공률 × 0.5) 참. 100%면 확정 성공
+  await pool.query('UPDATE hunt_gear SET enhance = 9 WHERE id = $1', [b]);
+  await pool.query('UPDATE users SET hunt_stones = 10000 WHERE id = $1', [u.id]);
+  await pool.query(`UPDATE user_items SET count = 5000 WHERE user_id = $1 AND item_key = 'rusty_coin'`, [u.id]);
+  r = await api('POST', '/gear/enhance', u.token, { id: b, testRoll: 0.99 });
+  assert.equal(r.data.success, false, JSON.stringify(r.data));
+  let g = r.data.gear.find(x => x.id === b);
+  assert.equal(g.enhance, 9);
+  assert.equal(g.gauge, 15);
+  assert.equal(r.data.stones, 10000 - 200);
+  await pool.query('UPDATE hunt_gear SET enhance_gauge = 100 WHERE id = $1', [b]);
+  r = await api('POST', '/gear/enhance', u.token, { id: b, testRoll: 0.99 });
+  assert.equal(r.data.success, true);
+  assert.equal(r.data.guaranteed, true);
+  g = r.data.gear.find(x => x.id === b);
+  assert.equal(g.enhance, 10);
+  assert.equal(g.gauge, 0);
+  // 최고 +15
+  await pool.query('UPDATE hunt_gear SET enhance = 15 WHERE id = $1', [b]);
+  assert.equal((await api('POST', '/gear/enhance', u.token, { id: b })).status, 400);
+  // 착용 중이면 분해 못 함, 벗으면 분해 → 조각 + 강화석
   assert.equal((await api('POST', '/gear/dismantle', u.token, { id: b })).status, 400);
   const before = (await claim(u.id, 'collection')).mythic_shards;
+  const stonesBefore = (await api('GET', '/gear', u.token)).data.stones;
   r = await api('POST', '/gear/dismantle', u.token, { id: a });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal((await claim(u.id, 'collection')).mythic_shards, before + r.data.shards);
+  assert.ok(r.data.gotStones > 0);
+  assert.equal(r.data.stones, stonesBefore + r.data.gotStones);
   assert.equal(r.data.gear.length, 1);
   // 남의 장비는 건드릴 수 없음
   const v = await newUser();

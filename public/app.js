@@ -6467,11 +6467,12 @@ function handleHuntMessage(msg){
     const parts = [];
     if (msg.boxes) parts.push(`상자 ${msg.boxes}개`);
     if (msg.shards) parts.push(`신화 조각 ${msg.shards}개`);
+    if (msg.stones) parts.push(`강화석 ${msg.stones}개`);
     if (parts.length) huntLog(`${msg.wave ? `${msg.wave}웨이브 보상 · ` : ''}${parts.join(' · ')}`, 'reward');
     const best = (msg.obtained || []).filter(o => o.rarity === 'mythic' || o.rarity === 'legendary');
     best.forEach(o => huntLog(`${RARITY_LABEL[o.rarity]} ${o.name} 획득`, 'reward'));
     (msg.gear || []).forEach(g => huntLog(g.auto
-      ? `장비 칸이 가득 차 ${RARITY_LABEL[g.rarity]} 장비를 분해했습니다 (조각 ${g.shards})`
+      ? `장비 칸이 가득 차 ${RARITY_LABEL[g.rarity]} 장비를 분해했습니다 (강화석 ${g.stones || 0} · 조각 ${g.shards})`
       : `${RARITY_LABEL[g.rarity]} ${g.name} Lv ${g.level} 획득`, 'reward'));
     if ((msg.gear || []).some(g => !g.auto)) {
       // 어디서 끼는지 바로 보이게: 위쪽 "장비" 버튼에 빨간 점 · 배너를 누르면 장비 창
@@ -6550,7 +6551,6 @@ document.getElementById('huntHelpCloseBtn').addEventListener('click', () => docu
 
 // ── 사냥 장비 (routes/gear.js) ──
 const gearOverlay = document.getElementById('gearOverlay');
-const GEAR_MAT_NAMES = { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' };
 function gearIconHtml(slot){
   const src = window.GameIcons && GameIcons.artSrc(HUNT_SLOT_ART[slot]);
   return src ? `<img class="gear-ic" src="${src}" alt="">` : `<span class="gear-ic gear-ic-${slot}"></span>`;
@@ -6583,7 +6583,9 @@ function renderGear(data){
       <b>${g ? `${g.stat}${gearUnit(slot)}` : slot === 'weapon' ? '맨손' : '없음'}</b></button>`;
   }).join('');
   const nBetter = Object.keys(best).length;
-  document.getElementById('gearMats').innerHTML = `사냥 Lv ${data.hunter.level} · 오늘 상자 ${formatGold(data.daily.boxes)}${data.daily.cap ? `/${data.daily.cap.boxes}` : ''} · 조각 ${formatGold(data.daily.shards)}${data.daily.cap ? `/${data.daily.cap.shards}` : ''}`
+  document.getElementById('gearMats').innerHTML = `<span class="gear-res"><b>${formatGold(data.stones || 0)}</b><small>강화석</small></span>`
+    + `<span class="gear-res"><b>${formatGold(m.points || 0)}</b><small>재료 점수</small></span>`
+    + `<span class="gear-res"><b>Lv ${data.hunter.level}</b><small>사냥</small></span>`
     + (nBetter ? `<button type="button" class="gear-best-btn" data-gear="best">더 좋은 장비 모두 착용 (${nBetter})</button>` : '');
   const list = document.getElementById('gearList');
   if (!data.gear.length) { list.innerHTML = '<p class="guestbook-empty">아직 장비가 없습니다.<br>사냥터에서 몬스터를 잡으면 떨어집니다.</p>'; return; }
@@ -6598,17 +6600,21 @@ function renderGear(data){
     const cmp = g.equipped ? '<span class="gear-tag on">착용 중</span>'
       : diff > 0 ? `<span class="gear-cmp up">+${gearNum(diff)}${unit}</span>` : diff < 0 ? `<span class="gear-cmp down">${gearNum(diff)}${unit}</span>` : '<span class="gear-cmp">같음</span>';
     const open = gearView.open === g.id;
-    const cost = g.enhanceCost;
-    const have = cost ? (m[cost.rarity] || 0) : 0;
-    const enough = cost && have >= cost.count;
+    const cost = g.enhanceCost; // { rate, stones, mats }
+    const okStones = cost && (data.stones || 0) >= cost.stones;
+    const okMats = cost && (m.points || 0) >= cost.mats;
+    const gauge = g.gauge || 0;
     const detail = !open ? '' : `<div class="gear-detail">
-      <div class="gear-act">
-        <div>${cost ? `<b>강화 +${g.enhance + 1}</b> ${g.statName} ${g.stat}${unit} → <em>${g.nextStat}${unit}</em><small>재료: 가방의 ${GEAR_MAT_NAMES[cost.rarity]} 아이템 ${cost.count}개 (가진 것 ${formatGold(have)})</small>` : '<b>최고 강화</b><small>더 강화할 수 없습니다</small>'}</div>
-        ${cost ? `<button type="button" data-gear="enhance" data-id="${g.id}" ${enough ? '' : 'disabled'}>${enough ? '강화' : '재료 부족'}</button>` : ''}
-      </div>
+      ${cost ? `<div class="gear-enh">
+        <div class="gear-enh-head"><b>+${g.enhance} → +${g.enhance + 1}</b><span>${g.statName} ${g.stat}${unit} → <em>${g.nextStat}${unit}</em></span></div>
+        <div class="gear-enh-rate"><span>성공률</span><b class="${gauge >= 100 ? 'sure' : ''}">${gauge >= 100 ? '100% (확정)' : `${cost.rate}%`}</b></div>
+        <div class="gear-gauge" title="장인의 기운"><i style="width:${Math.min(100, gauge)}%"></i><span>장인의 기운 ${gearNum(gauge)}%</span></div>
+        <div class="gear-enh-cost"><span class="${okStones ? '' : 'lack'}">강화석 ${formatGold(cost.stones)}</span><span class="${okMats ? '' : 'lack'}">재료 ${formatGold(cost.mats)}점</span></div>
+        <button type="button" class="gear-enh-btn" data-gear="enhance" data-id="${g.id}" ${okStones && okMats ? '' : 'disabled'}>${okStones && okMats ? '강화하기' : !okStones ? '강화석 부족 (사냥으로 얻음)' : '재료 부족 (상자를 열면 모임)'}</button>
+      </div>` : '<div class="gear-act"><div><b>최고 강화 +15</b><small>더 강화할 수 없습니다</small></div></div>'}
       <div class="gear-act">
         ${g.equipped ? '<div><b>벗기</b><small>벗어야 분해할 수 있습니다</small></div><button type="button" class="gear-sub" data-gear="unequip" data-id="' + g.id + '">벗기</button>'
-          : `<div><b>분해</b><small>신화 조각 ${g.shards}개로 바꿉니다 (되돌릴 수 없음)</small></div><button type="button" class="gear-danger" data-gear="dismantle" data-id="${g.id}" data-shards="${g.shards}">분해</button>`}
+          : `<div><b>분해</b><small>강화석 ${formatGold(g.stones)}개 · 신화 조각 ${g.shards}개 (되돌릴 수 없음)</small></div><button type="button" class="gear-danger" data-gear="dismantle" data-id="${g.id}" data-shards="${g.shards}" data-stones="${g.stones}">분해</button>`}
       </div>
     </div>`;
     return `<div class="gear-item ${g.rarity} ${g.equipped ? 'on' : ''} ${open ? 'open' : ''}" data-item="${g.id}">
@@ -6639,6 +6645,21 @@ async function openGear(){
 document.getElementById('huntGearBtn').addEventListener('click', openGear);
 document.getElementById('lobbyGearBtn').addEventListener('click', openGear);
 document.getElementById('gearCloseBtn').addEventListener('click', () => gearOverlay.classList.remove('show'));
+// 강화 결과 연출: 버튼이 잠깐 두근거린 뒤 성공(빛) · 실패(흔들림)
+function gearEnhanceFx(id, data){
+  const item = document.querySelector(`.gear-item[data-item="${id}"]`);
+  const btn = item && item.querySelector('.gear-enh-btn');
+  if (btn) { btn.textContent = '강화 중...'; btn.classList.add('rolling'); }
+  if (window.FX) FX.vibrate('tap');
+  setTimeout(() => {
+    renderGear(data);
+    const el = document.querySelector(`.gear-item[data-item="${id}"]`);
+    if (el) { el.classList.remove('enh-ok', 'enh-fail'); void el.offsetWidth; el.classList.add(data.success ? 'enh-ok' : 'enh-fail'); }
+    if (window.FX) { FX.sound(data.success ? 'success' : 'fail'); FX.vibrate(data.success ? 'rare' : 'tap'); }
+    showToast(data.message, !data.success);
+    if (data.success) hunt.dirty = true;
+  }, 650);
+}
 async function gearPost(action, id){
   const res = await authFetch(`/api/gear/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
   return { res, data: await res.json() };
@@ -6660,7 +6681,7 @@ gearOverlay.addEventListener('click', async (e) => {
   if (btn.disabled) return;
   const action = btn.dataset.gear;
   if (action === 'dismantle') {
-    const ok = await askConfirm({ title: '장비 분해', text: `이 장비를 분해해서 신화 조각 ${btn.dataset.shards}개를 받습니다.`, ok: '분해' });
+    const ok = await askConfirm({ title: '장비 분해', text: `이 장비를 분해해서 강화석 ${btn.dataset.stones}개와 신화 조각 ${btn.dataset.shards}개를 받습니다.`, ok: '분해' });
     if (!ok) return;
   }
   btn.disabled = true;
@@ -6678,11 +6699,11 @@ gearOverlay.addEventListener('click', async (e) => {
       return;
     }
     const { res, data } = await gearPost(action, Number(btn.dataset.id));
+    if (res.ok && action === 'enhance') { gearEnhanceFx(Number(btn.dataset.id), data); return; }
     showToast(data.message, !res.ok);
     if (res.ok) {
       if (action === 'dismantle' || action === 'equip') gearView.open = 0;
       renderGear(data);
-      if (action === 'enhance') hunt.dirty = true;
     } else btn.disabled = false;
   } catch (err) { showToast('서버에 연결할 수 없습니다.', true); btn.disabled = false; }
 });
