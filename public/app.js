@@ -1804,7 +1804,10 @@ async function loadCollection(showLoadingText = true){
     // ── 가방: 게임 인벤토리처럼 아이콘 칸만 (이름·설명은 칸을 누르면 툴팁으로) ──
     // 모든 아이템을 항상 같은 순서·같은 칸에 둡니다. (0개가 돼도 칸이 사라지지 않아 위치가 바뀌지 않음)
     bagItems = new Map(data.collection.map(item => [item.key, item]));
-    runGrid.innerHTML = data.collection.map(item => {
+    // 신화는 가진 것만 보여 줍니다. 못 모은 신화(회색 점선 칸)는 "오늘 신화" · 도감에서 봅니다 (2026-12-15 사용자 요청)
+    const bagList = data.collection.filter(item => item.rarity !== 'mythic' || item.count > 0);
+    const mythicsMissing = data.collection.some(item => item.rarity === 'mythic' && item.count === 0);
+    runGrid.innerHTML = bagList.map(item => {
       const known = item.obtained || item.count > 0; // 한 번도 발견 못 한 아이템은 가립니다
       const canCraft = item.count >= CRAFT_COST && isCraftable(item) && !item.locked;
       const cls = [
@@ -1821,7 +1824,7 @@ async function loadCollection(showLoadingText = true){
         ${item.locked && isCraftable(item) ? '<span class="inv-lock">🔒</span>' : ''}
         ${canCraft ? '<span class="inv-up" title="합성 가능">▲</span>' : ''}
       </button>`;
-    }).join('');
+    }).join('') + (mythicsMissing ? '<button class="inv-slot inv-more" id="bagMythicMoreBtn">오늘 신화<br>보기</button>' : '');
     if (openTipKey && bagItems.has(openTipKey)) showItemTip(openTipKey);
     else hideItemTip();
   } catch (err) {
@@ -1903,6 +1906,7 @@ function hideItemTip(){
   document.querySelectorAll('#runInventoryGrid .inv-slot.selected').forEach(el => el.classList.remove('selected'));
 }
 document.getElementById('runInventoryGrid').addEventListener('click', (e) => {
+  if (e.target.closest('#bagMythicMoreBtn')) { hideItemTip(); document.getElementById('qMythicBtn').click(); return; }
   const slot = e.target.closest('[data-slot]');
   if (!slot) return;
   if (openTipKey === slot.dataset.slot) hideItemTip();
