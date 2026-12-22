@@ -5,7 +5,7 @@
 const { MYTHICS, MYTHIC_EFFECT_STACK } = require('./mythics');
 
 // -------------------------------
-// 충전 / 골드 / 합성 / 환생
+// 충전 / 골드 / 합성
 // -------------------------------
 const CHARGE_INTERVAL_MS = 15 * 1000; // 충전 1개가 쌓이는 데 걸리는 시간 (업그레이드 전 기본값)
 const MAX_BOX_CHARGES = 100;          // 충전은 최대 이만큼만 쌓입니다 (업그레이드 전 기본값)
@@ -35,16 +35,6 @@ const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const CRAFTABLE_RARITIES = ['common', 'rare', 'epic'];
 const CRAFT_COST = 3;                 // 합성에 필요한 같은 아이템 개수
 
-const REBIRTH_GOLD_REQUIRED = 300000; // 환생에 필요한 골드 (기록모드 전용)
-// 랭킹 시즌: 환생 조건 등 규칙이 바뀌면 시즌을 올려서 랭킹을 새로 시작합니다.
-// 지난 시즌 기록은 지우지 않고 rebirth_history.season 으로 구분해 보관합니다.
-// 시즌 번호는 game/season.js 가 날짜로 계산합니다. (시즌 3부터 매주 목요일 오전 9시에 새 시즌)
-// 시즌별 환생 조건 (랭킹 화면에서 지난 시즌을 볼 때 안내 문구에 씁니다. 없으면 REBIRTH_GOLD_REQUIRED)
-const SEASON_GOLD_REQUIRED = { 1: 100000 };
-// 새 시즌이 시작되면 기록모드 세이브를 처음부터 다시 시작합니다.
-// true면 환생 포인트·상점 특성·업적·누적 기록까지 모두 초기화해서, 매주 모두가 같은 출발선에서 경쟁합니다.
-// (신화 도감과 수집모드는 시즌과 상관없이 영구히 남습니다)
-const SEASON_RESET_PRESTIGE = true;
 // 골드로 상자를 즉시 구매할 때의 개당 가격 = max(최소 가격, 지금 분당 수입 × 0.25분(15초치))
 // 수입이 커질수록 상자도 비싸져서, "골드가 생기면 무조건 상자"가 정답이 되지 않게 합니다.
 const GOLD_PER_BOX_PURCHASE = 75;     // 최소 가격
@@ -55,7 +45,7 @@ const BOX_PRICE_REF_INCOME = 300;     // 이 수입까지는 최소 가격
 const BOX_PRICE_EXPONENT = 0.75;
 const MAX_GOLD_BOX_PURCHASE = 2000;
 const INITIAL_GOLD = 2000;            // 회원가입 시 지급하는 시작 골드
-const RESET_GOLD = 2000;              // 초심으로 돌아가기 / 환생 후 시작 골드
+const RESET_GOLD = 2000;              // 초월 후 시작 골드
 
 // 신화 천장(피티): 마지막 신화 이후 이만큼 상자를 열면 그 상자는 신화가 100% 확정입니다.
 // 신화 자연 확률은 전체 가중치 대비 약 1/5,400 입니다. 3,000개는 자연 확률만으로
@@ -67,11 +57,10 @@ const MYTHIC_PITY_LIMIT = 3000;
 const FIRST_MYTHIC_PITY_LIMIT = 150;
 
 // -------------------------------
-// 모드 (기록모드 / 수집모드)
+// 세이브 구분 (표의 mode 칸)
 // -------------------------------
-const MODES = { RECORD: 'record', COLLECTION: 'collection' };
-const VALID_MODES = Object.values(MODES);
-const DEFAULT_MODE = MODES.RECORD;
+// 기록모드('record')는 2026-12-22에 없앴습니다. 남은 데이터는 지우지 않았고, 게임은 수집모드 세이브만 씁니다.
+const MODES = { COLLECTION: 'collection' };
 
 // -------------------------------
 // 아이템 목록
@@ -102,7 +91,7 @@ const TREASURES = [
 const TREASURE_BY_KEY = new Map(TREASURES.map(t => [t.key, t]));
 
 // -------------------------------
-// 수집모드 전용: 아이템 숙련도(★) / 수집가 등급
+// : 아이템 숙련도(★) / 수집가 등급
 // -------------------------------
 // 같은 아이템을 이 개수만큼 모을 때마다 별이 하나씩 붙습니다. (도감 카드에 표시용)
 // 전설/신화 아이템은 별이 붙을 때마다 해당 아이템의 패시브 골드 수입도 함께 늘어나서,
@@ -157,12 +146,9 @@ const SEASON_RULES = [
   { key: 'clockwork', emoji: '⏳', name: '태엽의 날', type: 'autoOpenDiscount', value: 40 },
 ];
 
-// 기록모드 구간 기록(스플릿): 환생 목표 골드의 10%, 20%, … 90%에 처음 닿은 시각을 남기고
-// 시즌 최고 기록의 같은 구간과 비교해서 "빠름/느림" 페이스를 보여줍니다. (마지막 구간은 환생 시각)
-const SPLIT_STEPS = 10;
 
 // -------------------------------
-// 골드 업그레이드 (모드별로 따로, 기록모드는 환생/초기화 때 0으로 돌아갑니다)
+// 골드 업그레이드 (초월하면 0으로 돌아갑니다)
 // -------------------------------
 // 가격 = baseCost × 1.5^현재레벨 (내림)
 const UPGRADE_COST_GROWTH = 1.5;
@@ -186,7 +172,7 @@ const UPGRADES = [
   { key: 'capacity',    column: 'upgrade_capacity',     name: '창고',      emoji: '📦', baseCost: 800,  maxLevel: 20,
     hint: '게임을 꺼 둬도 이 시간까지는 골드와 상자가 계속 쌓입니다. 넘으면 더 쌓이지 않습니다.' },
   { key: 'luck',        column: 'upgrade_luck',         name: '행운',      emoji: '🍀', baseCost: 2000, maxLevel: 10 },
-  // 수집모드 전용 골드 사용처: 도감을 다 채운 뒤 쌓이는 수십억~수백억 골드를 꾸준히 쓰는 장기 강화.
+  //  골드 사용처: 도감을 다 채운 뒤 쌓이는 수십억~수백억 골드를 꾸준히 쓰는 장기 강화.
   // 레벨마다 가격이 ×1.25씩 올라서(10억 → Lv.20 약 870억 → Lv.40 약 7.5조) 사실상 끝이 없습니다.
   // 최대 레벨은 골드 계산이 정확한 범위(약 900조) 안에서 끊었습니다.
   // noSkillDiscount: 신화 스킬 '장인의 손'(다음 강화 1회 할인·무료)은 적용하지 않음 (수천억~수천조G가 공짜가 되지 않게)
@@ -204,36 +190,13 @@ const RESEARCH_INCOME_PERCENT_PER_LEVEL = 5; // 수집가의 연구: 레벨당 �
 const AUTO_OPEN_MIN_COST_PER_HOUR = 3000;
 const AUTO_OPEN_COST_INCOME_MINUTES = 10;
 
-// 자동 합성: 한 번 사면 켜고 끌 수 있습니다. (기록모드는 환생/초기화 때 다시 잠깁니다)
+// 자동 합성: 한 번 사면 켜고 끌 수 있습니다. (초월하면 다시 잠깁니다)
 const AUTO_CRAFT = {
   key: 'autoCraft', unlockedColumn: 'auto_craft_unlocked', enabledColumn: 'auto_craft_enabled',
   name: '자동 합성', emoji: '⚙️', cost: 10000, desc: '같은 아이템 3개가 모이면 자동 합성',
 };
 // 자동 개봉이 한 번에 처리하는 최대 상자 수 (서버 부하 방지)
 const MAX_AUTO_OPEN_PER_SYNC = 20000;
-
-// -------------------------------
-// 환생 포인트 상점 (기록모드 전용)
-// -------------------------------
-// 환생할 때 이번 판에 번 골드 5만 G당 1포인트를 받고, 상점에서 영구 특성을 삽니다.
-// 특성은 환생해도 사라지지 않습니다.
-const PRESTIGE_GOLD_PER_POINT = 50000;
-const PRESTIGE_PERKS = [
-  { key: 'income',      emoji: '💰', name: '영구 수입',       cost: 1, maxLevel: 100, desc: '전체 수입 +5%' },
-  { key: 'startGold',   emoji: '🪙', name: '시작 자금',       cost: 1, maxLevel: 10,  desc: '새 판 시작 골드 +5,000G' },
-  { key: 'storage',     emoji: '📦', name: '넓은 창고',       cost: 2, maxLevel: 4,   desc: '보관 시간 +2시간' },
-  { key: 'luck',        emoji: '🍀', name: '타고난 행운',     cost: 2, maxLevel: 5,   desc: '희귀 이상 등장률 +5%' },
-  { key: 'startAuto',   emoji: '⏳', name: '자동 개봉 비축',  cost: 2, maxLevel: 3,   desc: '새 판 시작 시 자동 개봉 2시간' },
-  { key: 'chargeSpeed', emoji: '⚡', name: '빠른 손',         cost: 3, maxLevel: 3,   desc: '상자 생성 간격 -1초' },
-  { key: 'autoCraft',   emoji: '⚙️', name: '타고난 장인',     cost: 3, maxLevel: 1,   desc: '새 판을 자동 합성 해금 상태로 시작' },
-];
-// 같은 특성은 레벨이 오를수록 비싸집니다: 다음 레벨 비용 = 기본 비용 × (현재 레벨 + 1)
-// 시즌이 끝날 때 남은 환생 포인트는 수집모드 신화 조각으로 바뀝니다 (1포인트 = 2조각)
-const PRESTIGE_LEFTOVER_SHARDS_PER_POINT = 2;
-const PERK_INCOME_PERCENT = 5;
-const PERK_START_GOLD = 5000;
-const PERK_STORAGE_MS = 2 * HOUR_MS;
-const PERK_START_AUTO_OPEN_MS = 2 * HOUR_MS;
 
 // -------------------------------
 // 황금 상자 (접속해 있을 때만 가끔 나타나는 보너스)
@@ -255,13 +218,12 @@ const INCOME_BOOST_MS = 10 * 60 * 1000;
 const INCOME_BOOST_MULTIPLIER = 2;
 
 // -------------------------------
-// 업적 (모드별로 따로, 환생해도 사라지지 않습니다)
+// 업적
 // -------------------------------
 // stat: 어떤 기록으로 진행도를 잴지
 //   boxes(연 상자 수) · crafts(합성 횟수) · legendary/mythic(획득 수) · golden(황금 상자)
-//   bestIncome(최고 분당 수입) · rebirths(환생 횟수)
-// reward: { gold } 또는 { points }(환생 포인트, 기록모드 전용 업적에만)
-// 업적은 수집모드 전용입니다(기록모드는 매주 같은 출발선에서 겨루므로 보상을 주지 않습니다).
+//   bestIncome(최고 분당 수입)
+// reward: { gold } 또는 { mythicChoice }(신화 선택 상자)
 // 각 계열의 마지막 단계(큰 업적)는 골드 대신 신화 선택 상자(mythicChoice)를 줍니다.
 const ACHIEVEMENTS = [
   { key: 'boxes_1',     stat: 'boxes',      goal: 100,     emoji: '📦', name: '첫 발걸음',     reward: { gold: 2000 } },
@@ -288,7 +250,7 @@ const AWAY_SUMMARY_MIN_MS = 5 * 60 * 1000;
 
 const NON_MYTHIC_TREASURES = TREASURES.filter(t => t.rarity !== 'mythic');
 
-// 수집가 칭호: 수집모드 신화 도감(100종)에 모은 신화 수로 정합니다. 랭킹에서 닉네임 옆에 보입니다.
+// 수집가 칭호: 신화 도감(100종)에 모은 신화 수로 정합니다. 랭킹에서 닉네임 옆에 보입니다.
 const COLLECTOR_RANKS = [
   { key: 'novice',  name: '초보 수집가',   emoji: '🌱', minObtained: 0 },
   { key: 'bronze',  name: '브론즈 수집가', emoji: '🥉', minObtained: 10 },
@@ -304,7 +266,6 @@ module.exports = {
   TAP_MAX_PER_SEC,
   TAP_BURST,
   TAP_MAX_PER_REQUEST,
-  PRESTIGE_LEFTOVER_SHARDS_PER_POINT,
   BOX_PRICE_REF_INCOME,
   BOX_PRICE_EXPONENT,
   CHARGE_INTERVAL_MS,
@@ -314,9 +275,6 @@ module.exports = {
   RARITY_ORDER,
   CRAFTABLE_RARITIES,
   CRAFT_COST,
-  REBIRTH_GOLD_REQUIRED,
-  SEASON_GOLD_REQUIRED,
-  SEASON_RESET_PRESTIGE,
   GOLD_PER_BOX_PURCHASE,
   BOX_PRICE_INCOME_MINUTES,
   MAX_GOLD_BOX_PURCHASE,
@@ -324,14 +282,11 @@ module.exports = {
   EFFECT_TYPE_CAPS,
   MIN_ITEM_CHARGE_INTERVAL_MS,
   SEASON_RULES,
-  SPLIT_STEPS,
   NON_MYTHIC_TREASURES,
   INITIAL_GOLD,
   RESET_GOLD,
   MYTHIC_PITY_LIMIT,
   MODES,
-  VALID_MODES,
-  DEFAULT_MODE,
   TREASURES,
   TREASURE_BY_KEY,
   MASTERY_THRESHOLDS,
@@ -351,12 +306,6 @@ module.exports = {
   AUTO_OPEN_COST_INCOME_MINUTES,
   AUTO_CRAFT,
   MAX_AUTO_OPEN_PER_SYNC,
-  PRESTIGE_GOLD_PER_POINT,
-  PRESTIGE_PERKS,
-  PERK_INCOME_PERCENT,
-  PERK_START_GOLD,
-  PERK_STORAGE_MS,
-  PERK_START_AUTO_OPEN_MS,
   AWAY_SUMMARY_MIN_MS,
   GOLDEN_BOX_MIN_GAP_MS,
   GOLDEN_BOX_MAX_GAP_MS,

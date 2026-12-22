@@ -26,9 +26,6 @@ const {
   STORAGE_MS_PER_LEVEL,
   AUTO_OPEN_MIN_COST_PER_HOUR,
   AUTO_OPEN_COST_INCOME_MINUTES,
-  PRESTIGE_GOLD_PER_POINT,
-  PERK_INCOME_PERCENT,
-  PERK_STORAGE_MS,
   ITEM_EFFECTS,
   GOLD_PER_BOX_PURCHASE,
   BOX_PRICE_REF_INCOME,
@@ -54,7 +51,7 @@ function pickWeighted(pool) {
   return pool[0].treasure;
 }
 
-// 시즌 신화 묶음(rotation)별 신화 목록
+// 오늘의 신화 묶음(rotation)별 신화 목록
 const MYTHICS_BY_ROTATION = MYTHICS.reduce((acc, m) => {
   (acc[m.rotation] = acc[m.rotation] || []).push(m);
   return acc;
@@ -68,7 +65,7 @@ function getSeasonDexItems(rotation) {
   return [...NON_MYTHIC_TREASURES, ...getRotationMythics(rotation)];
 }
 
-// (시즌 신화 묶음, 행운 보너스%)별 뽑기 풀. 상자에서는 일반~전설 + 이번 시즌 신화 10종만 나옵니다.
+// (오늘의 신화 묶음, 행운 보너스%)별 뽑기 풀. 상자에서는 일반~전설 + 오늘의 신화 10종만 나옵니다.
 // 행운은 희귀 이상 아이템의 weight를 그만큼 키웁니다. (조합별로 한 번만 계산)
 const poolCache = new Map();
 // mythicX: 신화 확률 배율 (주간 이벤트 "신화 사냥" = 2)
@@ -95,8 +92,8 @@ function pickRandomFromRarity(rarity) {
   return pickWeighted(POOL_BY_RARITY[rarity]);
 }
 
-// 천장 보상: 이번 시즌 신화 중 아직 가져본 적 없는 것(신화 도감·지금 가방 기준)을 우선으로,
-// 모두 가져봤다면 이번 시즌 신화 전체에서 뽑습니다.
+// 천장 보상: 오늘의 신화 중 아직 가져본 적 없는 것(신화 도감·지금 가방 기준)을 우선으로,
+// 모두 가져봤다면 오늘의 신화 전체에서 뽑습니다.
 function pickPityMythic(rotation, have) {
   const pool = getRotationMythics(rotation).map(t => ({ treasure: t, weight: t.weight }));
   const missing = pool.filter(e => !have.has(e.treasure.key));
@@ -104,7 +101,7 @@ function pickPityMythic(rotation, have) {
 }
 
 // 상자 뽑기에 필요한 조건 묶음
-// { luckPercent, pityLimit, rotation(이번 시즌 신화 묶음), have(가져본 적 있는 신화 key Set) }
+// { luckPercent, pityLimit, rotation(오늘의 신화 묶음), have(가져본 적 있는 신화 key Set) }
 function makeRollContext({ luckPercent = 0, pityLimit = MYTHIC_PITY_LIMIT, rotation = 0, have = new Set(), mythicX = 1 } = {}) {
   return { luckPercent, pityLimit, rotation, have, mythicX };
 }
@@ -215,7 +212,7 @@ function getItemStars(count) {
   return stars;
 }
 
-// 수집모드 신화 도감 수에 따른 수집가 칭호 (+ 다음 칭호까지 남은 개수)
+// 신화 도감 수에 따른 수집가 칭호 (+ 다음 칭호까지 남은 개수)
 function getCollectorRank(obtainedCount) {
   let currentIndex = 0;
   COLLECTOR_RANKS.forEach((rank, i) => {
@@ -237,7 +234,7 @@ function getCollectorRank(obtainedCount) {
 }
 
 // -------------------------------
-// 업그레이드 / 환생 포인트
+// 업그레이드
 // -------------------------------
 // discountPercent: 신화 효과(강화 비용 -%)
 function getUpgradeCost(upgrade, level, discountPercent = 0) {
@@ -245,23 +242,12 @@ function getUpgradeCost(upgrade, level, discountPercent = 0) {
   return Math.max(1, Math.floor(base * (100 - discountPercent) / 100));
 }
 
-// 환생 상점 특성 레벨 (prestige_perks JSONB 컬럼, 없으면 0)
-function getPerkLevel(claim, key) {
-  const perks = claim.prestige_perks || {};
-  return Number(perks[key]) || 0;
-}
-
-// 환생 특성 다음 레벨 비용: 레벨이 오를수록 비싸짐 (기본 비용 × (현재 레벨 + 1))
-function getPerkCost(perk, level) {
-  return perk.cost * (level + 1);
-}
-
 function getChargeIntervalMs(speedLevel) {
   return Math.max(MIN_CHARGE_INTERVAL_MS, CHARGE_INTERVAL_MS - speedLevel * CHARGE_SPEED_MS_PER_LEVEL);
 }
 
-function getStorageMs(capacityLevel, storagePerkLevel = 0) {
-  return BASE_STORAGE_MS + capacityLevel * STORAGE_MS_PER_LEVEL + storagePerkLevel * PERK_STORAGE_MS;
+function getStorageMs(capacityLevel) {
+  return BASE_STORAGE_MS + capacityLevel * STORAGE_MS_PER_LEVEL;
 }
 
 // 시간을 "4시간", "1시간 30분"처럼 표시합니다.
@@ -273,7 +259,7 @@ function formatHours(ms) {
   return minutes === 0 ? `${hours}시간` : `${hours}시간 ${minutes}분`;
 }
 
-// 업그레이드 레벨에 따른 효과를 화면에 보여줄 문구로 만듭니다. (환생 특성 보너스는 제외한 업그레이드 자체 효과)
+// 업그레이드 레벨에 따른 효과를 화면에 보여줄 문구로 만듭니다.
 function describeUpgradeEffect(key, level) {
   switch (key) {
     case 'income':      return `수입 +${level * INCOME_BONUS_PERCENT_PER_LEVEL}%`;
@@ -303,7 +289,7 @@ function getAwakenedEffectValue(key, count, awaken) {
 }
 
 // 보유 아이템의 고유 효과 합계 (효과 종류별로 더하고, 종류별 최대치까지)
-// awaken: 수집모드 신화 각성 { key: ★ } (기록모드는 없음)
+// awaken: 신화 각성 { key: ★ }
 // { luck, golden, boxDiscount, pity, storageMinutes, incomePercent, upgradeDiscount, autoOpenDiscount, chargeSpeed }
 function getItemEffects(owned = {}, awaken = {}) {
   const effects = Object.fromEntries(Object.keys(EFFECT_TYPE_CAPS).map(type => [type, 0]));
@@ -345,27 +331,27 @@ function getDailyRule(day) {
   return SEASON_RULES[(((day + 2) % n) + n) % n];
 }
 
-// box_claims 한 줄(claim)과 보유 아이템(owned)에서 업그레이드·환생 특성·아이템 효과·오늘의 규칙이 반영된 능력치를 계산합니다.
+// box_claims 한 줄(claim)과 보유 아이템(owned)에서 업그레이드·아이템 효과·오늘의 규칙이 반영된 능력치를 계산합니다.
 // claim.season_rule: 오늘의 규칙 (DB 컬럼이 아니라 정산할 때 store.settle 이 넣어줍니다)
 function getClaimStats(claim, owned = {}) {
   const effects = getItemEffects(owned, claim.mythic_awaken);
   // 오늘의 규칙은 아이템 효과 최대치와 별개로 더해집니다.
   const rule = claim.season_rule;
   if (rule) effects[rule.type] += rule.value;
-  // 수집모드 세트 효과·각성 보너스 (game/collection.js)
+  // 세트 효과·각성 보너스 (game/collection.js)
   for (const [type, value] of Object.entries(claim.collection_bonus || {})) effects[type] = (effects[type] || 0) + value;
   // 신화 스킬의 시간제 효과 (행운의 손길 · 떨이)
   const buffs = activeSkillBuffs(claim.skill_buffs || {});
   effects.luck += buffs.luck;
   effects.boxDiscount = Math.min(80, effects.boxDiscount + buffs.boxDiscount);
-  const baseChargeMs = getChargeIntervalMs(claim.upgrade_charge_speed + getPerkLevel(claim, 'chargeSpeed'));
+  const baseChargeMs = getChargeIntervalMs(claim.upgrade_charge_speed);
   return {
     chargeIntervalMs: effects.chargeSpeed > 0
       ? Math.max(MIN_ITEM_CHARGE_INTERVAL_MS, Math.round(baseChargeMs * (100 - effects.chargeSpeed) / 100))
       : baseChargeMs,
     maxCharges: MAX_BOX_CHARGES + (Number(claim.milestone_max_charges) || 0),
-    storageMs: getStorageMs(claim.upgrade_capacity, getPerkLevel(claim, 'storage')) + effects.storageMinutes * 60000,
-    luckPercent: (claim.upgrade_luck + getPerkLevel(claim, 'luck')) * LUCK_PERCENT_PER_LEVEL + effects.luck,
+    storageMs: getStorageMs(claim.upgrade_capacity) + effects.storageMinutes * 60000,
+    luckPercent: claim.upgrade_luck * LUCK_PERCENT_PER_LEVEL + effects.luck,
     // 신화를 아직 한 번도 못 얻었으면 첫 신화 천장(150)
     pityLimit: (Number((claim.lifetime_stats || {}).mythic) || 0) === 0
       ? FIRST_MYTHIC_PITY_LIMIT
@@ -380,10 +366,9 @@ function getClaimStats(claim, owned = {}) {
     autoOpenDiscountPercent: effects.autoOpenDiscount,
     effects,
     // 수입 배율은 퍼센트 정수 두 개로 들고 다닙니다 (부동소수점 오차 방지)
-    // 수입 증가 강화 + 수집가의 연구(수집모드)
+    // 수입 증가 강화 + 수집가의 연구
     upgradeIncomePercent: 100 + claim.upgrade_income * INCOME_BONUS_PERCENT_PER_LEVEL
       + (Number(claim.upgrade_research) || 0) * RESEARCH_INCOME_PERCENT_PER_LEVEL,
-    prestigeIncomePercent: 100 + getPerkLevel(claim, 'income') * PERK_INCOME_PERCENT,
   };
 }
 
@@ -397,7 +382,7 @@ function getBoxPrice(perMinuteIncome, discountPercent = 0) {
 }
 
 // 상자 1개를 열면 분당 수입이 평균 얼마나 오르는지 (행운 반영, ★·배율 제외)
-// 시즌 신화는 묶음마다 개수·확률이 같아서 어느 묶음으로 계산해도 같습니다.
+// 오늘의 신화는 묶음마다 개수·확률이 같아서 어느 묶음으로 계산해도 같습니다.
 function expectedIncomePerBox(luckPercent = 0) {
   const pool = getBoxPool(luckPercent, 0);
   const totalWeight = pool.reduce((sum, e) => sum + e.weight, 0);
@@ -435,11 +420,6 @@ function getAutoOpenCostPerHour(perMinuteIncome, discountPercent = 0) {
   return Math.max(1, Math.floor(base * (100 - discountPercent) / 100));
 }
 
-// 이번 판에 번 골드로 환생하면 받을 포인트
-function getPrestigePointsForRun(runGoldEarned) {
-  return Math.floor(Number(runGoldEarned) / PRESTIGE_GOLD_PER_POINT);
-}
-
 module.exports = {
   pickRandomFromRarity,
   makeRollContext,
@@ -460,7 +440,6 @@ module.exports = {
   getUpgradeCost,
   describeUpgradeEffect,
   getClaimStats,
-  getPerkCost,
   getItemEffects,
   getAwakenedEffectValue,
   awakenMultiplier,
@@ -469,11 +448,9 @@ module.exports = {
   getBoxPurchaseCost,
   getMaxAffordableBoxes,
   expectedIncomePerBox,
-  getPerkLevel,
   getStorageMs,
   getAutoOpenCostPerHour,
   formatHours,
-  getPrestigePointsForRun,
   HOUR_MS,
   UPGRADE_KEYS: UPGRADES.map(u => u.key),
 };

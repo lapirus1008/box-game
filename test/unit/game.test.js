@@ -108,14 +108,16 @@ test('가격: 업그레이드 비용은 레벨마다 오르고, 할인하면 내
   }
 });
 
-test('출석: 모드마다 따로 기록 (예전 계정 단위 기록은 두 모드 모두로 읽음)', () => {
+test('출석: 예전 형식(계정 하나 · 모드마다 따로)도 읽고, 이어서 기록함', () => {
   const old = { lastDay: 50, streak: 3, total: 3 };
-  assert.deepEqual(attendance.modeRecord(old, 'record'), old);
-  assert.deepEqual(attendance.modeRecord(old, 'collection'), old);
-  const after = attendance.withModeRecord(old, 'record', attendance.nextRecord(old, 51));
-  assert.equal(attendance.modeRecord(after, 'record').streak, 4);
-  assert.equal(attendance.modeRecord(after, 'collection').streak, 3, '수집모드는 그대로');
-  assert.equal(attendance.attendanceState(attendance.modeRecord(after, 'collection'), 51).claimedToday, false);
+  assert.deepEqual(attendance.readRecord(old), old);
+  const both = { record: { lastDay: 51, streak: 9, total: 9 }, collection: old };
+  assert.deepEqual(attendance.readRecord(both), old);
+  assert.deepEqual(attendance.readRecord({ record: old }), {});
+  assert.deepEqual(attendance.readRecord(null), {});
+  const after = attendance.writeRecord(both, attendance.nextRecord(old, 51));
+  assert.equal(attendance.readRecord(after).streak, 4);
+  assert.deepEqual(after.record, both.record, '예전 기록모드 칸은 그대로');
 });
 
 test('욕설 검사: 띄어쓰기·기호를 넣어도 걸리고, 멀쩡한 말은 안 걸림', () => {

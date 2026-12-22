@@ -44,13 +44,10 @@ const APP_VERSION = (document.currentScript && new URL(document.currentScript.sr
 
 const DEFAULT_CHARGE_INTERVAL_MS = 15 * 1000; // 서버에서 실제 값(업그레이드 반영)을 받기 전까지 쓰는 기본값
 const MAX_BOX_CHARGES = 100;
-let REBIRTH_GOLD_REQUIRED = 300000; // 서버 상태 응답(rebirthGoldRequired)으로 갱신됩니다
 const CRAFT_COST = 3;
-const RANK_PAGE_SIZE = 10;
 
 let authToken = localStorage.getItem('boxGameToken');
 let currentUser = null;
-let currentMode = 'record'; // 'record' | 'collection'
 let statusInterval = null;
 let resyncInterval = null;
 let isOpening = false;
@@ -72,11 +69,8 @@ let cachedBoostUntil = null;      // 수입 2배가 끝나는 시각
 let cachedBoostMultiplier = 2;
 let goldenBoxAppearAt = null;     // 황금 상자가 나타나는 시각
 let goldenBoxExpireAt = null;     // 황금 상자가 사라지는 시각
-let cachedRunStartedAt = null;
-let cachedRebirthCount = 0;
 let serverTimeOffset = 0;
 let currentRankPage = 1;
-let currentRankSeason = null; // null이면 현재 시즌
 let cachedPityReduction = 0;
 
 const authScreen = document.getElementById('authScreen');
@@ -192,7 +186,7 @@ function renderCollectorRank(rank){
     ? `다음 칭호 ${rank.next.emoji} ${rank.next.name}까지 ${rank.next.remaining}종`
     : '최고 칭호 달성!';
 
-  // 수집모드에서는 맨 위 도감 카드에 칭호를 보여주므로 닉네임 아래 칩은 쓰지 않습니다.
+  // 맨 위 도감 카드에 칭호를 보여주므로 닉네임 아래 칩은 쓰지 않습니다.
   main.classList.add('hidden');
   document.getElementById('heroRankText').textContent = rank.next
     ? `${title} · ${rank.next.emoji} ${rank.next.name}까지 ${rank.next.remaining}종`
@@ -571,75 +565,6 @@ function resetAuthForms(){
   clearAuthError();
 }
 
-// 현재 모드에 맞춰 화면 전체를 갱신 (배지, 색상, 기록모드 전용 요소 표시 여부, 문구)
-function applyModeUI(mode){
-  if (currentMode !== mode) { shownGold = null; goldTween = null; } // 모드를 바꾸면 골드가 달라져도 "+G"를 띄우지 않음
-  currentMode = mode;
-  const isRecord = mode === 'record';
-  document.body.classList.toggle('mode-collection', !isRecord);
-
-  document.getElementById('modeBadge').textContent = isRecord ? '🏁 기록모드' : '📖 수집모드';
-  document.getElementById('switchModeBtn').textContent = isRecord ? '📖 수집모드도 해보기' : '🏁 기록모드도 해보기';
-
-  document.getElementById('collectionModeSubtext').textContent = isRecord
-    ? '가방은 환생 시 초기화'
-    : '도감은 영구 보존';
-  // 기록모드에는 도감·업적이 없으므로, 모드를 바꾸면 가방 탭으로 돌아갑니다.
-  if (isRecord) showCollectionTab('run');
-  if (isRecord && typeof currentTab !== 'undefined' && currentTab === 'dex') goTab('bag');
-  // 업적도 수집모드 전용이에요.
-
-  document.getElementById('modeTabRun').textContent = '🎒 가방';
-  document.getElementById('runModeHint').textContent = '같은 아이템 3개 → 한 등급 위로 합성 · 🔓 잠그면 재료에서 제외';
-}
-
-async function switchMode(targetMode){
-  const btn = document.getElementById('switchModeBtn');
-  btn.disabled = true;
-  try {
-    const res = await authFetch('/api/box/mode', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: targetMode }),
-    });
-    const data = await res.json();
-    if (!res.ok) { showToast(data.message, true); return; }
-
-    applyModeUI(data.mode);
-    resetGameResultUI();
-    document.getElementById('craftResult').style.display = 'none';
-
-    // 화면에 남아있던 이전 모드의 잔상(수입, 환생 진행도 등)을 지우고 새로 불러옴
-    cachedIncome = null;
-    await refreshStatus();
-    if (!collectionScreen.classList.contains('hidden')) await loadCollection(true);
-  } catch (err) {
-    showToast('모드를 전환하지 못했습니다.', true);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-// 모드 선택 창: 두 모드를 나란히 보여주고 고르게 합니다. (모드 칩 · 아래 전환 버튼 · 처음 들어올 때)
-const modePickerOverlay = document.getElementById('modePickerOverlay');
-function openModePicker(){
-  document.querySelectorAll('[data-pick-mode]').forEach(btn => {
-    const isCurrent = btn.dataset.pickMode === currentMode;
-    btn.classList.toggle('current', isCurrent);
-    btn.querySelector('.mode-option-cta').textContent = isCurrent ? '✔ 지금 하는 중' : '이 모드로 하기 →';
-  });
-  modePickerOverlay.classList.add('show');
-}
-document.querySelectorAll('[data-pick-mode]').forEach(btn => btn.addEventListener('click', async () => {
-  modePickerOverlay.classList.remove('show');
-  if (btn.dataset.pickMode !== currentMode) await switchMode(btn.dataset.pickMode);
-}));
-document.getElementById('modePickerCloseBtn').addEventListener('click', () => {
-  modePickerOverlay.classList.remove('show');
-});
-document.getElementById('switchModeBtn').addEventListener('click', openModePicker);
-document.getElementById('modeBadge').addEventListener('click', openModePicker);
-
 // -------------------------------
 // 아래 고정 탭 바: 홈 · 가방(도감 포함) · 강화 · 광장
 // 랭킹 · 방명록은 홈의 바로가기 줄에서 엽니다 (탭이 많아 2026-12-07 줄임)
@@ -735,7 +660,7 @@ function enterGameNow(){
 
   // /me 응답에 담겨온 현재 모드로 즉시 UI를 맞춰서, 첫 상태 조회가 끝나기 전에도
   // 깜빡임 없이 올바른 모드로 보이게 합니다.
-  applyModeUI(currentUser.active_mode || 'record');
+  document.body.classList.add('mode-collection'); // 게임 안 색 (style.css)
 
   refreshStatus();
   showTapCoachIfNew();
@@ -831,14 +756,12 @@ async function refreshStatus(){
 
   try {
     syncServerTime(data.serverTime);
-    if (data.mode && data.mode !== currentMode) applyModeUI(data.mode);
     lastStatus = data;
     applyIncome(data.income);
     setGold(data.totalTreasure, data.income && data.income.lastCollectedAt);
     if (data.chargeIntervalMs) cachedChargeIntervalMs = data.chargeIntervalMs;
     if (data.boxPrice) cachedBoxPrice = data.boxPrice;
     if (data.boxPricing) cachedBoxPricing = data.boxPricing;
-    if (data.rebirthGoldRequired) applyRebirthGoal(data.rebirthGoldRequired);
     renderItemEffects(data.itemEffects);
     applyAutoOpen(data.autoOpen);
     // 두드리기 응답을 기다리는 중이면 충전 수는 그 응답으로 맞춥니다 (서로 덮어써서 숫자가 튀지 않게)
@@ -858,10 +781,8 @@ async function refreshStatus(){
       if (data.dailyGrant.shards) parts.push(`💎 +${data.dailyGrant.shards}`);
       if (parts.length) showToast(`📖 도감 보상 · ${parts.join(' · ')}`);
     }
-    applySeason(data.season, data.seasonChange, data.codex);
-    renderPace(data.pace, data.seasonBest);
+    applyDaily(data.daily, data.codex);
     applySealed(data.sealed);
-    renderPrestigeHint(data.prestige);
     applyGoldenBox(data.goldenBox);
     renderAchievementBadge((data.claimableAchievements || 0) + (data.collection ? data.collection.missions.claimable : 0));
     renderHomeMissions();
@@ -879,14 +800,6 @@ async function refreshStatus(){
       }, 600);
     }
     if (!upgradeScreen.classList.contains('hidden')) renderUpgradeScreen();
-    if (data.runStartedAt) cachedRunStartedAt = new Date(data.runStartedAt);
-    if (typeof data.rebirthCount === 'number') {
-      cachedRebirthCount = data.rebirthCount;
-      document.getElementById('rebirthCount').textContent = cachedRebirthCount;
-      // 가방의 환생 칸은 첫 환생 뒤에 (그 전엔 홈의 레이스 카드로 충분)
-      document.getElementById('rebirthBox').classList.toggle('not-yet', cachedRebirthCount === 0);
-    }
-
     renderTick();
   } catch (err) {
     // 받은 값을 화면에 그리다 오류가 난 경우: 원인을 짧게 보여줘서 제보받을 수 있게 합니다.
@@ -985,24 +898,6 @@ document.getElementById('awayCloseBtn').addEventListener('click', () => {
   pendingAwayAutoOpened = null;
 });
 
-// 환생 조건(골드)을 서버 값으로 맞추고 버튼 문구도 갱신
-function applyRebirthGoal(goal){
-  REBIRTH_GOLD_REQUIRED = goal;
-  const text = `${formatGold(goal)}G`;
-  document.getElementById('mainRebirthBtn').textContent = `✨ 환생하기! (${text})`;
-  document.getElementById('rebirthBtn').textContent = `✨ 환생하기 (${text})`;
-}
-
-// 환생 목표 칸 아래: 환생 포인트 안내 (기록모드 전용)
-function renderPrestigeHint(prestige){
-  const el = document.getElementById('prestigeHint');
-  if (!prestige || !prestige.enabled) { el.textContent = ''; return; }
-  const mythicText = prestige.mythicBonus > 0 ? ` (신화 ${prestige.mythicBonus}종 +${prestige.mythicBonus}P 포함)` : ' · 신화 1종마다 +1P';
-  el.textContent = prestige.pointsOnRebirth > 0
-    ? `✨ 지금 환생하면 특성 포인트 +${prestige.pointsOnRebirth}P${mythicText}`
-    : `✨ ${formatGold(prestige.nextPointAt - prestige.runGoldEarned)}G 더 벌면 특성 포인트 +1P${mythicText}`;
-}
-
 // 0.2초마다 호출: 네트워크 없이 로컬 계산만으로 화면을 그림
 function renderTick(){
   const statusText = document.getElementById('statusText');
@@ -1031,13 +926,6 @@ function renderTick(){
     nextChargeText.textContent = `${secondsLeft}초 뒤 상자 1개가 저절로 쌓입니다`;
   }
 
-  // 플레이타임 (기록모드 레이스 카드의 큰 타이머도 같은 값)
-  if (cachedRunStartedAt) {
-    const playSeconds = Math.floor((adjustedNow() - cachedRunStartedAt) / 1000);
-    document.getElementById('heroRunTimer').textContent = `⏱ ${formatDuration(Math.max(0, playSeconds))}`;
-    document.getElementById('playtimeDisplay').textContent = formatDuration(Math.max(0, playSeconds));
-  }
-
   // 골드는 실시간으로 쌓입니다 (받기 버튼 없이 자동 정산)
   renderGold();
   const boostLeft = boostRemainingMs();
@@ -1049,7 +937,6 @@ function renderTick(){
     const parts = [`기본 ${formatGold(cachedIncome.baseIncome)}`, `아이템 ${formatGold(cachedIncome.itemIncome)}`];
     const bonuses = [];
     if (cachedIncome.upgradeBonusPercent > 0) bonuses.push(`강화 +${cachedIncome.upgradeBonusPercent}%`);
-    if (cachedIncome.prestigeBonusPercent > 0) bonuses.push(`환생 +${cachedIncome.prestigeBonusPercent}%`);
     if (cachedIncome.mythicBonusPercent > 0) bonuses.push(`신화 +${cachedIncome.mythicBonusPercent}%`);
     breakdownText = `${parts.join(' + ')}${bonuses.length ? ` · ${bonuses.join(' · ')}` : ''}`;
   }
@@ -1059,32 +946,13 @@ function renderTick(){
     : `분당 +${formatGold(cachedPerMinuteIncome)}G`;
   document.querySelectorAll('[data-income="rate"]').forEach(el => { el.textContent = breakdownText; });
 
-  // 환생 목표 진행바
-  const goldNow = liveGold();
-  const pct = Math.min(100, (goldNow / REBIRTH_GOLD_REQUIRED) * 100);
-  document.getElementById('rebirthGoalText').textContent = `${formatGold(goldNow)} / ${formatGold(REBIRTH_GOLD_REQUIRED)}G`;
-  document.getElementById('rebirthGoalBar').style.width = `${pct}%`;
-
-  const goalBox = document.getElementById('rebirthGoalBox');
-  const goalReady = goldNow >= REBIRTH_GOLD_REQUIRED;
-  goalBox.classList.toggle('ready', goalReady);
-  const mainRebirthBtn = document.getElementById('mainRebirthBtn');
-  mainRebirthBtn.disabled = !goalReady;
-  mainRebirthBtn.classList.toggle('hidden', !goalReady); // 환생 가능할 때만 버튼 노출
-
-  const rebirthProgressText = document.getElementById('rebirthProgressText');
-  rebirthProgressText.textContent = `${formatGold(goldNow)} / ${formatGold(REBIRTH_GOLD_REQUIRED)}G`;
-  const rebirthBtn = document.getElementById('rebirthBtn');
-  rebirthBtn.disabled = !goalReady;
-  rebirthBtn.classList.toggle('hidden', !goalReady);
-
   clampBuyBoxQty();
   if (!upgradeScreen.classList.contains('hidden')) {
     updateUpgradeAffordability();
     renderAutoOpenTimer();
   }
   renderGoldenBox();
-  renderSeasonCountdown();
+  renderDayCountdown();
   renderSkillTimers();
 }
 
@@ -1581,9 +1449,9 @@ document.getElementById('chest').addEventListener('keydown', (e) => { if (e.key 
 document.getElementById('openAllBtn').addEventListener('click', openAllCharges);
 
 // -------------------------------
-// 홈 바로가기 (출석 · 오늘의 신화 · 상자 구매 · 미션) 와 기록 레이스 설명 창
+// 홈 바로가기 (출석 · 오늘의 신화 · 상자 구매 · 미션)
 // -------------------------------
-const HOME_SHEETS = { mythicInfoOverlay: 'mythicInfoCloseBtn', buyBoxOverlay: 'buyBoxCloseBtn', missionOverlay: 'missionCloseBtn', raceInfoOverlay: 'raceInfoCloseBtn' };
+const HOME_SHEETS = { mythicInfoOverlay: 'mythicInfoCloseBtn', buyBoxOverlay: 'buyBoxCloseBtn', missionOverlay: 'missionCloseBtn' };
 for (const [overlayId, closeId] of Object.entries(HOME_SHEETS)) {
   document.getElementById(closeId).addEventListener('click', () => {
     document.getElementById(overlayId).classList.remove('show');
@@ -1599,7 +1467,6 @@ document.getElementById('qMissionBtn').addEventListener('click', () => {
   renderAchievements();
   document.getElementById('missionOverlay').classList.add('show');
 });
-document.getElementById('raceInfoBtn').addEventListener('click', () => document.getElementById('raceInfoOverlay').classList.add('show'));
 // 화면으로 돌아오면 바로 동기화 (자리 비운 동안 자동 개봉된 것 보여주기)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && document.body.classList.contains('in-game')) refreshStatus();
@@ -1646,64 +1513,6 @@ function markFirstOpen(){
 }
 
 // -------------------------------
-// 환생 / 초심으로 돌아가기
-// -------------------------------
-async function performRebirth(btnEl){
-  btnEl.disabled = true;
-  try {
-    const res = await authFetch('/api/box/rebirth', { method: 'POST' });
-    const data = await res.json();
-
-    if (!res.ok) {
-      showToast(data.message, true);
-    } else {
-      const vsBest = data.previousBestMs == null
-        ? '🏁 이번 시즌 첫 기록!'
-        : data.isNewBest
-          ? `🏆 시즌 최고 기록 경신! (${formatDuration(Math.floor((data.previousBestMs - data.durationMs) / 1000))} 단축)`
-          : `최고 기록보다 ${formatDuration(Math.floor((data.durationMs - data.previousBestMs) / 1000))} 느림`;
-      const recordText = `기록: ${formatDuration(Math.floor(data.durationMs / 1000))} · ${vsBest} · 환생 포인트 +${data.prestigeGained} (보유 ${data.prestigePoints}개 → 강화의 환생 상점에서 특성 구매 시 다음 판이 더 빨라집니다)`;
-      const msg = `✨ ${data.rebirthNumber}번째 환생! ${recordText}`;
-      showToast(msg);
-      cachedRunStartedAt = new Date(data.runStartedAt);
-      cachedRebirthCount = data.rebirthNumber;
-      document.getElementById('rebirthCount').textContent = cachedRebirthCount;
-      setGold(data.totalTreasure);
-    }
-    if (!collectionScreen.classList.contains('hidden')) await loadCollection(false, false);
-    await refreshStatus();
-  } finally {
-    btnEl.disabled = false;
-  }
-}
-document.getElementById('rebirthBtn').addEventListener('click', function(){ performRebirth(this); });
-document.getElementById('mainRebirthBtn').addEventListener('click', function(){ performRebirth(this); });
-
-document.getElementById('resetRunBtn').addEventListener('click', async function(){
-  const confirmed = await askConfirm({
-    title: '🔄 초심으로 돌아가기',
-    text: '골드·아이템·강화·자동화가 모두 사라지고 2,000G부터 다시 시작합니다.\n이번 판은 기록되지 않고, 가진 환생 포인트는 그대로 남습니다.',
-    ok: '처음부터', danger: true,
-  });
-  if (!confirmed) return;
-
-  this.disabled = true;
-  try {
-    const res = await authFetch('/api/box/reset-run', { method: 'POST' });
-    const data = await res.json();
-    if (!res.ok) { showToast(data.message, true); return; }
-
-    cachedRunStartedAt = new Date(data.runStartedAt);
-    setGold(data.totalTreasure);
-    document.getElementById('resultBox').style.display = 'none';
-    renderTick();
-    await refreshStatus();
-  } finally {
-    this.disabled = false;
-  }
-});
-
-// -------------------------------
 // 도감 화면
 // -------------------------------
 document.getElementById('openCollectionBtn').addEventListener('click', async () => {
@@ -1728,14 +1537,13 @@ async function loadCollection(showLoadingText = true){
     const data = await res.json();
     if (!res.ok) return;
 
-    if (data.mode && data.mode !== currentMode) applyModeUI(data.mode);
     applyIncome(data.income);
     setGold(data.totalTreasure, data.income && data.income.lastCollectedAt);
     renderCollectorRank(data.collectorRank);
     if (data.itemEffects) renderItemEffects(data.itemEffects);
     renderTick();
 
-    // ── 도감(수집모드): 일반~전설 발견 기록 (신화 100종은 loadCodex가 위쪽에 따로 그림) ──
+    // ── 도감: 일반~전설 발견 기록 (신화 100종은 loadCodex가 위쪽에 따로 그림) ──
     collectionGrid.innerHTML = '';
     data.collection.filter(item => item.rarity !== 'mythic').forEach(item => {
       const card = document.createElement('div');
@@ -1834,7 +1642,7 @@ function showItemTip(key){
       <p class="tip-star-note">같은 아이템 10·30·100·300개마다 ★ 하나<br>★마다 이 아이템 수입 +10%</p>
       <div class="tip-lines">${lines.map(l => `<div>${l}</div>`).join('')}</div>
       ${item.effect ? `<p class="tip-sub">${item.effect.mythic
-        ? `효과는 1개분만 적용${currentMode === 'collection' ? ` · 각성 ★마다 +20% (지금 ★${item.effect.awaken})` : ''}`
+        ? `효과는 1개분만 적용 · 각성 ★마다 +20% (지금 ★${item.effect.awaken})`
         : `1개당 ${escapeHtml(item.effect.per)} · 최대 ${item.effect.maxCount}개까지 겹침`}</p>` : ''}
       <p class="tip-flavor">${escapeHtml(item.flavor || '')}</p>
       ${actions}`;
@@ -1942,7 +1750,7 @@ function renderItemEffects(effects){
   });
 })();
 
-// 가방 / 시즌 도감 / 신화 도감 탭 전환 (기본은 가방)
+// 가방 / 도감 탭 전환 (기본은 가방)
 const COLLECTION_TABS = {
   run: ['modeTabRun', 'runModeView'],
   dex: ['modeTabCollection', 'collectionModeView'],
@@ -1958,10 +1766,6 @@ function showCollectionTab(which){
 function showBagTab(){ showCollectionTab('run'); }
 
 // 가방·도감 화면 탭 전환
-document.getElementById('dexToCollectionBtn').addEventListener('click', async () => {
-  await switchMode('collection');
-  goTab('dex');
-});
 document.getElementById('modeTabRun').addEventListener('click', () => showCollectionTab('run'));
 document.getElementById('modeTabCollection').addEventListener('click', () => showCollectionTab('dex'));
 
@@ -2011,31 +1815,9 @@ async function craftItem(itemKey, btnEl){
   }
 }
 
-document.getElementById('toggleRebirthHistoryBtn').addEventListener('click', async () => {
-  const listEl = document.getElementById('rebirthHistoryList');
-  if (!listEl.classList.contains('hidden')) { listEl.classList.add('hidden'); return; }
-
-  listEl.classList.remove('hidden');
-  listEl.textContent = '불러오는 중...';
-  try {
-    const res = await authFetch('/api/box/rebirth/history');
-    const data = await res.json();
-    if (!res.ok || data.history.length === 0) {
-      listEl.textContent = '아직 환생 기록이 없습니다.';
-      return;
-    }
-    listEl.innerHTML = data.history.map(h => {
-      const date = new Date(h.completedAt).toLocaleString();
-      const seasonTag = h.season && h.season !== data.season ? ` · 시즌${h.season}` : '';
-      return `<div style="padding:4px 0; border-bottom:1px solid #22335C;">#${h.rebirthNumber} — ${formatDuration(Math.floor(h.durationMs / 1000))} (${date}${seasonTag})</div>`;
-    }).join('');
-  } catch (err) {
-    listEl.textContent = '불러오지 못했습니다.';
-  }
-});
 
 // -------------------------------
-// 강화 화면 (업그레이드 · 자동화 · 환생 포인트)
+// 강화 화면 (업그레이드 · 자동화)
 // -------------------------------
 document.getElementById('openUpgradeBtn').addEventListener('click', async () => {
   gameScreen.classList.add('hidden');
@@ -2127,38 +1909,6 @@ function renderUpgradeScreen(){
   autoList.appendChild(craftRow);
   renderAutoOpenTimer();
 
-  // 환생 상점 (기록모드 전용)
-  const prestigeBox = document.getElementById('prestigeBox');
-  const p = lastStatus.prestige;
-  prestigeBox.classList.toggle('hidden', !p || !p.enabled);
-  if (p && p.enabled) {
-    // 아직 포인트·특성이 없으면 설명과 특성 목록은 접고 한 줄만 (초반에 못 쓰는 것은 잘 안 보이게)
-    const early = p.points === 0 && p.perks.every(k => k.level === 0);
-    prestigeBox.classList.toggle('early', early);
-    document.getElementById('prestigeInfo').textContent = early ? '환생하면 포인트로 영구 특성을 살 수 있습니다' : `보유 포인트 ${p.points}개`;
-    document.getElementById('prestigeNext').textContent = p.pointsOnRebirth > 0
-      ? `지금 환생하면 +${p.pointsOnRebirth}개 · 이번 판 ${formatGold(p.runGoldEarned)}G 획득`
-      : `이번 판 ${formatGold(p.runGoldEarned)} / ${formatGold(p.nextPointAt)}G 달성 시 첫 포인트`;
-    const perkList = document.getElementById('perkList');
-    perkList.innerHTML = '';
-    p.perks.forEach(perk => {
-      const isMax = perk.level >= perk.maxLevel;
-      const row = document.createElement('div');
-      row.className = 'shop-row';
-      row.innerHTML = `
-        <div class="shop-info">
-          <div class="shop-title">${perk.emoji} ${perk.name} <span class="shop-level">Lv.${perk.level}/${perk.maxLevel}</span></div>
-          <div class="shop-desc">${perk.desc}${perk.maxLevel > 1 ? ' (레벨당)' : ''}</div>
-        </div>
-        <button class="shop-btn perk-btn" data-perk="${perk.key}" data-points="${isMax ? '' : perk.cost}" ${isMax || p.points < perk.cost ? 'disabled' : ''}>${isMax ? 'MAX' : `✨ ${perk.cost}`}</button>
-      `;
-      perkList.appendChild(row);
-    });
-    perkList.querySelectorAll('[data-perk]').forEach(btn => {
-      btn.addEventListener('click', () => postShopAction('/api/box/prestige-shop', { key: btn.dataset.perk }, btn));
-    });
-  }
-
   upgradeList.querySelectorAll('[data-upgrade]').forEach(btn => {
     btn.addEventListener('click', () => buyUpgrade(btn.dataset.upgrade, btn));
   });
@@ -2187,7 +1937,6 @@ function storagePartsText(ao){
   const p = ao.storageParts;
   if (!p) return '보관 시간';
   const parts = [`창고 ${formatHoursText(p.upgradeMs)}`];
-  if (p.perkMs > 0) parts.push(`환생 특성 ${formatHoursText(p.perkMs)}`);
   if (p.effectMs > 0) parts.push(`신화·아이템 효과 ${formatHoursText(p.effectMs)}`);
   return parts.join(' + ');
 }
@@ -2314,7 +2063,6 @@ function renderIncomeHelp(){
   rows.push([`아이템 ${items.length}종`, `+${formatGold(inc.itemIncome)}G`]);
   items.slice(0, 3).forEach(it => rows.push([`　└ ${it.name} x${formatGold(it.count)}${it.stars ? ` ★${it.stars}` : ''}`, `+${formatGold(it.incomePerMinute)}G`]));
   if (inc.upgradeBonusPercent > 0) rows.push(['🛠 수입 강화', `×${(100 + inc.upgradeBonusPercent) / 100}`]);
-  if (inc.prestigeBonusPercent > 0) rows.push(['✨ 환생 특성', `×${(100 + inc.prestigeBonusPercent) / 100}`]);
   if (inc.mythicBonusPercent > 0) rows.push(['🌟 아이템 효과·오늘의 규칙', `×${(100 + inc.mythicBonusPercent) / 100}`]);
   if (boostLeft > 0) rows.push([`⚡ 수입 2배 (${formatDuration(Math.floor(boostLeft / 1000)).slice(3)} 남음)`, `×${cachedBoostMultiplier}`]);
   const list = document.getElementById('incomeHelpList');
@@ -2444,7 +2192,7 @@ document.getElementById('homeMissionsToggle').addEventListener('click', function
   if (homeMissionsOpen) { document.getElementById('achievementResult').style.display = 'none'; renderAchievements(); }
 });
 
-const STAT_UNIT = { boxes: '개', crafts: '번', legendary: '개', mythic: '개', golden: '번', bestIncome: 'G/분', rebirths: '번' };
+const STAT_UNIT = { boxes: '개', crafts: '번', legendary: '개', mythic: '개', golden: '번', bestIncome: 'G/분' };
 
 function renderAchievements(){
   if (!lastStatus || !lastStatus.achievements) return;
@@ -2511,8 +2259,8 @@ function renderAchievements(){
 document.getElementById('openRankingBtn').addEventListener('click', async () => {
   gameScreen.classList.add('hidden');
   rankingScreen.classList.remove('hidden');
-  // 광장에서 열면 주간 사냥, 상자방에서 열면 지금 모드의 랭킹
-  setRankType(rootTab === 'lobby' ? 'hunt' : currentMode === 'collection' ? 'collection' : 'record');
+  currentRankPage = 1;
+  await loadRanking();
 });
 document.getElementById('rankPrevBtn').addEventListener('click', async () => {
   if (currentRankPage > 1) { currentRankPage--; await loadRanking(); }
@@ -2521,25 +2269,6 @@ document.getElementById('rankNextBtn').addEventListener('click', async () => {
   currentRankPage++;
   await loadRanking();
 });
-
-// 랭킹 시즌 선택 (드롭다운: 시즌이 늘어나도 한 줄로 유지, 현재 시즌이 맨 위·기본값)
-// 시즌은 칩으로 나열해서 눌러서 바로 바꿉니다 (최신 시즌이 맨 앞).
-function renderSeasonTabs(currentSeason, shownSeason){
-  const wrap = document.getElementById('seasonPicker');
-  wrap.innerHTML = '';
-  for (let s = currentSeason; s >= 1; s--) {
-    const chip = document.createElement('button');
-    chip.className = `season-chip${s === shownSeason ? ' active' : ''}`;
-    chip.textContent = s === currentSeason ? `시즌 ${s} · 지금` : `시즌 ${s}`;
-    chip.addEventListener('click', () => {
-      if (s === shownSeason) return;
-      currentRankSeason = s === currentSeason ? null : s;
-      currentRankPage = 1;
-      loadRanking();
-    });
-    wrap.appendChild(chip);
-  }
-}
 
 // -------------------------------
 // 아이템 아이콘
@@ -2568,10 +2297,9 @@ function setResultIcon(key){
 }
 
 // -------------------------------
-// 시즌(매주 목요일) · 오늘의 신화와 규칙(매일) — 둘 다 오전 9시에 바뀜
+// 오늘의 신화와 규칙 — 매일 오전 9시에 바뀜
 // -------------------------------
-let cachedSeasonEndsAt = null;   // 오늘의 신화·규칙이 바뀌는 시각 (배너 카운트다운)
-let lastSeasonInfo = null;
+let cachedDayEndsAt = null;   // 오늘의 신화·규칙이 바뀌는 시각 (배너 카운트다운)
 
 function formatRemaining(ms){
   const totalMinutes = Math.max(0, Math.floor(ms / 60000));
@@ -2582,7 +2310,7 @@ function formatRemaining(ms){
   if (hours > 0) return `${hours}시간 ${minutes}분`;
   return `${minutes}분`;
 }
-function formatSeasonDate(iso){
+function formatShortDate(iso){
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})`;
 }
@@ -2591,70 +2319,44 @@ function seasonIconsHtml(mythics, cls){
   return mythics.map(m => `<span class="${cls} ${m.have ? 'have' : ''}" title="${escapeHtml(m.have ? m.name : '아직 없는 신화')} · ${escapeHtml(m.effect)}">${itemIconHtml(m.key, 'season-icon', !m.have)}</span>`).join('');
 }
 
-function applySeason(season, seasonChange, codex){
-  if (!season) return;
-  if (codex) {
-    document.getElementById('heroCodexCount').textContent = codex.obtained;
-    document.getElementById('heroCodexBar').style.width = `${(codex.obtained / codex.total) * 100}%`;
-    document.getElementById('heroTodayMythic').textContent = `오늘 ${season.haveCount}/${season.mythics.length}`;
-  }
-  lastSeasonInfo = season;
-  cachedSeasonEndsAt = season.dayEndsAt ? new Date(season.dayEndsAt) : null;
-  document.getElementById('seasonBannerNo').textContent = `시즌 ${season.number}`;
-  document.getElementById('seasonRule').textContent = season.rule
-    ? `📜 오늘의 규칙 ${season.rule.emoji} ${season.rule.name}: ${season.rule.text}` : '';
-  document.getElementById('seasonBannerIcons').innerHTML = seasonIconsHtml(season.mythics, 'season-slot');
-  const seasonLeft = season.endsAt ? ` · 시즌 종료 ${formatRemaining(new Date(season.endsAt) - adjustedNow())}` : '';
-  document.getElementById('seasonBannerSub').textContent = codex
-    ? `오늘의 신화 ${season.haveCount}/${season.mythics.length} · 신화 도감 ${codex.obtained}/${codex.total} ›`
-    : `이번 판 신화 ${season.haveCount}/${season.mythics.length}${seasonLeft} ›`;
+function applyDaily(daily, codex){
+  if (!daily) return;
+  document.getElementById('heroCodexCount').textContent = codex.obtained;
+  document.getElementById('heroCodexBar').style.width = `${(codex.obtained / codex.total) * 100}%`;
+  document.getElementById('heroTodayMythic').textContent = `오늘 ${daily.haveCount}/${daily.mythics.length}`;
+  cachedDayEndsAt = daily.dayEndsAt ? new Date(daily.dayEndsAt) : null;
+  document.getElementById('seasonRule').textContent = daily.rule
+    ? `📜 오늘의 규칙 ${daily.rule.emoji} ${daily.rule.name}: ${daily.rule.text}` : '';
+  document.getElementById('seasonBannerIcons').innerHTML = seasonIconsHtml(daily.mythics, 'season-slot');
+  document.getElementById('seasonBannerSub').textContent =
+    `오늘의 신화 ${daily.haveCount}/${daily.mythics.length} · 신화 도감 ${codex.obtained}/${codex.total} ›`;
   document.getElementById('seasonBanner').classList.remove('hidden');
-  renderSeasonCountdown();
-  maybeShowSeasonOverlay(season, seasonChange);
+  renderDayCountdown();
+  maybeShowDailyOverlay(daily);
 }
 
-function renderSeasonCountdown(){
+function renderDayCountdown(){
   const el = document.getElementById('seasonCountdown');
   if (!el) return;
-  el.textContent = cachedSeasonEndsAt ? `⏰ ${formatRemaining(cachedSeasonEndsAt - adjustedNow())}` : '';
+  el.textContent = cachedDayEndsAt ? `⏰ ${formatRemaining(cachedDayEndsAt - adjustedNow())}` : '';
   // 오늘의 신화가 바뀌는 순간 서버에서 새 정보를 받아옵니다 (중복 호출 방지)
-  if (cachedSeasonEndsAt && adjustedNow() >= cachedSeasonEndsAt) {
-    cachedSeasonEndsAt = null;
+  if (cachedDayEndsAt && adjustedNow() >= cachedDayEndsAt) {
+    cachedDayEndsAt = null;
     setTimeout(refreshStatus, 1500);
   }
 }
 
-// 새 시즌 / 새로운 날을 처음 볼 때 한 번 안내합니다. (모드별로 따로 기억)
-function seasonSeenKey(){
-  return `boxGameDaySeen:${currentUser && currentUser.id}:${currentMode}`;
-}
-function maybeShowSeasonOverlay(season, seasonChange){
+// 새로운 날을 처음 볼 때 한 번 안내합니다.
+function maybeShowDailyOverlay(daily){
+  const key = `boxGameDaySeen:${currentUser && currentUser.id}:collection`; // 예전 이름 그대로 (이미 본 날을 다시 띄우지 않게)
   let seen = null;
-  try { seen = JSON.parse(localStorage.getItem(seasonSeenKey())); } catch (e) { /* 저장소를 못 쓰면 무시 */ }
-  const newSeason = Boolean(seasonChange) || (seen && seen.season < season.number);
-  const newDay = newSeason || (seen && seen.day < season.day);
-  try { localStorage.setItem(seasonSeenKey(), JSON.stringify({ season: season.number, day: season.day })); } catch (e) { /* 무시 */ }
-  if (!newDay) return;
+  try { seen = JSON.parse(localStorage.getItem(key)); } catch (e) { /* 저장소를 못 쓰면 무시 */ }
+  try { localStorage.setItem(key, JSON.stringify({ day: daily.day })); } catch (e) { /* 무시 */ }
+  if (!seen || !(seen.day < daily.day)) return;
 
-  const ruleText = season.rule ? ` 오늘의 규칙은 ${season.rule.emoji} ${season.rule.name}(${season.rule.text})!` : '';
-  let title;
-  let text;
-  if (newSeason) {
-    const reset = seasonChange ? seasonChange.reset : currentMode === 'record';
-    title = `🎉 시즌 ${season.number} 시작!`;
-    text = reset
-      ? '기록모드 초기화! 모두 같은 출발선에서 이번 시즌 랭킹에 도전하십시오. (지난 시즌 기록은 랭킹에서 확인 가능)'
-        + (seasonChange && seasonChange.convertedShards
-          ? ` 남은 환생 포인트 ${seasonChange.leftoverPoints}개는 수집모드 신화 조각 💎${seasonChange.convertedShards}개로 바뀌었습니다.`
-          : '')
-      : '수집모드 진행과 신화 도감은 그대로 유지됩니다.';
-  } else {
-    title = '☀️ 오늘의 신화 교체';
-    text = '오늘만 등장하는 신화 10종. 놓치면 10일 뒤 재등장.';
-  }
-  document.getElementById('seasonOverlayTitle').textContent = title;
-  document.getElementById('seasonOverlayText').textContent = text + ruleText;
-  document.getElementById('seasonOverlayIcons').innerHTML = season.mythics.map(m => `
+  const ruleText = daily.rule ? ` 오늘의 규칙은 ${daily.rule.emoji} ${daily.rule.name}(${daily.rule.text})!` : '';
+  document.getElementById('seasonOverlayText').textContent = `오늘만 등장하는 신화 10종. 놓치면 10일 뒤 재등장.${ruleText}`;
+  document.getElementById('seasonOverlayIcons').innerHTML = daily.mythics.map(m => `
     <div class="season-overlay-item ${m.have ? 'have' : ''}">
       ${itemIconHtml(m.key, 'season-icon', !m.have)}
       <small>${escapeHtml(m.effect)}</small>
@@ -2665,46 +2367,8 @@ document.getElementById('seasonOverlayCloseBtn').addEventListener('click', () =>
   document.getElementById('seasonOverlay').classList.remove('show');
 });
 
-// 시즌 배너를 누르면 수집모드는 도감, 기록모드는 가방으로
-document.getElementById('seasonBanner').addEventListener('click', () => {
-  goTab(currentMode === 'collection' ? 'dex' : 'bag');
-});
-
-// -------------------------------
-// 기록모드 페이스 (시즌 최고 기록과 구간 비교)
-// -------------------------------
-function signedDuration(ms){
-  const sign = ms < 0 ? '-' : '+';
-  const total = Math.floor(Math.abs(ms) / 1000);
-  const m = Math.floor(total / 60);
-  const sec = String(total % 60).padStart(2, '0');
-  return `${sign}${m}:${sec}`;
-}
-function renderPace(pace, seasonBest){
-  const line = document.getElementById('paceLine');
-  const bestLine = document.getElementById('seasonBestLine');
-  if (!pace) { line.classList.add('hidden'); bestLine.textContent = ''; return; }
-
-  bestLine.textContent = seasonBest
-    ? `🏆 최고 ${formatDuration(Math.floor(seasonBest.bestDurationMs / 1000))} · ${seasonBest.rank}위`
-    : '첫 기록에 도전!';
-
-  if (pace.bestRunMs == null) {
-    line.textContent = pace.reached > 0
-      ? `🏁 구간 기록 ${pace.reached * 10}% 지점 통과 · ${formatDuration(Math.floor(pace.lastSplitMs / 1000))}`
-      : '🏁 목표의 10%마다 구간 기록 저장 · 첫 환생 후부터 최고 기록과 비교';
-    line.className = 'pace-line';
-    return;
-  }
-  if (pace.deltaMs == null) {
-    line.textContent = `🏁 최고 기록 페이스: ${pace.nextSplitBestMs != null ? `10% 지점을 ${formatDuration(Math.floor(pace.nextSplitBestMs / 1000))}에 통과` : '비교 중'}`;
-    line.className = 'pace-line';
-    return;
-  }
-  const faster = pace.deltaMs <= 0;
-  line.textContent = `🏁 ${pace.reached * 10}% 지점 · 최고 기록보다 ${signedDuration(pace.deltaMs).slice(1)} ${faster ? '빠름' : '느림'}`;
-  line.className = `pace-line ${faster ? 'ahead' : 'behind'}`;
-}
+// 오늘의 신화를 누르면 도감으로
+document.getElementById('seasonBanner').addEventListener('click', () => goTab('dex'));
 
 // -------------------------------
 // 신화 도감 (계정 전체 · 영구)
@@ -2738,7 +2402,7 @@ async function loadCodex(){
       const have = g.items.filter(i => i.obtained).length;
       const when = g.isCurrent
         ? `<span class="codex-when now">오늘 등장 중 · 교체까지 ${formatRemaining(new Date(data.dayEndsAt) - adjustedNow())}</span>`
-        : `<span class="codex-when">${g.daysUntil === 1 ? '내일' : `${g.daysUntil}일 뒤`} · ${formatSeasonDate(g.nextStartsAt)} 오전 9시 등장</span>`;
+        : `<span class="codex-when">${g.daysUntil === 1 ? '내일' : `${g.daysUntil}일 뒤`} · ${formatShortDate(g.nextStartsAt)} 오전 9시 등장</span>`;
       const cards = g.items.map(i => `
         <div class="codex-card ${i.obtained ? 'have' : ''} ${i.awaken ? `awaken-${i.awaken}` : ''}" ${i.obtained ? `data-awaken-key="${i.key}"` : ''} title="${escapeHtml(i.obtained ? `${i.flavor} (${new Date(i.firstObtainedAt).toLocaleDateString()} 획득)` : '아직 얻지 못한 신화')}">
           <span class="tier-badge">${'Ⅰ Ⅱ Ⅲ Ⅳ'.split(' ')[i.tier - 1]}</span>
@@ -2758,7 +2422,7 @@ async function loadCodex(){
 }
 
 // -------------------------------
-// 수집모드 성장: 오늘의 미션 · 신화 조각(분해·상점) · 세트 효과 · 각성
+// 도감 성장: 오늘의 미션 · 신화 조각(분해·상점) · 세트 효과 · 각성
 // -------------------------------
 let lastCodex = null;
 function collectionPost(path, body){
@@ -2884,7 +2548,6 @@ function openAwaken(key){
   document.getElementById('awakenOverlay').classList.add('show');
 }
 document.getElementById('codexGroups').addEventListener('click', (e) => {
-  if (currentMode !== 'collection') return; // 각성은 수집모드에서만
   const card = e.target.closest('[data-awaken-key]');
   if (card) openAwaken(card.dataset.awakenKey);
 });
@@ -3067,7 +2730,7 @@ document.getElementById('guestbookList').addEventListener('click', async (e) => 
 });
 
 // -------------------------------
-// 신화 선택 상자 (수집모드): 칭호 달성·큰 업적 보상. 아직 도감에 없는 신화 중 1종을 골라 받습니다.
+// 신화 선택 상자: 칭호 달성·큰 업적 보상. 아직 도감에 없는 신화 중 1종을 골라 받습니다.
 // -------------------------------
 const choiceOverlay = document.getElementById('choiceOverlay');
 let choiceBoxCount = 0;
@@ -3172,7 +2835,7 @@ confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverla
 const exitOverlay = document.getElementById('exitOverlay');
 const OVERLAY_CLOSE_BUTTONS = {
   awayOverlay: 'awayCloseBtn', goldenInfoOverlay: 'goldenInfoCloseBtn', seasonOverlay: 'seasonOverlayCloseBtn',
-  incomeOverlay: 'incomeHelpCloseBtn', settingsOverlay: 'settingsCloseBtn', modePickerOverlay: 'modePickerCloseBtn',
+  incomeOverlay: 'incomeHelpCloseBtn', settingsOverlay: 'settingsCloseBtn',
   choiceOverlay: 'choiceCloseBtn', deleteAccountOverlay: 'deleteAccountCancelBtn', boxPriceOverlay: 'boxPriceCloseBtn',
   awakenOverlay: 'awakenCloseBtn', userActionOverlay: 'userActionCloseBtn', blockListOverlay: 'blockListCloseBtn',
   emailOverlay: 'emailCloseBtn',
@@ -3256,14 +2919,9 @@ const GUIDE_STEPS = [
   { target: '#backToPlazaBtn', title: '광장', text: '게임의 중심입니다. 다른 사람과 대화하고, 방을 만들어 던전과 사냥터에서 함께 사냥합니다.' },
   { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다. 두드려서 상자 8개를 열면 피버 타임(20초 동안 2배 빠르게)이 됩니다. 가끔 상자 5개가 한 번에 열리는 대박 상자도 나옵니다.' },
   { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
-  { target: () => currentMode === 'collection' ? '#homeBagBtn' : '#rebirthGoalBox',
-    title: () => currentMode === 'collection' ? '📖 수집모드 목표' : '🏁 기록모드 목표',
-    text: () => currentMode === 'collection'
-      ? '신화 100종 도감을 채우는 모드. 가방 위쪽의 도감에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
-      : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
+  { target: '#homeBagBtn', title: '📖 신화 도감', text: '신화 100종을 모아 도감을 채우는 것이 상자방의 목표입니다. 가방 위쪽의 도감에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.' },
   { target: '#quickRow', title: '바로가기', text: '오늘의 신화, 골드로 상자 구매, 미션, 랭킹, 방명록을 여기서 엽니다. 출석 보상은 설정에 있고, 받을 것이 있으면 빨간 점이 표시됩니다.' },
   { target: '#homeBagBtn', title: '가방 · 강화', text: '모은 아이템을 보고 합성합니다. 가방 위쪽의 강화에서 골드로 수입·상자 생성 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
-  { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다.' },
 ];
 const guideLayer = document.getElementById('guideLayer');
 let guideSteps = [];
@@ -3273,7 +2931,7 @@ function guideKey(){ return `boxGameGuide:${currentUser && currentUser.id}`; }
 function startGuide(){
   if (currentTab !== 'home') goTab('home');
   try { localStorage.setItem(guideKey(), '1'); } catch (e) { /* 무시 */ }
-  // 지금 화면에 보이는 대상만 안내합니다 (예: 기록모드엔 도감 카드가 없음)
+  // 지금 화면에 보이는 대상만 안내합니다
   guideSteps = GUIDE_STEPS.filter(step => {
     const el = document.querySelector(guideValue(step.target));
     return el && el.offsetParent !== null;
@@ -3357,7 +3015,7 @@ new MutationObserver(() => {
   renderEmailState();
 }).observe(settingsOverlay, { attributes: true, attributeFilter: ['class'] });
 // 설정 안의 버튼을 누르면 창을 닫고 진행합니다(확인창·계정 삭제 창이 그 위에 뜨도록).
-['installAppBtn', 'resetRunBtn', 'logoutBtn', 'openDeleteAccountBtn', 'openBlockListBtn', 'openEmailVerifyBtn', 'openEmailChangeBtn'].forEach(id =>
+['installAppBtn', 'logoutBtn', 'openDeleteAccountBtn', 'openBlockListBtn', 'openEmailVerifyBtn', 'openEmailChangeBtn'].forEach(id =>
   document.getElementById(id).addEventListener('click', () => settingsOverlay.classList.remove('show'), true));
 
 // -------------------------------
@@ -3484,7 +3142,6 @@ function escapeHtml(str){
   return String(str).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
 
-// value: 기록 랭킹은 걸린 시간, 수집 랭킹은 "신화 N종"
 function renderRankRow(rank, nickname, value, isMe, title){
   const titleHtml = title ? `<span class="rank-title" title="${escapeHtml(title.name)}">${title.emoji}</span>` : '';
   return `
@@ -3495,28 +3152,12 @@ function renderRankRow(rank, nickname, value, isMe, title){
     </div>
   `;
 }
-function rankValue(type, r){
-  return type === 'collection' ? `신화 ${r.count}종` : formatDuration(Math.floor(r.bestDurationMs / 1000));
+// ── 주간 사냥 랭킹 (서버 routes/huntRank.js, 점수 계산은 game/huntrank.js) ──
+const huntScore = (n) => `${formatGold(n)}점`;
+function dayHourText(ms){
+  const h = Math.floor(ms / 3600000);
+  return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : h >= 1 ? `${h}시간` : `${Math.max(1, Math.ceil(ms / 60000))}분`;
 }
-
-// 랭킹 세 가지: 주간 사냥(광장에서 열면 처음) · 기록모드 = 시즌 환생 기록 · 수집모드 = 신화 수집
-let currentRankType = 'record';
-function setRankType(type){
-  currentRankType = type;
-  currentRankPage = 1;
-  currentRankSeason = null;
-  document.querySelectorAll('[data-rank-type]').forEach(btn => btn.classList.toggle('active', btn.dataset.rankType === type));
-  document.getElementById('seasonPicker').classList.toggle('hidden', type !== 'record');
-  document.getElementById('huntRankTop').innerHTML = '';
-  document.getElementById('huntRankRewards').innerHTML = '';
-  loadRanking();
-}
-document.querySelectorAll('[data-rank-type]').forEach(btn =>
-  btn.addEventListener('click', () => { if (btn.dataset.rankType !== currentRankType) setRankType(btn.dataset.rankType); }));
-function renderEmptyRankRow(type){
-  return `<div class="rank-row empty"><span class="rank-num"></span><span class="rank-name">-</span><span class="rank-time">${type === 'collection' ? '-' : '--:--:--'}</span></div>`;
-}
-
 async function loadRanking(){
   const listEl = document.getElementById('rankingList');
   const footerEl = document.getElementById('myRankFooter');
@@ -3524,82 +3165,9 @@ async function loadRanking(){
   listEl.innerHTML = '<p style="color:var(--ink-dim); font-size:13px;">불러오는 중...</p>';
   footerEl.classList.add('hidden');
   paginationEl.classList.add('hidden');
-  if (currentRankType === 'hunt') { await loadHuntRank(listEl, footerEl, paginationEl); return; }
-
-  try {
-    const typeQuery = currentRankType === 'collection' ? '&type=collection' : '';
-    const seasonQuery = currentRankSeason ? `&season=${currentRankSeason}` : '';
-    const res = await authFetch(`/api/box/leaderboard?page=${currentRankPage}${typeQuery}${seasonQuery}`);
-    const data = await res.json();
-    if (data.type === 'collection') {
-      document.getElementById('rankingSubtitle').textContent =
-        `수집모드 신화 도감(${data.total}종)을 가장 많이 모은 순위 · 동률이면 먼저 모은 순`;
-    } else if (data.season) {
-      const isCurrent = data.season === data.currentSeason;
-      const period = data.seasonStartsAt && data.seasonEndsAt
-        ? ` (${formatSeasonDate(data.seasonStartsAt)} ~ ${formatSeasonDate(data.seasonEndsAt)} 오전 9시)` : '';
-      const ruleText = data.rule ? ` · 규칙 ${data.rule.emoji} ${data.rule.name}` : '';
-      document.getElementById('rankingSubtitle').textContent =
-        `시즌 ${data.season}${isCurrent ? '' : ' (지난 시즌)'}${period}${ruleText} · ${(data.goldRequired / 10000).toLocaleString()}만 골드까지 가장 빨리 도달한 환생 기록입니다`;
-      renderSeasonTabs(data.currentSeason, data.season);
-    }
-    if (!res.ok) {
-      listEl.innerHTML = '<p style="color:var(--danger); font-size:13px;">불러오지 못했습니다.</p>';
-      return;
-    }
-
-    if (data.totalPlayers === 0) {
-      listEl.innerHTML = `<p style="color:var(--ink-dim); font-size:13px; text-align:center; padding:20px 0;">${data.type === 'collection'
-        ? '아직 신화를 모은 사람이 없습니다.<br>수집모드에서 첫 신화를 찾아보십시오!'
-        : '아직 환생 기록이 없습니다.<br>첫 기록의 주인공이 되어 보십시오!'}</p>`;
-      return;
-    }
-
-    // 항상 RANK_PAGE_SIZE칸의 틀을 유지: 부족한 줄은 빈 자리로 채움
-    let html = data.leaderboard.map(r => renderRankRow(r.rank, r.nickname, rankValue(data.type, r), r.isMe, r.title)).join('');
-    for (let i = data.leaderboard.length; i < RANK_PAGE_SIZE; i++) {
-      html += renderEmptyRankRow(data.type);
-    }
-    listEl.innerHTML = html;
-
-    // 페이지네이션
-    if (data.totalPages > 1) {
-      paginationEl.classList.remove('hidden');
-      document.getElementById('rankPageText').textContent = `${data.page} / ${data.totalPages}`;
-      document.getElementById('rankPrevBtn').disabled = data.page <= 1;
-      document.getElementById('rankNextBtn').disabled = data.page >= data.totalPages;
-    }
-
-    // 내가 이 페이지에 없으면 하단에 고정 표시
-    if (data.myRank && data.myRank.outsideCurrentPage) {
-      footerEl.classList.remove('hidden');
-      footerEl.innerHTML = `<p style="font-size:11px; color:var(--ink-dim); margin:0 0 6px; text-align:center;">내 순위</p>` +
-        renderRankRow(data.myRank.rank, '나', rankValue(data.type, data.myRank), true);
-    } else if (!data.myRank) {
-      footerEl.classList.remove('hidden');
-      const noRecordText = data.type === 'collection'
-        ? '수집모드에서 신화를 얻으면 순위에 등록됩니다.'
-        : data.season === data.currentSeason
-        ? '아직 환생 기록이 없어 순위에 없습니다.'
-        : `시즌 ${data.season}에는 내 기록이 없습니다.`;
-      footerEl.innerHTML = `<p style="text-align:center; font-size:12px; color:var(--ink-dim);">${noRecordText}</p>`;
-    }
-  } catch (err) {
-    listEl.innerHTML = '<p style="color:var(--danger); font-size:13px;">불러오지 못했습니다.</p>';
-  }
-}
-
-// ── 주간 사냥 랭킹 (서버 routes/huntRank.js, 점수 계산은 game/huntrank.js) ──
-const huntScore = (n) => `${formatGold(n)}점`;
-function dayHourText(ms){
-  const h = Math.floor(ms / 3600000);
-  return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간` : h >= 1 ? `${h}시간` : `${Math.max(1, Math.ceil(ms / 60000))}분`;
-}
-async function loadHuntRank(listEl, footerEl, paginationEl){
   try {
     const res = await authFetch(`/api/hunt-rank?page=${currentRankPage}`);
     const data = await res.json();
-    if (currentRankType !== 'hunt') return; // 불러오는 사이 다른 탭으로 바꿈
     if (!res.ok) { listEl.innerHTML = `<p class="guestbook-empty">${escapeHtml(data.message)}</p>`; return; }
     document.getElementById('rankingSubtitle').innerHTML = `<b class="hr-left">이번 주 마감까지 ${dayHourText(data.endsInMs)}</b><br>던전과 사냥터에서 몬스터를 잡으면 점수가 오릅니다. 내 레벨에 맞는 몬스터와 깊은 층일수록 점수가 높습니다.`;
     const last = data.lastWeek;
@@ -4154,11 +3722,8 @@ function handleLobbyMessage(msg){
   }
 }
 
-// 광장 보상 문구: 수집모드는 골드(+조각), 기록모드는 골드 대신 자동 개봉 시간
+// 광장 보상 문구: 골드(+조각)
 function lobbyRewardText(msg){
-  if (msg.mode === 'record') {
-    return msg.autoOpenMs > 0 ? `⏳ 자동 개봉 +${Math.round(msg.autoOpenMs / 60000)}분` : '자동 개봉 보관 시간이 가득 차 있습니다';
-  }
   return `+${formatGold(msg.gold)}G${msg.shards ? ` · 💎 +${msg.shards}` : ''}`;
 }
 
@@ -4671,7 +4236,7 @@ document.getElementById('lobbyForm').addEventListener('submit', (e) => {
 });
 
 // -------------------------------
-// 상자 강화 · 초월 (수집모드 강화 탭)
+// 상자 강화 · 초월 (강화 탭)
 // -------------------------------
 function renderEnhancePanel(){
   const panel = document.getElementById('enhancePanel');
@@ -5601,7 +5166,7 @@ function renderAttendance(a){
 // 하루 한 번만 자동으로 (같은 출석일에 다시 들어와도 또 띄우지 않음)
 function autoShowAttendance(a){
   if (!tapCoachDone()) return; // 처음 온 사람은 상자를 먼저 열어 본 뒤에 (바로가기의 점으로는 바로 보임)
-  const key = `${currentUser ? currentUser.id : ''}:${currentMode}:${a.total}:${a.cycleDay}`; // 모드마다 따로
+  const key = `${currentUser ? currentUser.id : ''}:collection:${a.total}:${a.cycleDay}`;
   try { if (localStorage.getItem(ATTEND_AUTO_KEY) === key) return; } catch (e) { return; }
   if (attendAutoPending) return; // 이미 기다리는 중 (상태 갱신이 여러 번 와도 한 번만)
   attendAutoPending = true;
@@ -5929,7 +5494,7 @@ document.getElementById('pushSamsungHelp').classList.toggle('hidden', !IS_SAMSUN
 
 // 안내 창 바깥(어두운 곳)을 누르면 닫기 — 창이 길어 닫기 버튼을 못 찾을 때도 나갈 수 있게
 // 확인이 꼭 필요한 창(모드 선택·이메일·계정 삭제 등)은 제외
-const OVERLAY_TAP_CLOSE = ['skillTreeOverlay', 'mythicInfoOverlay', 'buyBoxOverlay', 'missionOverlay', 'raceInfoOverlay', 'feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
+const OVERLAY_TAP_CLOSE = ['skillTreeOverlay', 'mythicInfoOverlay', 'buyBoxOverlay', 'missionOverlay', 'feedbackOverlay', 'settingsOverlay', 'pushOverlay', 'attendOverlay', 'goldenInfoOverlay', 'incomeOverlay', 'boxPriceOverlay', 'blockListOverlay'];
 document.addEventListener('click', (e) => {
   const overlay = e.target;
   if (overlay.classList && overlay.classList.contains('info-overlay') && OVERLAY_TAP_CLOSE.includes(overlay.id)) {
@@ -6875,7 +6440,7 @@ function goQuest(to, level){
   if (to === 'npc') { openQuests('main'); return; }
   if (to === 'repeat') { openQuests('repeat'); return; }
   if (to === 'home' || to === 'bag' || to === 'upgrade') { goTab(to); return; }
-  if (to === 'rank') { goTab('ranking'); setRankType('hunt'); return; }
+  if (to === 'rank') { goTab('ranking'); return; }
   if (to === 'gear') { openGear(); return; }
   if (to === 'skill') { openSkillTree(); return; }
   if (currentTab !== 'lobby') goTab('lobby');

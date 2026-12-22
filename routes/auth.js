@@ -10,7 +10,6 @@ const { createLimiter } = require('../lib/rateLimit');
 const { HttpError, withTransaction, handle } = require('../lib/http');
 const { isAdminEmail } = require('../lib/admin');
 const { INITIAL_GOLD } = require('../game/config');
-const { getSeason } = require('../game/season');
 const crypto = require('crypto');
 const Profanity = require('../public/profanity.js');
 const { sendMail, isMailConfigured, maskEmail } = require('../lib/mail');
@@ -87,14 +86,13 @@ function validateSignupInput({ email, password, nickname }) {
   return null; // 문제 없음
 }
 
-// 새 계정의 두 모드 세이브 (가입 · 게스트 공통)
+// 새 계정의 세이브 (가입 · 게스트 공통)
 // 시작할 때 바로 체험해볼 수 있도록 초기 골드를 지급하고, last_opened_at을 아주 예전으로 넣어서 바로 상자를 열 수 있게 합니다.
-// season: 지금 시즌으로 시작해야 첫 접속 때 "새 시즌 초기화"가 일어나지 않습니다.
 async function createSaves(client, userId) {
   await client.query(
-    `INSERT INTO box_claims (user_id, mode, last_opened_at, total_treasure, season)
-     VALUES ($1, 'record', $2, $3, $4), ($1, 'collection', $2, $3, $4)`,
-    [userId, new Date(0), INITIAL_GOLD, getSeason()]
+    `INSERT INTO box_claims (user_id, mode, last_opened_at, total_treasure)
+     VALUES ($1, 'collection', $2, $3)`,
+    [userId, new Date(0), INITIAL_GOLD]
   );
 }
 
@@ -137,9 +135,6 @@ router.post('/signup', signupLimiter, handle('서버 오류로 회원가입에 �
 
       // 5. 시작할 때 바로 체험해볼 수 있도록 초기 골드를 지급하고,
       //    last_opened_at을 아주 예전으로 넣어서 가입 직후 바로 상자를 열 수 있게 합니다.
-      // 기록모드/수집모드는 완전히 독립된 세이브라, 가입 시점에 둘 다 만들어둡니다.
-      // 새 계정은 수집모드부터 시작합니다 (처음 하는 사람에게 느긋한 모드가 쉬워서. 기록모드는 모드 버튼으로)
-      // season: 지금 시즌으로 시작해야 첫 접속 때 "새 시즌 초기화"가 일어나지 않습니다.
       await createSaves(client, user.id);
       return user;
     });
@@ -476,7 +471,7 @@ router.post('/reset', resetLimiter, handle('서버 오류로 비밀번호를 바
 // -------------------------------
 // 이메일 인증 · 변경 (로그인 필요)
 //   POST /api/auth/email/verify/send               지금 이메일로 인증 코드 보내기
-//   POST /api/auth/email/verify/confirm { code }   인증 완료 (첫 인증이면 수집모드 신화 조각 보상, 계정당 1번)
+//   POST /api/auth/email/verify/confirm { code }   인증 완료 (첫 인증이면 신화 조각 보상, 계정당 1번)
 //   POST /api/auth/email/change/send { newEmail, password }  새 이메일로 코드 보내기 (현재 비밀번호 확인)
 //   POST /api/auth/email/change/confirm { code }   이메일 변경 (새 주소는 인증된 상태가 됨, 이전 주소가 인증돼 있었으면 알림 메일)
 // 남의 메일함 괴롭히기 방지: 받는 주소마다 1분 1통·1시간 5통·하루 10통(모든 메일 합산),
@@ -597,7 +592,7 @@ router.post('/email/verify/confirm', verifyToken, emailLimiter, handle('서버 �
     await client.query("DELETE FROM email_codes WHERE user_id = $1 AND purpose = 'verify'", [me.id]);
     let reward = 0;
     if (!me.email_verify_rewarded) {
-      // 첫 인증 보상: 수집모드 신화 조각 (계정당 1번, 이메일을 바꿔 다시 인증해도 다시 주지 않음)
+      // 첫 인증 보상: 신화 조각 (계정당 1번, 이메일을 바꿔 다시 인증해도 다시 주지 않음)
       await client.query('UPDATE users SET email_verify_rewarded = TRUE WHERE id = $1', [me.id]);
       const updated = await client.query(
         "UPDATE box_claims SET mythic_shards = mythic_shards + $2 WHERE user_id = $1 AND mode = 'collection'",

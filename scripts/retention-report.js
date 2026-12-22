@@ -70,7 +70,6 @@ async function main() {
   reach('상자 100개 이상', r => Number(r.boxes) >= 100);
   reach('첫 전설', r => Number(r.legendary) >= 1);
   reach('첫 신화', r => Number(r.mythic) >= 1);
-  reach('첫 환생(기록모드)', r => Number(r.rebirths) >= 1);
   reach('신화 도감 10종+', r => Number(r.codex) >= 10);
   const quit = rows.filter(r => Number(r.boxes) < 10 && now - (r.last_active || r.joined) > DAY).length;
   console.log(`  상자 10개도 안 열고 하루 넘게 안 들어온 사람: ${pct(quit, n)} (${quit}명) ← 첫 화면·튜토리얼 이탈`);

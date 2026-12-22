@@ -1,28 +1,16 @@
 // routes/box.js
 // 로그인한 사용자가 상자를 열어 아이템을 모으는 API입니다.
 //
-// [핵심 구조 - 모드 시스템]
-// 이 게임은 "기록모드"와 "수집모드", 두 개의 완전히 분리된 세이브로 동작합니다.
-// 계정의 현재 활성 모드는 users.active_mode 에 저장되고, 모든 API는 요청이 올 때마다
-// 이 값을 먼저 확인해서 그 모드에 해당하는 골드/충전/아이템/도감만 읽고 씁니다.
-//
-//   - 기록모드 (record):     환생을 반복하며 랭킹과 경쟁합니다.
-//                            환생하거나 초심으로 돌아가면 골드·아이템뿐 아니라
-//                            도감(발견기록)도 함께 초기화됩니다. ("도감은 이번 판만")
-//   - 수집모드 (collection):  환생이 없습니다. 상자를 열어 도감을 영구히 채워나가는 데
-//                            집중하는 모드입니다. 초심으로 돌아가기를 해도 도감은
-//                            절대 지워지지 않습니다.
-//
-// 두 모드는 골드/충전/보유아이템/도감까지 전부 독립적이라, 사실상 계정 하나에
-// 두 개의 세이브 슬롯이 있는 것과 같습니다. (마이그레이션에서 각 테이블에 mode
-// 컬럼을 추가하고 UNIQUE 제약을 (user_id, mode[, item_key])로 바꿔두었습니다.)
+// [세이브 한 벌]
+// 예전에는 기록모드(30만 골드 레이스)와 수집모드가 따로 있었지만, 2026-12-22에 기록모드·시즌·예전 랭킹을 없앴습니다.
+// 지금은 모두 수집모드 세이브(mode = 'collection')로 플레이합니다. 환생·초기화 없이 도감이 영구히 쌓입니다.
+// 표에는 mode 칸이 그대로 있고 기록모드 데이터(mode = 'record', rebirth_history)는 지우지 않고 남겨 두었습니다.
 //
 // [방치형 성장 구조]
 // - 골드는 시간이 지나면 자동으로 쌓입니다. 기본 분당 60G + 보유 아이템마다 등급별 분당 골드.
 // - 상자는 시간이 지날수록 충전이 쌓이고(최대 100개), 원할 때 열 수 있습니다.
 // - 자리를 비운 시간은 창고의 "보관 시간"까지만 인정됩니다 (기본 4시간).
 // - 골드로 업그레이드(수입·상자 생성 속도·창고·행운), 자동 개봉 시간(시간 충전식), 자동 합성을 살 수 있습니다.
-// - 기록모드에서는 30만 골드(REBIRTH_GOLD_REQUIRED)를 모으면 "환생"해서 환생 포인트를 받고, 환생 상점에서 영구 특성을 삽니다.
 //
 // 게임 수치는 game/config.js, 확률/계산 로직은 game/logic.js, DB 읽기·쓰기는 game/store.js에 있습니다.
 
@@ -31,15 +19,10 @@ const db = require('../db');
 const verifyToken = require('../middleware/auth');
 const { HttpError, withUserTransaction, handle } = require('../lib/http');
 const {
-  MODES,
-  VALID_MODES,
   TREASURES,
   TREASURE_BY_KEY,
   CRAFT_COST,
-  REBIRTH_GOLD_REQUIRED,
-  SEASON_GOLD_REQUIRED,
   EFFECT_TYPE_CAPS,
-  SPLIT_STEPS,
   COLLECTOR_RANKS,
   MAX_BOX_CHARGES,
   MAX_GOLD_BOX_PURCHASE,
@@ -50,9 +33,6 @@ const {
   UPGRADES,
   AUTO_CRAFT,
   HOUR_MS,
-  PRESTIGE_GOLD_PER_POINT,
-  PRESTIGE_PERKS,
-  PERK_INCOME_PERCENT,
   AWAY_SUMMARY_MIN_MS,
   GOLDEN_BOX_MIN_GAP_MS,
   GOLDEN_BOX_MAX_GAP_MS,
@@ -87,9 +67,7 @@ const {
   getCollectorRank,
   getUpgradeCost,
   describeUpgradeEffect,
-  getPerkLevel,
   getStorageMs,
-  getPerkCost,
   getBoxPrice,
   getBoxPurchaseCost,
   getMaxAffordableBoxes,
@@ -97,7 +75,6 @@ const {
   describeItemEffect,
   getAutoOpenCostPerHour,
   formatHours,
-  getPrestigePointsForRun,
 } = require('../game/logic');
 const store = require('../game/store');
 const { eventResponse } = require('../game/events');
@@ -117,9 +94,9 @@ async function rollbackTapGuard(client, userId, mode, save) {
   }
   if (Object.keys(minus).length) await store.addItems(client, userId, mode, minus);
   if (ledger.boxes) await store.saveStats(client, userId, mode, save.claim, { boxes: -ledger.boxes });
-  // 감지 뒤 처음 얻은 신화는 도감에서도 뺌 (수집모드)
+  // 감지 뒤 처음 얻은 신화는 도감에서도 뺌
   const mythicKeys = Object.keys(ledger.items || {}).filter(k => TREASURE_BY_KEY.get(k)?.rarity === 'mythic');
-  if (mode === MODES.COLLECTION && mythicKeys.length) {
+  if (mythicKeys.length) {
     await client.query(
       `DELETE FROM user_discoveries WHERE user_id = $1 AND mode = 'collection' AND item_key = ANY($2::text[])
          AND first_discovered_at >= ($3::timestamptz)::timestamp`,
@@ -150,7 +127,7 @@ const transcend = require('../game/transcend');
 const attendance = require('../game/attendance');
 const push = require('../lib/push');
 const lobby = require('../lib/lobby');
-const { getSeason, getSeasonStart, getSeasonEnd, getDay, getDayStart, getDayEnd, getNextDayForRotation } = require('../game/season');
+const { getDay, getDayStart, getDayEnd, getNextDayForRotation } = require('../game/season');
 
 const router = express.Router();
 
@@ -158,7 +135,6 @@ const router = express.Router();
 router.use(verifyToken);
 
 const NOT_STARTED_MESSAGE = '아직 게임을 시작하지 않았습니다.';
-const LEADERBOARD_PAGE_SIZE = 10;
 
 // 요청 body의 quantity를 검사해서 1 ~ max 사이의 정수로 돌려줍니다.
 function parseQuantity(rawQuantity, max, overMaxMessage) {
@@ -195,8 +171,8 @@ function boxPriceOf(save) {
 // 골드 상자 가격 계산 기준 (화면도 같은 값으로 총액을 미리 계산합니다)
 function boxPricingOf(save) {
   const s = save.stats;
-  // 수입 배율(강화·환생 특성·신화 효과·신화 도감)까지 반영한, 상자 1개당 평균 분당 수입 증가량
-  const multiplier = s.upgradeIncomePercent * s.prestigeIncomePercent * s.itemIncomePercent / 1000000;
+  // 수입 배율(강화·신화 효과·신화 도감)까지 반영한, 상자 1개당 평균 분당 수입 증가량
+  const multiplier = s.upgradeIncomePercent * s.itemIncomePercent / 10000;
   return {
     income: save.income.perMinuteIncome,
     step: expectedIncomePerBox(s.luckPercent) * multiplier,
@@ -232,7 +208,7 @@ function activeItemEffects(save) {
 }
 
 // 아이템 하나의 효과 설명: 기본(per) / 지금(각성 포함) / 이 아이템 최대치 (효과가 없으면 null)
-// 신화는 1개분만 효과가 있고, 수집모드 각성 ★마다 +AWAKEN_EFFECT_PERCENT%
+// 신화는 1개분만 효과가 있고, 각성 ★마다 +AWAKEN_EFFECT_PERCENT%
 function itemEffectInfo(key, count, awaken = {}) {
   const effect = ITEM_EFFECTS[key];
   if (!effect) return null;
@@ -253,12 +229,11 @@ function ruleResponse(rule) {
   return { key: rule.key, emoji: rule.emoji, name: rule.name, text: describeItemEffect(rule.type, rule.value) };
 }
 
-// 시즌(매주) + 오늘(매일 바뀌는 신화 10종·규칙) 정보 (메인 화면 배너 · 변경 안내용)
-// have: 수집모드는 신화 도감에 있는지, 기록모드는 이번 판 가방에 있는지
-function seasonResponse(mode, save) {
-  const isCollection = mode === MODES.COLLECTION;
+// 오늘(매일 바뀌는 신화 10종·규칙) 정보 (오늘의 신화 창 · 변경 안내용)
+// have: 신화 도감에 있는지
+function dailyResponse(save) {
   const mythics = getRotationMythics(save.rotation).map(m => {
-    const have = isCollection ? save.codex.has(m.key) : (save.owned[m.key] || 0) > 0;
+    const have = save.codex.has(m.key);
     return {
       key: m.key,
       name: have ? m.name : null,
@@ -269,10 +244,7 @@ function seasonResponse(mode, save) {
     };
   });
   return {
-    number: save.season,
     rotation: save.rotation,
-    startsAt: getSeasonStart(save.season),
-    endsAt: getSeasonEnd(save.season),       // 시즌(기록모드 초기화·랭킹) 끝나는 시각
     day: save.day,
     dayEndsAt: getDayEnd(save.day),          // 오늘의 신화·규칙이 바뀌는 시각
     rule: ruleResponse(save.claim.season_rule),
@@ -281,28 +253,9 @@ function seasonResponse(mode, save) {
   };
 }
 
-// 신화 도감 요약 (수집모드 전용, 기록모드는 null)
-function codexSummary(mode, save) {
-  if (mode !== MODES.COLLECTION) return null;
+// 신화 도감 요약
+function codexSummary(save) {
   return { obtained: save.codex.size, total: MYTHICS.length };
-}
-
-// 기록모드 페이스: 이번 판 구간 기록을 시즌 최고 기록의 같은 구간과 비교합니다.
-// deltaMs < 0 이면 최고 기록보다 빠름. 아직 비교할 구간이 없으면 null.
-function paceResponse(mode, save) {
-  if (mode !== MODES.RECORD) return null;
-  const splits = Array.isArray(save.claim.run_splits) ? save.claim.run_splits : [];
-  const best = Array.isArray(save.claim.best_splits) ? save.claim.best_splits : [];
-  const bestRunMs = save.claim.best_run_ms != null ? Number(save.claim.best_run_ms) : null;
-  const index = splits.length - 1;
-  return {
-    steps: SPLIT_STEPS,
-    reached: splits.length,                       // 지나온 구간 수 (1 = 10%)
-    lastSplitMs: index >= 0 ? splits[index] : null,
-    deltaMs: index >= 0 && best[index] != null ? splits[index] - best[index] : null,
-    bestRunMs,
-    nextSplitBestMs: best[splits.length] != null ? best[splits.length] : null, // 다음 구간을 최고 기록은 몇 분에 지났는지
-  };
 }
 
 function chargeResponse(chargeInfo, chargesUsed = 0) {
@@ -325,18 +278,14 @@ function autoEventResponse(save) {
   };
 }
 
-// 업그레이드 상점 / 자동화 / 환생 포인트 정보 (화면 표시용)
-function progressionResponse(mode, save) {
+// 업그레이드 상점 / 자동화 정보 (화면 표시용)
+function progressionResponse(save) {
   const { claim, stats } = save;
-  const prestigeEnabled = store.isPrestigeMode(mode);
-  const basePoints = prestigeEnabled ? getPrestigePointsForRun(claim.run_gold_earned) : 0;
-  const mythicBonus = prestigeEnabled ? mythicKindsThisRun(save) : 0;
-  const pointsOnRebirth = basePoints + mythicBonus;
   const autoOpenRemainingMs = Number(claim.auto_open_remaining_ms);
   return {
     storageMs: stats.storageMs,
     upgradeDiscountPercent: stats.upgradeDiscountPercent,
-    upgrades: UPGRADES.filter(upgrade => !upgrade.collectionOnly || mode === MODES.COLLECTION).map(upgrade => {
+    upgrades: UPGRADES.map(upgrade => {
       const level = claim[upgrade.column];
       const isMax = level >= upgrade.maxLevel;
       const baseCost = isMax ? null : getUpgradeCost(upgrade, level, stats.upgradeDiscountPercent);
@@ -358,11 +307,10 @@ function progressionResponse(mode, save) {
       enabled: true, // 자리 비움 자동 개봉은 늘 켜져 있음 (켜기·끄기 없음)
       remainingMs: autoOpenRemainingMs,
       maxMs: stats.storageMs,
-      // 최대 시간(보관 시간)이 어디서 왔는지: 창고 강화 + 환생 특성 + 아이템·신화·세트 효과
+      // 최대 시간(보관 시간)이 어디서 왔는지: 창고 강화 + 아이템·신화·세트 효과
       storageParts: {
         upgradeMs: getStorageMs(claim.upgrade_capacity),
-        perkMs: getStorageMs(claim.upgrade_capacity, getPerkLevel(claim, 'storage')) - getStorageMs(claim.upgrade_capacity),
-        effectMs: stats.storageMs - getStorageMs(claim.upgrade_capacity, getPerkLevel(claim, 'storage')),
+        effectMs: stats.storageMs - getStorageMs(claim.upgrade_capacity),
       },
       costPerHour: getAutoOpenCostPerHour(save.income.perMinuteIncome, stats.autoOpenDiscountPercent),
       discountPercent: stats.autoOpenDiscountPercent,
@@ -375,24 +323,6 @@ function progressionResponse(mode, save) {
       cost: AUTO_CRAFT.cost,
       unlocked: claim[AUTO_CRAFT.unlockedColumn],
       enabled: claim[AUTO_CRAFT.enabledColumn],
-    },
-    prestige: {
-      enabled: prestigeEnabled,
-      points: claim.prestige_points,
-      incomeBonusPercent: getPerkLevel(claim, 'income') * PERK_INCOME_PERCENT,
-      runGoldEarned: parseInt(claim.run_gold_earned, 10),
-      pointsOnRebirth,
-      nextPointAt: (basePoints + 1) * PRESTIGE_GOLD_PER_POINT,
-      mythicBonus,
-      perks: PRESTIGE_PERKS.map(perk => ({
-        key: perk.key,
-        emoji: perk.emoji,
-        name: perk.name,
-        desc: perk.desc,
-        cost: getPerkLevel(claim, perk.key) >= perk.maxLevel ? null : getPerkCost(perk, getPerkLevel(claim, perk.key)),
-        level: getPerkLevel(claim, perk.key),
-        maxLevel: perk.maxLevel,
-      })),
     },
   };
 }
@@ -460,10 +390,10 @@ async function syncGoldenBox(client, userId, mode, save) {
 
 // 황금 상자 규칙 (화면의 안내 팝업에 그대로 보여줍니다)
 const GOLDEN_REWARD_TEXT = {
-  gold: `💰 골드 (분당 수입 × ${GOLDEN_GOLD_MINUTES}분, 최소 ${GOLDEN_GOLD_MIN.toLocaleString()}G · 기록모드는 골드 대신 상자)`,
+  gold: `💰 골드 (분당 수입 × ${GOLDEN_GOLD_MINUTES}분, 최소 ${GOLDEN_GOLD_MIN.toLocaleString()}G)`,
   boxes: `📦 상자 ${GOLDEN_BOXES}개 즉시 개봉`,
   boost: `⚡ ${INCOME_BOOST_MS / 60000}분간 수입 ${INCOME_BOOST_MULTIPLIER}배 (중복 시 시간 연장)`,
-  autoOpen: '⏳ 자동 개봉 +1시간 (보관 시간이 꽉 찼으면 골드, 기록모드는 상자)',
+  autoOpen: '⏳ 자동 개봉 +1시간 (보관 시간이 꽉 찼으면 골드)',
 };
 const GOLDEN_BOX_INFO = (() => {
   const total = GOLDEN_BOX_REWARDS.reduce((sum, r) => sum + r.weight, 0);
@@ -491,17 +421,16 @@ function goldenBoxResponse(save) {
 // 업적
 // -------------------------------
 function getStatValue(claim, stat) {
-  if (stat === 'rebirths') return claim.rebirth_count;
   return Number((claim.lifetime_stats || {})[stat]) || 0;
 }
 
 function describeReward(reward) {
   if (reward.mythicChoice) return `🎁 신화 선택 상자 ${reward.mythicChoice}`;
-  return reward.points ? `✨ 환생 포인트 ${reward.points}` : `💰 ${reward.gold.toLocaleString()}G`;
+  return `💰 ${reward.gold.toLocaleString()}G`;
 }
 
 // -------------------------------
-// 신화 선택 상자 (수집모드 전용)
+// 신화 선택 상자
 // -------------------------------
 // 수집가 칭호가 오를 때마다(도감 10·30·60·90종) 1개씩 줍니다. 마지막 칭호(100종 완성)는 고를 신화가 없으므로 제외.
 // 이미 받은 단계는 collector_rank_rewarded에 기록해서 중복 지급하지 않습니다. (기존 유저는 현재 칭호까지 소급 지급)
@@ -512,7 +441,6 @@ function collectorRankIndex(count) {
   return index;
 }
 async function grantCollectorRankRewards(client, userId, mode, save) {
-  if (mode !== MODES.COLLECTION) return null;
   const reached = Math.min(collectorRankIndex(save.codex.size), LAST_REWARDABLE_RANK);
   const rewarded = save.claim.collector_rank_rewarded || 0;
   if (reached <= rewarded) return null;
@@ -526,13 +454,12 @@ async function grantCollectorRankRewards(client, userId, mode, save) {
   const rank = COLLECTOR_RANKS[reached];
   return { count, rank: { emoji: rank.emoji, name: rank.name } };
 }
-function choiceBoxResponse(mode, save) {
-  if (mode !== MODES.COLLECTION) return null;
+function choiceBoxResponse(save) {
   return { count: save.claim.mythic_choice_boxes || 0, remainingMythics: MYTHICS.length - save.codex.size };
 }
 
 // -------------------------------
-// 수집모드 성장: 신화 조각 · 각성 · 세트 · 일일 미션 (game/collection.js)
+// 도감 성장: 신화 조각 · 각성 · 세트 · 일일 미션 (game/collection.js)
 // -------------------------------
 function missionsResponse(save) {
   const state = collection.normalizeMissionState(save.claim.daily_missions, save.day);
@@ -549,8 +476,7 @@ function missionsResponse(save) {
     resetsAt: getDayEnd(save.day),
   };
 }
-function collectionResponse(mode, save) {
-  if (mode !== MODES.COLLECTION) return null;
+function collectionResponse(save) {
   const bonus = collection.getCollectionBonus(save.codex, save.claim.mythic_awaken);
   const dismantle = collection.getDismantlable(save.owned);
   return {
@@ -564,27 +490,6 @@ function collectionResponse(mode, save) {
     enhance: transcend.enhanceResponse(save.claim, save.claim.transcend_count || 0),
   };
 }
-// 기록모드(30만G 레이스)는 랭킹 공정성을 위해 골드를 직접 주는 보상이 없습니다. (2026-12-01 결정, docs/DEVLOG.md)
-// 골드 대신 자동 개봉 시간을 보관 시간까지 채워 줍니다. 반환: 실제로 더한 ms
-function addAutoOpenMs(claim, stats, fields, ms) {
-  const remaining = Number(fields.auto_open_remaining_ms ?? claim.auto_open_remaining_ms);
-  const add = Math.max(0, Math.min(ms, stats.storageMs - remaining));
-  if (add > 0) {
-    fields.auto_open_remaining_ms = remaining + add;
-    fields.auto_open_enabled = true;
-  }
-  return add;
-}
-
-function requireCollection(mode) {
-  if (mode !== MODES.COLLECTION) throw new HttpError(400, '수집모드 전용 기능입니다.');
-}
-
-// 기록모드 환생 보너스: 이번 판에 가진 신화 종류 수만큼 환생 포인트 추가
-function mythicKindsThisRun(save) {
-  return MYTHIC_KEYS.filter(key => (save.owned[key] || 0) > 0).length;
-}
-
 // '장인의 손' 스킬 할인 적용 (수집가의 연구처럼 noSkillDiscount 인 강화는 제외)
 function skillDiscountedUpgradeCost(cost, claim) {
   const discount = Number((claim.skill_buffs || {}).upgradeDiscount) || 0;
@@ -597,22 +502,20 @@ function upgradeCostWithSkill(upgrade, cost, claim) {
 // -------------------------------
 // 신화 스킬 (game/skills.js)
 // -------------------------------
-function skillStatesOf(mode, save) {
-  const isCollection = mode === MODES.COLLECTION;
+function skillStatesOf(save) {
   return skills.getSkillStates({
-    have: isCollection ? (key => save.codex.has(key)) : (key => (save.owned[key] || 0) > 0),
-    awaken: isCollection ? (save.claim.mythic_awaken || {}) : {},
+    have: key => save.codex.has(key),
+    awaken: save.claim.mythic_awaken || {},
     cooldowns: save.claim.skill_cooldowns || {},
     cooldownBonus: save.milestones ? save.milestones.skillCooldownBonus : 0,
     now: save.now,
-  }).map(s => (mode === MODES.RECORD && s.type === 'storageMinutes'
-    ? { ...s, desc: `자동 개봉 +${15 * Math.max(1, s.tier)}분` } : s));
+  });
 }
-function skillsResponse(mode, save) {
+function skillsResponse(save) {
   const buffs = skills.activeSkillBuffs(save.claim.skill_buffs || {}, save.now);
   const b = save.claim.skill_buffs || {};
   return {
-    list: skillStatesOf(mode, save),
+    list: skillStatesOf(save),
     active: {
       luck: buffs.luck ? { value: buffs.luck, until: b.luckUntil } : null,
       boxDiscount: buffs.boxDiscount ? { value: buffs.boxDiscount, until: b.discountUntil } : null,
@@ -629,7 +532,7 @@ router.post('/skill', handle('서버 오류로 스킬을 쓰지 못했습니다.
   if (!def) throw new HttpError(400, '없는 스킬입니다.');
 
   return withSave(userId, async (client, mode, save) => {
-    const state = skillStatesOf(mode, save).find(s => s.type === type);
+    const state = skillStatesOf(save).find(s => s.type === type);
     if (!state.unlocked) throw new HttpError(400, `${def.name}: 이 종류의 신화를 가지면 열립니다.`);
     if (!state.ready) throw new HttpError(400, `${def.name}: ${Math.ceil(state.remainingMs / 60000)}분 뒤에 다시 쓸 수 있습니다.`);
 
@@ -671,11 +574,6 @@ router.post('/skill', handle('서버 오류로 스킬을 쓰지 못했습니다.
         fields.auto_open_enabled = true;
         break;
       case 'storageMinutes': {
-        if (mode === MODES.RECORD) { // 기록모드: 골드 대신 자동 개봉
-          const add = addAutoOpenMs(claim, save.stats, fields, 15 * t * 60000);
-          extra = add > 0 ? ` (자동 개봉 +${formatHours(add)})` : ' (자동 개봉 보관 시간이 가득 참)';
-          break;
-        }
         const earned = Math.floor(save.income.perMinuteIncome * 15 * t);
         gold += earned;
         fields.total_treasure = gold;
@@ -699,7 +597,6 @@ router.post('/skill', handle('서버 오류로 스킬을 쓰지 못했습니다.
 router.post('/enhance', handle('서버 오류로 강화하지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   return withSave(userId, async (client, mode, save) => {
-    requireCollection(mode);
     const level = transcend.enhanceLevel(save.claim);
     if (level >= transcend.ENHANCE_MAX) throw new HttpError(400, `이미 +${transcend.ENHANCE_MAX}입니다. 초월할 수 있습니다!`);
     const cost = transcend.ENHANCE_COSTS[level];
@@ -719,11 +616,10 @@ router.post('/enhance', handle('서버 오류로 강화하지 못했습니다.',
   });
 }));
 
-// 초월: POST /api/box/transcend — +20 상자로 수집모드를 처음부터 다시 시작 (도감·각성 유지, 초월 횟수 +1)
+// 초월: POST /api/box/transcend — +20 상자로 세이브를 처음부터 다시 시작 (도감·각성 유지, 초월 횟수 +1)
 router.post('/transcend', handle('서버 오류로 초월하지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   const result = await withSave(userId, async (client, mode, save) => {
-    requireCollection(mode);
     if (transcend.enhanceLevel(save.claim) < transcend.ENHANCE_MAX) {
       throw new HttpError(400, `상자를 +${transcend.ENHANCE_MAX}까지 강화해야 초월할 수 있습니다.`);
     }
@@ -742,7 +638,6 @@ router.post('/transcend', handle('서버 오류로 초월하지 못했습니다.
 router.post('/dismantle', handle('서버 오류로 분해하지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   return withSave(userId, async (client, mode, save) => {
-    requireCollection(mode);
     const d = collection.getDismantlable(save.owned);
     if (d.count === 0) throw new HttpError(400, '분해할 중복 신화가 없습니다. (같은 신화 2개째부터는 저절로 조각이 됩니다)');
     await store.addItems(client, userId, mode, Object.fromEntries(d.list.map(x => [x.key, -x.count])));
@@ -757,7 +652,6 @@ router.post('/awaken', handle('서버 오류로 각성하지 못했습니다.', 
   const userId = req.user.userId;
   const key = req.body.key;
   return withSave(userId, async (client, mode, save) => {
-    requireCollection(mode);
     if (!collection.MYTHIC_BY_KEY[key]) throw new HttpError(400, '존재하지 않는 신화입니다.');
     if (!save.codex.has(key)) throw new HttpError(400, '도감에 있는 신화만 각성할 수 있습니다.');
     const awaken = { ...(save.claim.mythic_awaken || {}) };
@@ -779,7 +673,6 @@ router.post('/awaken', handle('서버 오류로 각성하지 못했습니다.', 
 router.post('/shard-shop', handle('서버 오류로 구매하지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   return withSave(userId, async (client, mode, save) => {
-    requireCollection(mode);
     if (req.body.item !== 'choiceBox') throw new HttpError(400, '없는 상품입니다.');
     if (save.codex.size >= MYTHICS.length) throw new HttpError(400, '도감을 모두 채워서 고를 신화가 없습니다.');
     const price = collection.CHOICE_BOX_SHARD_PRICE;
@@ -796,7 +689,6 @@ router.post('/mission', handle('서버 오류로 보상을 받지 못했습니�
   const userId = req.user.userId;
   const key = req.body.key;
   return withSave(userId, async (client, mode, save) => {
-    requireCollection(mode);
     const missions = missionsResponse(save);
     let reward;
     if (key === 'allClear') {
@@ -817,9 +709,8 @@ router.post('/mission', handle('서버 오류로 보상을 받지 못했습니�
   });
 }));
 
-function achievementsResponse(mode, claim) {
+function achievementsResponse(claim) {
   const claimed = claim.achievements_claimed || {};
-  if (store.isPrestigeMode(mode)) return { achievements: [], claimableAchievements: 0 };
   const list = ACHIEVEMENTS.map(a => {
     const value = getStatValue(claim, a.stat);
     const isClaimed = Boolean(claimed[a.key]);
@@ -837,27 +728,6 @@ function achievementsResponse(mode, claim) {
   });
   return { achievements: list, claimableAchievements: list.filter(a => a.claimable).length };
 }
-
-// -------------------------------
-// 모드 조회 / 전환: GET, POST /api/box/mode
-// -------------------------------
-router.get('/mode', handle('서버 오류가 발생했습니다.', async (req) => {
-  const mode = await store.getActiveMode(db, req.user.userId);
-  return { mode };
-}));
-
-router.post('/mode', handle('서버 오류로 모드를 전환하지 못했습니다.', async (req) => {
-  const { mode } = req.body;
-  if (!VALID_MODES.includes(mode)) {
-    throw new HttpError(400, '올바르지 않은 모드입니다.');
-  }
-
-  await db.query('UPDATE users SET active_mode = $1 WHERE id = $2', [mode, req.user.userId]);
-  return {
-    message: mode === MODES.RECORD ? '기록모드로 전환했습니다.' : '수집모드로 전환했습니다.',
-    mode,
-  };
-}));
 
 // 충전으로 상자를 열 수 있는지 확인합니다.
 function assertCanOpen(save, quantity) {
@@ -969,14 +839,13 @@ router.post('/open-sealed', handle('서버 오류로 신화 상자를 열지 못
 }));
 
 // -------------------------------
-// 신화 선택 상자 사용: POST /api/box/choose-mythic { key } (수집모드 전용)
+// 신화 선택 상자 사용: POST /api/box/choose-mythic { key }
 // 아직 도감에 없는 신화 중 고른 1종을 받습니다.
 // -------------------------------
 router.post('/choose-mythic', handle('서버 오류로 신화를 받지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   const key = req.body.key;
   return withSave(userId, async (client, mode, save) => {
-    if (mode !== MODES.COLLECTION) throw new HttpError(400, '신화 선택 상자는 수집모드 전용입니다.');
     if ((save.claim.mythic_choice_boxes || 0) < 1) throw new HttpError(400, '신화 선택 상자가 없습니다.');
     if (!MYTHIC_KEYS.includes(key)) throw new HttpError(400, '존재하지 않는 신화입니다.');
     if (save.codex.has(key)) throw new HttpError(400, '이미 도감에 있는 신화입니다. 다른 신화를 선택하십시오.');
@@ -1168,20 +1037,16 @@ router.post('/buy-boxes', handle('서버 오류로 구매에 실패했습니다.
 // -------------------------------
 // 출석 보상 (하루 한 번, 연속 출석 1~7일차) — game/attendance.js
 // -------------------------------
-function attendanceRewardText(reward, mode) {
-  const isCollection = mode === MODES.COLLECTION;
-  if (!isCollection) return `자동 개봉 ${attendance.RECORD_AUTO_OPEN_HOURS[reward.day - 1]}시간`;
+function attendanceRewardText(reward) {
   if (reward.type === 'gold') return `골드 ${reward.minutes >= 60 ? `${reward.minutes / 60}시간` : `${reward.minutes}분`} 수입`;
   if (reward.type === 'autoOpen') return `자동 개봉 ${reward.hours}시간`;
-  return isCollection
-    ? `신화 선택 상자 1개 + 신화 조각 ${reward.shards}`
-    : `골드 ${reward.minutes / 60}시간 수입 + 자동 개봉 ${reward.hours}시간`;
+  return `신화 선택 상자 1개 + 신화 조각 ${reward.shards}`;
 }
-function attendanceResponse(mode, raw, day) {
+function attendanceResponse(raw, day) {
   const state = attendance.attendanceState(raw, day);
   return {
     ...state,
-    rewards: attendance.ATTENDANCE_REWARDS.map(r => ({ day: r.day, grand: r.type === 'grand', text: attendanceRewardText(r, mode) })),
+    rewards: attendance.ATTENDANCE_REWARDS.map(r => ({ day: r.day, grand: r.type === 'grand', text: attendanceRewardText(r) })),
   };
 }
 
@@ -1190,9 +1055,9 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
   return withSave(userId, async (client, mode, save) => {
     const row = await client.query('SELECT attendance FROM users WHERE id = $1 FOR UPDATE', [userId]);
     const all = row.rows[0] && row.rows[0].attendance;
-    const raw = attendance.modeRecord(all, mode); // 모드마다 따로
+    const raw = attendance.readRecord(all);
     const state = attendance.attendanceState(raw, save.day);
-    if (state.claimedToday) throw new HttpError(400, `오늘 ${mode === MODES.RECORD ? '기록모드' : '수집모드'} 출석 보상은 이미 받았습니다. 내일 오전 9시부터 다시 받을 수 있습니다.`);
+    if (state.claimedToday) throw new HttpError(400, '오늘 출석 보상은 이미 받았습니다. 내일 오전 9시부터 다시 받을 수 있습니다.');
 
     const reward = attendance.ATTENDANCE_REWARDS[state.cycleDay - 1];
     const { claim } = save;
@@ -1218,31 +1083,23 @@ router.post('/attendance', handle('출석 보상을 받지 못했습니다.', as
       parts.push(`자동 개봉 +${formatHours(add)}`);
     };
 
-    if (mode === MODES.RECORD) {
-      // 기록모드: 골드 없이 자동 개봉만 (game/attendance.js RECORD_AUTO_OPEN_HOURS)
-      const hours = attendance.RECORD_AUTO_OPEN_HOURS[state.cycleDay - 1];
-      const add = addAutoOpenMs(claim, save.stats, fields, hours * HOUR_MS);
-      parts.push(add > 0 ? `자동 개봉 +${formatHours(add)}` : '자동 개봉 보관 시간이 가득 차 있습니다');
-    } else if (reward.type === 'gold') giveGold(reward.minutes, reward.min);
+    if (reward.type === 'gold') giveGold(reward.minutes, reward.min);
     else if (reward.type === 'autoOpen') giveAutoOpen(reward.hours);
-    else if (mode === MODES.COLLECTION) {
+    else {
       fields.mythic_choice_boxes = (claim.mythic_choice_boxes || 0) + 1;
       fields.mythic_shards = (Number(claim.mythic_shards) || 0) + reward.shards;
       parts.push('신화 선택 상자 +1', `신화 조각 +${reward.shards}`);
-    } else {
-      giveGold(reward.minutes, reward.min);
-      giveAutoOpen(reward.hours);
     }
 
     await store.updateClaim(client, userId, mode, fields);
     const record = attendance.nextRecord(raw, save.day);
-    await client.query('UPDATE users SET attendance = $2 WHERE id = $1', [userId, JSON.stringify(attendance.withModeRecord(all, mode, record))]);
+    await client.query('UPDATE users SET attendance = $2 WHERE id = $1', [userId, JSON.stringify(attendance.writeRecord(all, record))]);
     return {
       mode,
       message: `📅 출석 ${state.cycleDay}일차! ${parts.join(' · ')}`,
       cycleDay: state.cycleDay,
       totalTreasure: gold,
-      attendance: attendanceResponse(mode, record, save.day),
+      attendance: attendanceResponse(record, save.day),
     };
   });
 }));
@@ -1266,11 +1123,10 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
 
   return withUserTransaction(userId, async (client) => {
     const mode = await store.getActiveMode(client, userId);
-    const isRecordMode = mode === MODES.RECORD;
 
     const save = await store.settle(client, userId, mode);
     if (!save) {
-      return { mode, isRecordMode, charges: 0, maxCharges: MAX_BOX_CHARGES, totalTreasure: 0 };
+      return { mode, charges: 0, maxCharges: MAX_BOX_CHARGES, totalTreasure: 0 };
     }
     const { claim } = save;
 
@@ -1298,21 +1154,17 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
     }
     return {
       mode,
-      isRecordMode,
       goldenBox,
       rankReward,
-      choiceBox: choiceBoxResponse(mode, save),
-      collection: collectionResponse(mode, save),
-      skills: skillsResponse(mode, save),
+      choiceBox: choiceBoxResponse(save),
+      collection: collectionResponse(save),
+      skills: skillsResponse(save),
       dailyGrant: save.dailyGrant || null,
-      attendance: attendanceResponse(mode, attendance.modeRecord(attendanceRow.rows[0] && attendanceRow.rows[0].attendance, mode), save.day),
-      ...achievementsResponse(mode, claim),
-      season: seasonResponse(mode, save),
-      seasonChange: save.seasonChange,
-      codex: codexSummary(mode, save),
-      pace: paceResponse(mode, save),
+      attendance: attendanceResponse(attendance.readRecord(attendanceRow.rows[0] && attendanceRow.rows[0].attendance), save.day),
+      ...achievementsResponse(claim),
+      daily: dailyResponse(save),
+      codex: codexSummary(save),
       sealed: sealedResponse(save),
-      seasonBest: isRecordMode ? await findMyRank(client, userId, save.season) : null,
       ...chargeResponse(save.chargeInfo),
       tapProgress: Number(save.claim.tap_progress) || 0,
       tapsPerBox: tapsPerBoxOf(save),
@@ -1328,13 +1180,10 @@ router.get('/status', handle('서버 오류가 발생했습니다.', async (req)
       pityReduction: save.stats.effects.pity, // 아이템 효과·이번 주 규칙으로 줄어든 천장
       boxPrice: boxPriceOf(save),
       boxPricing: boxPricingOf(save),
-      rebirthGoldRequired: REBIRTH_GOLD_REQUIRED,
       itemEffects: activeItemEffects(save),
       income: incomeResponse(save),
-      collectorRank: mode === MODES.COLLECTION ? getCollectorRank(save.codex.size) : null,
-      rebirthCount: claim.rebirth_count,
-      runStartedAt: claim.run_started_at,
-      ...progressionResponse(mode, save),
+      collectorRank: getCollectorRank(save.codex.size),
+      ...progressionResponse(save),
       ...autoEventResponse(save),
       awaySummary: awaySummary(save),
       comeback,
@@ -1366,7 +1215,6 @@ router.post('/upgrade', handle('서버 오류로 업그레이드에 실패했습
   if (!upgrade) throw new HttpError(400, '존재하지 않는 업그레이드입니다.');
 
   return withSave(userId, async (client, mode, save) => {
-    if (upgrade.collectionOnly && mode !== MODES.COLLECTION) throw new HttpError(400, '수집모드 전용 강화입니다.');
     const level = save.claim[upgrade.column];
     if (level >= upgrade.maxLevel) throw new HttpError(400, '이미 최대 레벨입니다.');
 
@@ -1393,7 +1241,7 @@ router.post('/upgrade', handle('서버 오류로 업그레이드에 실패했습
       key: upgrade.key,
       level: level + 1,
       totalTreasure: gold - cost,
-      upgrades: progressionResponse(mode, save).upgrades,
+      upgrades: progressionResponse(save).upgrades,
     };
   });
 }));
@@ -1481,7 +1329,7 @@ router.post('/auto-craft', handle('서버 오류로 자동 합성 설정에 실�
 // -------------------------------
 // 아이템 잠금: POST /api/box/lock { itemKey, locked }
 // -------------------------------
-// 잠근 아이템은 수동 합성·전체 합성·자동 합성의 재료로 쓰이지 않습니다. (모드별, 환생해도 유지)
+// 잠근 아이템은 수동 합성·전체 합성·자동 합성의 재료로 쓰이지 않습니다.
 router.post('/lock', handle('서버 오류로 잠금 설정에 실패했습니다.', async (req) => {
   const userId = req.user.userId;
   const { itemKey } = req.body;
@@ -1530,7 +1378,6 @@ router.post('/golden-box', handle('서버 오류로 황금 상자를 열지 못�
     const { claim, now } = save;
     const fields = { golden_box_next_at: new Date(now.getTime() + randomGoldenGap(save)) };
     const result = { reward: pickGoldenReward() };
-    if (mode === MODES.RECORD && result.reward === 'gold') result.reward = 'boxes'; // 기록모드는 골드 대신 상자
     let gold = claim.total_treasure;
     const statDeltas = { golden: 1 };
 
@@ -1571,8 +1418,8 @@ router.post('/golden-box', handle('서버 오류로 황금 상자를 열지 못�
       const remaining = Number(claim.auto_open_remaining_ms);
       const add = Math.min(HOUR_MS, save.stats.storageMs - remaining);
       if (add <= 0) {
-        // 보관 시간이 꽉 찼으면 대신: 수집모드 골드 / 기록모드 상자
-        if (mode === MODES.RECORD) await giveBoxes(); else giveGold();
+        // 보관 시간이 꽉 찼으면 대신 골드
+        giveGold();
       } else {
         fields.auto_open_remaining_ms = remaining + add;
         fields.auto_open_enabled = true;
@@ -1599,7 +1446,6 @@ router.post('/achievement', handle('서버 오류로 업적 보상을 받지 못
 
   return withSave(userId, async (client, mode, save) => {
     const { claim } = save;
-    if (store.isPrestigeMode(mode)) throw new HttpError(400, '업적은 수집모드 전용입니다.');
     const claimedMap = claim.achievements_claimed || {};
     if (claimedMap[achievement.key]) throw new HttpError(400, '이미 보상을 받은 업적입니다.');
     if (getStatValue(claim, achievement.stat) < achievement.goal) throw new HttpError(400, '아직 달성하지 못한 업적입니다.');
@@ -1615,9 +1461,6 @@ router.post('/achievement', handle('서버 오류로 업적 보상을 받지 못
     if (achievement.reward.mythicChoice) {
       fields.mythic_choice_boxes = (claim.mythic_choice_boxes || 0) + achievement.reward.mythicChoice;
     }
-    if (achievement.reward.points) {
-      fields.prestige_points = claim.prestige_points + achievement.reward.points;
-    }
     await store.updateClaim(client, userId, mode, fields);
 
     return {
@@ -1625,48 +1468,6 @@ router.post('/achievement', handle('서버 오류로 업적 보상을 받지 못
       mode,
       key: achievement.key,
       totalTreasure: gold,
-    };
-  });
-}));
-
-// -------------------------------
-// 환생 상점: POST /api/box/prestige-shop { key } (기록모드 전용)
-// -------------------------------
-// 환생 포인트로 영구 특성을 삽니다. 시작 자금·자동 개봉 비축은 다음 판부터 적용됩니다.
-router.post('/prestige-shop', handle('서버 오류로 구매에 실패했습니다.', async (req) => {
-  const userId = req.user.userId;
-  const perk = PRESTIGE_PERKS.find(p => p.key === req.body.key);
-  if (!perk) throw new HttpError(400, '존재하지 않는 특성입니다.');
-
-  return withSave(userId, async (client, mode, save) => {
-    if (!store.isPrestigeMode(mode)) throw new HttpError(400, '환생 상점은 기록모드 전용입니다.');
-
-    const level = getPerkLevel(save.claim, perk.key);
-    if (level >= perk.maxLevel) throw new HttpError(400, '이미 최대 레벨입니다.');
-    const cost = getPerkCost(perk, level);
-    if (save.claim.prestige_points < cost) {
-      throw new HttpError(400, `환생 포인트가 부족합니다. (필요: ${cost}개)`);
-    }
-
-    const perks = { ...(save.claim.prestige_perks || {}), [perk.key]: level + 1 };
-    const fields = {
-      prestige_points: save.claim.prestige_points - cost,
-      prestige_perks: JSON.stringify(perks),
-    };
-    // 타고난 장인은 지금 판에도 바로 자동 합성을 열어줍니다.
-    if (perk.key === 'autoCraft' && !save.claim[AUTO_CRAFT.unlockedColumn]) {
-      fields[AUTO_CRAFT.unlockedColumn] = true;
-      fields[AUTO_CRAFT.enabledColumn] = true;
-    }
-    await store.updateClaim(client, userId, mode, fields);
-
-    const nextRunOnly = ['startGold', 'startAuto'].includes(perk.key);
-    return {
-      message: `${perk.emoji} ${perk.name} Lv.${level + 1}! ${perk.desc}${nextRunOnly ? ' (다음 판부터 적용)' : ''}`,
-      mode,
-      key: perk.key,
-      level: level + 1,
-      points: fields.prestige_points,
     };
   });
 }));
@@ -1748,7 +1549,7 @@ router.get('/collection', handle('서버 오류가 발생했습니다.', async (
   const userId = req.user.userId;
 
   return withSave(userId, async (client, mode, save) => {
-    // 발견 기록: 기록모드에선 "이번 판" 한정, 수집모드에선 영구
+    // 발견 기록 (영구)
     const discoveryResult = await client.query(
       'SELECT item_key, first_discovered_at FROM user_discoveries WHERE user_id = $1 AND mode = $2',
       [userId, mode]
@@ -1758,8 +1559,8 @@ router.get('/collection', handle('서버 오류가 발생했습니다.', async (
     const incomeByKey = {};
     save.income.items.forEach(item => { incomeByKey[item.key] = item.incomePerMinute; });
 
-    // 가방 목록: 일반~전설 전부 + 이번 주 신화 10종 + 그 밖에 갖고 있는 지난 시즌 신화
-    // (수집모드의 신화 100종 전체는 GET /codex 로 따로 봅니다)
+    // 가방 목록: 일반~전설 전부 + 이번 주 신화 10종 + 그 밖에 갖고 있는 신화
+    // (신화 100종 전체는 GET /codex 로 따로 봅니다)
     // 아이템 숙련도(★): 같은 아이템을 많이 모을수록 붙고, 그 아이템의 수입이 올라갑니다.
     const locked = store.lockedSet(save.claim);
     const dexItems = getSeasonDexItems(save.rotation);
@@ -1790,173 +1591,16 @@ router.get('/collection', handle('서버 오류가 발생했습니다.', async (
 
     return {
       mode,
-      isRecordMode: mode === MODES.RECORD,
       collection,
       totalTreasure: save.claim.total_treasure,
       itemEffects: activeItemEffects(save),
-      season: seasonResponse(mode, save),
-      codex: codexSummary(mode, save),
-      collectorRank: mode === MODES.COLLECTION ? getCollectorRank(save.codex.size) : null,
+      daily: dailyResponse(save),
+      codex: codexSummary(save),
+      collectorRank: getCollectorRank(save.codex.size),
       income: incomeResponse(save),
-      prestige: progressionResponse(mode, save).prestige,
     };
   });
 }));
-
-// -------------------------------
-// 초심으로 돌아가기: POST /api/box/reset-run
-// -------------------------------
-// 언제든 지금 세이브(현재 모드)를 포기하고 처음부터 다시 시작할 수 있습니다.
-// - 기록모드: 골드·아이템·도감·업그레이드·자동화를 전부 초기화합니다 (환생 포인트는 유지).
-// - 수집모드: 사용할 수 없습니다. (도감/천장이 영구라서 초기화가 무한 파밍 통로가 됨)
-// 환생과 달리 "성공한 기록"이 아니라서 rebirth_count나 랭킹, 환생 포인트에는 남지 않습니다.
-router.post('/reset-run', handle('서버 오류가 발생했습니다.', async (req) => {
-  const userId = req.user.userId;
-
-  return withUserTransaction(userId, async (client) => {
-    const mode = await store.getActiveMode(client, userId);
-
-    // [보안/밸런스] 수집모드에서는 초심으로 돌아가기를 막습니다.
-    // 수집모드는 도감과 신화 천장이 영구 보존되는데, 초기화가 골드를 2000G로 되돌려주면
-    // "초기화 → 2000G로 상자 구매 → 초기화"를 스크립트로 반복해서 무한히 공짜 상자를 열고
-    // 도감/천장을 순식간에 채울 수 있습니다.
-    if (mode !== MODES.RECORD) {
-      throw new HttpError(400, '수집모드에서는 초심으로 돌아갈 수 없습니다.');
-    }
-
-    const now = new Date();
-    const claim = await store.getClaim(client, userId, mode, ['prestige_perks'], { forUpdate: true });
-    if (!claim) throw new HttpError(400, NOT_STARTED_MESSAGE);
-    const startGold = await store.resetSave(client, userId, mode, now, { claim });
-
-    return {
-      message: '초심으로 돌아갔습니다. 도감도 함께 초기화되었습니다. 다시 도전하십시오!',
-      mode,
-      totalTreasure: startGold,
-      runStartedAt: now,
-    };
-  });
-}));
-
-// -------------------------------
-// 환생: POST /api/box/rebirth (기록모드 전용)
-// -------------------------------
-// 이번 판에 번 골드 5만 G당 환생 포인트 1개를 받습니다. 포인트는 환생 상점에서 영구 특성을 사는 데 씁니다.
-router.post('/rebirth', handle('서버 오류로 환생에 실패했습니다.', async (req) => {
-  const userId = req.user.userId;
-
-  return withUserTransaction(userId, async (client) => {
-    const mode = await store.getActiveMode(client, userId);
-    if (mode !== MODES.RECORD) {
-      throw new HttpError(400, '수집모드에서는 환생할 수 없습니다. 기록모드로 전환해 주십시오.');
-    }
-
-    const save = await store.settle(client, userId, mode);
-    if (!save) throw new HttpError(400, NOT_STARTED_MESSAGE);
-    const { claim } = save;
-
-    const currentGold = claim.total_treasure;
-    if (currentGold < REBIRTH_GOLD_REQUIRED) {
-      throw new HttpError(400, `${REBIRTH_GOLD_REQUIRED.toLocaleString()}G가 필요합니다. (현재 ${currentGold.toLocaleString()}G)`);
-    }
-
-    const now = save.now;
-    const durationMs = now - new Date(claim.run_started_at);
-    const rebirthNumber = claim.rebirth_count + 1;
-    const mythicBonus = mythicKindsThisRun(save);
-    const prestigeGained = getPrestigePointsForRun(claim.run_gold_earned) + mythicBonus;
-
-    await client.query(
-      `INSERT INTO rebirth_history (user_id, mode, rebirth_number, duration_ms, completed_at, season)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [userId, mode, rebirthNumber, durationMs, now, save.season]
-    );
-
-    // 환생은 "이번 판"을 완전히 새로 시작하는 것이므로, 보유 아이템뿐 아니라
-    // 도감(발견기록)·업그레이드·자동화도 함께 초기화합니다. 환생 포인트만 쌓입니다.
-    const startGold = await store.resetSave(client, userId, mode, now, {
-      rebirthCount: rebirthNumber,
-      prestigeGain: prestigeGained,
-      claim,
-    });
-
-    // 시즌 최고 기록이면 이번 판 구간 기록을 "최고 기록 구간"으로 저장합니다. (다음 판 페이스 비교용)
-    const previousBestMs = claim.best_run_ms != null ? Number(claim.best_run_ms) : null;
-    const isNewBest = previousBestMs === null || durationMs < previousBestMs;
-    if (isNewBest) {
-      const splits = (Array.isArray(claim.run_splits) ? claim.run_splits : []).slice(0, SPLIT_STEPS - 1);
-      await store.updateClaim(client, userId, mode, {
-        best_splits: JSON.stringify([...splits, durationMs]),
-        best_run_ms: durationMs,
-      });
-    }
-
-    return {
-      message: `${rebirthNumber}번째 환생을 달성했습니다! 처음부터 다시 시작합니다.`,
-      mode,
-      rebirthNumber,
-      durationMs,
-      previousBestMs,
-      isNewBest,
-      prestigeGained,
-      prestigePoints: claim.prestige_points + prestigeGained,
-      totalTreasure: startGold,
-      runStartedAt: now,
-    };
-  });
-}));
-
-// -------------------------------
-// 환생 기록 조회: GET /api/box/rebirth/history (기록모드 전용 개념)
-// -------------------------------
-router.get('/rebirth/history', handle('서버 오류가 발생했습니다.', async (req) => {
-  const historyResult = await db.query(
-    `SELECT rebirth_number, duration_ms, completed_at, season FROM rebirth_history
-     WHERE user_id = $1 AND mode = 'record' ORDER BY rebirth_number ASC`,
-    [req.user.userId]
-  );
-
-  return {
-    history: historyResult.rows.map(r => ({
-      rebirthNumber: r.rebirth_number,
-      durationMs: parseInt(r.duration_ms, 10),
-      completedAt: r.completed_at,
-      season: r.season,
-    })),
-    goldRequired: REBIRTH_GOLD_REQUIRED,
-    season: getSeason(),
-  };
-}));
-
-// -------------------------------
-// 랭킹 조회: GET /api/box/leaderboard (페이지네이션, 기록모드 전용)
-// -------------------------------
-// 랭킹 화면에서 페이지에 내가 안 보일 때, 내 최고 기록과 전체 순위를 따로 계산합니다.
-// runner: 트랜잭션 안(상태 조회)에서는 그 client를 넘겨야 합니다. 트랜잭션이 연결을 쥔 채로
-// 연결을 하나 더 빌리면, 요청이 몰릴 때 연결 풀이 바닥나 서로 기다리다 500이 납니다.
-async function findMyRank(runner, userId, season) {
-  const myBestResult = await runner.query(
-    `SELECT MIN(duration_ms) AS best_duration_ms FROM rebirth_history
-     WHERE user_id = $1 AND mode = 'record' AND season = $2`,
-    [userId, season]
-  );
-  const myBest = myBestResult.rows[0]?.best_duration_ms;
-  if (!myBest) return null;
-
-  const rankResult = await runner.query(
-    `SELECT COUNT(*) + 1 AS rank FROM (
-       SELECT user_id, MIN(duration_ms) AS best FROM rebirth_history
-       WHERE mode = 'record' AND season = $2 GROUP BY user_id
-     ) t WHERE t.best < $1`,
-    [myBest, season]
-  );
-  return {
-    rank: parseInt(rankResult.rows[0].rank, 10),
-    bestDurationMs: parseInt(myBest, 10),
-    isMe: true,
-    outsideCurrentPage: true,
-  };
-}
 
 // 수집가 칭호 (랭킹에서 닉네임 옆에 표시): userId → { emoji, name }
 const MYTHIC_KEYS = MYTHICS.map(m => m.key);
@@ -1983,117 +1627,10 @@ async function collectorTitlesFor(userIds) {
   return Object.fromEntries(userIds.map(id => [id, { ...collectorTitle(counts[id] || 0), transcend: transcends[id] || 0 }]));
 }
 
-// 신화 수집 랭킹: 수집모드 신화 도감 수가 많은 순, 같으면 그 수를 먼저 채운(마지막 발견이 빠른) 순
-const CODEX_RANK_CTE = `
-  WITH c AS (
-    SELECT user_id, COUNT(*) AS cnt, MAX(first_discovered_at) AS reached_at
-    FROM user_discoveries
-    WHERE mode = 'collection' AND item_key = ANY($1::text[])
-    GROUP BY user_id
-  )`;
-
-async function collectionLeaderboard(userId, page, pageSize, offset) {
-  const [totalResult, result, mineResult] = await Promise.all([
-    db.query(`${CODEX_RANK_CTE} SELECT COUNT(*) AS total FROM c`, [MYTHIC_KEYS]),
-    db.query(
-      `${CODEX_RANK_CTE}
-       SELECT u.id AS user_id, u.nickname, c.cnt FROM c JOIN users u ON u.id = c.user_id
-       ORDER BY c.cnt DESC, c.reached_at ASC, u.id ASC
-       LIMIT $2 OFFSET $3`,
-      [MYTHIC_KEYS, pageSize, offset]
-    ),
-    db.query(
-      `${CODEX_RANK_CTE}
-       SELECT me.cnt, (SELECT COUNT(*) + 1 FROM c o
-                       WHERE o.cnt > me.cnt OR (o.cnt = me.cnt AND (o.reached_at < me.reached_at
-                         OR (o.reached_at = me.reached_at AND o.user_id < me.user_id)))) AS rank
-       FROM c me WHERE me.user_id = $2`,
-      [MYTHIC_KEYS, userId]
-    ),
-  ]);
-  const totalPlayers = parseInt(totalResult.rows[0].total, 10);
-  const titles = await collectorTitlesFor(result.rows.map(r => r.user_id));
-  const leaderboard = result.rows.map((row, index) => ({
-    rank: offset + index + 1,
-    nickname: row.nickname,
-    count: parseInt(row.cnt, 10),
-    title: titles[row.user_id],
-    isMe: row.user_id === userId,
-  }));
-  const mine = mineResult.rows[0];
-  const myRank = leaderboard.find(r => r.isMe) || (mine ? {
-    rank: parseInt(mine.rank, 10), count: parseInt(mine.cnt, 10), isMe: true, outsideCurrentPage: true,
-  } : null);
-  return {
-    type: 'collection',
-    leaderboard, myRank, page, pageSize, totalPlayers,
-    totalPages: Math.max(1, Math.ceil(totalPlayers / pageSize)),
-    total: MYTHICS.length,
-  };
-}
-
-// ?type=collection 이면 신화 수집 랭킹, 아니면 기록모드 시즌 랭킹(환생 최단 기록)
-router.get('/leaderboard', handle('서버 오류가 발생했습니다.', async (req) => {
-  const userId = req.user.userId;
-  const pageSize = LEADERBOARD_PAGE_SIZE;
-  // 아주 큰 쪽 번호는 DB에 무거운 OFFSET 만 시키므로 상한을 둠
-  const page = Math.min(10000, Math.max(1, parseInt(req.query.page, 10) || 1));
-  const offset = (page - 1) * pageSize;
-  if (req.query.type === 'collection') return collectionLeaderboard(userId, page, pageSize, offset);
-
-  // ?season=1 처럼 지난 시즌도 볼 수 있습니다 (없거나 잘못된 값이면 현재 시즌)
-  const currentSeason = getSeason();
-  const requestedSeason = parseInt(req.query.season, 10);
-  const season = requestedSeason >= 1 && requestedSeason <= currentSeason ? requestedSeason : currentSeason;
-
-  const [totalResult, result] = await Promise.all([
-    db.query(
-      `SELECT COUNT(*) AS total FROM (
-         SELECT user_id FROM rebirth_history WHERE mode = 'record' AND season = $1 GROUP BY user_id
-       ) t`,
-      [season]
-    ),
-    db.query(
-      `SELECT u.id AS user_id, u.nickname, MIN(rh.duration_ms) AS best_duration_ms
-       FROM rebirth_history rh
-       JOIN users u ON u.id = rh.user_id
-       WHERE rh.mode = 'record' AND rh.season = $3
-       GROUP BY u.id, u.nickname
-       ORDER BY best_duration_ms ASC
-       LIMIT $1 OFFSET $2`,
-      [pageSize, offset, season]
-    ),
-  ]);
-
-  const totalPlayers = parseInt(totalResult.rows[0].total, 10);
-  const totalPages = Math.max(1, Math.ceil(totalPlayers / pageSize));
-  const titles = await collectorTitlesFor(result.rows.map(r => r.user_id));
-
-  const leaderboard = result.rows.map((row, index) => ({
-    rank: offset + index + 1,
-    nickname: row.nickname,
-    bestDurationMs: parseInt(row.best_duration_ms, 10),
-    title: titles[row.user_id],
-    isMe: row.user_id === userId,
-  }));
-
-  const myRank = leaderboard.find(r => r.isMe) || await findMyRank(db, userId, season);
-
-  return {
-    type: 'record',
-    leaderboard, myRank, page, pageSize, totalPlayers, totalPages,
-    season,
-    currentSeason,
-    seasonStartsAt: getSeasonStart(season),
-    seasonEndsAt: getSeasonEnd(season),
-    goldRequired: SEASON_GOLD_REQUIRED[season] || REBIRTH_GOLD_REQUIRED,
-  };
-}));
-
 // -------------------------------
-// 신화 도감 조회: GET /api/box/codex (수집모드 전용 · 영구)
+// 신화 도감 조회: GET /api/box/codex (영구)
 // -------------------------------
-// 수집모드에서 얻은 신화 100종을 날짜별 묶음(10종씩)으로 나눠서, 얻었는지와 다음에 언제 나오는지를 알려줍니다.
+// 얻은 신화 100종을 날짜별 묶음(10종씩)으로 나눠서, 얻었는지와 다음에 언제 나오는지를 알려줍니다.
 router.get('/codex', handle('서버 오류가 발생했습니다.', async (req) => {
   const userId = req.user.userId;
   const result = await db.query(
