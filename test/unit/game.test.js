@@ -259,23 +259,103 @@ test('자유 사냥터: 구역 수준은 M · M+2 · M+4(최대 50), 같은 체�
 });
 
 const Q = require('../../game/quests');
-const FACTS = { level: 1, best: 0, enhMax: 0, equipped: 0, skill: 1, boxes: 0 };
+const FACTS = { level: 1, best: {}, enhMax: 0, equipped: 0, skill: 1, boxes: 0, crafts: 0, upgrades: 0 };
 test('퀘스트: 메인은 차례대로, 서브는 단계마다, 토벌 의뢰는 넘친 만큼 다음으로 이어짐', () => {
   const q = Q.normalize({});
   assert.equal(Q.view(q, FACTS).main.claimable, false);
+  // 첫 단계는 들르기: 맞는 곳을 봐야 통과, 두 번 통과하지 않음
+  assert.equal(Q.passVisit(q, 'rank'), false);
+  assert.equal(Q.passVisit(q, 'talk'), true);
+  assert.equal(Q.passVisit(q, 'talk'), false);
   Q.addCounts(q, { kill: 60, fit: 60, nope: 5 });
-  let v = Q.view(q, FACTS);
+  const v = Q.view(q, FACTS);
   assert.ok(v.main.claimable);
   Q.markClaimed(q, 'main', '0');
-  assert.equal(Q.view(q, FACTS).main.step, 2);
+  Q.startMain(q, FACTS);
+  const m = Q.view(q, FACTS).main;
+  assert.deepEqual([m.step, m.stat, m.claimable, m.chapter.no], [2, 'kill', true, 1]);
   assert.equal(v.sub.find(c => c.key === 'kill').claimable, true);
   Q.markClaimed(q, 'sub', 'kill');
   assert.equal(Q.view(q, FACTS).sub.find(c => c.key === 'kill').goal, Q.SUB[0].goals[1]);
   Q.markClaimed(q, 'loop', 'loop');
   const loop = Q.view(q, FACTS).repeat.find(c => c.type === 'loop');
   assert.deepEqual([loop.progress, loop.count, loop.claimable], [10, 1, false]);
+});
+test('메인 이야기: "지금부터" 목표는 그 단계가 시작된 뒤부터 세고, 던전 기록은 정한 수준 이상 방만, 예전 이야기 진행은 버림', () => {
+  const at = (stat, more = () => true) => Q.MAIN.findIndex(m => m.stat === stat && more(m));
+  const q = Q.normalize({ mv: 2, main: at('boxes') });
+  Q.startMain(q, { ...FACTS, boxes: 50 });
+  assert.equal(Q.view(q, { ...FACTS, boxes: 53 }).main.progress, 3);
+  q.main = at('best', m => m.room === 10);
+  Q.startMain(q, FACTS);
+  assert.equal(Q.view(q, { ...FACTS, best: { 5: 40, 10: 7, 12: 9 } }).main.progress, 9);
+  // 저장했다 읽어도 그대로, 예전 버전(mv 없음)은 메인만 처음부터 · 누적 횟수와 서브는 유지
+  assert.equal(Q.normalize(JSON.parse(JSON.stringify(q))).main, q.main);
+  const old = Q.normalize({ s: { kill: 9 }, main: 12, sub: { kill: 1 } });
+  assert.deepEqual([old.main, old.s.kill, old.sub.kill], [0, 9, 1]);
+});
+test('메인 이야기: 장이 끝날 때마다 조각이 늘고, 모두 끝내면 완주 보상을 한 번 받음', () => {
+  const q = Q.normalize({ mv: 2, main: Q.CHAPTERS[0].steps.length });
+  let v = Q.view(q, FACTS);
+  assert.deepEqual([v.shards, v.main.chapter.no, v.main.step, v.final.main.claimable], [1, 2, 1, false]);
+  assert.deepEqual(Q.story(q).map(c => [c.no, Boolean(c.close)]), [[1, true], [2, false]], '끝난 장은 끝까지, 지금 장은 처음만');
   q.main = Q.MAIN.length;
-  assert.equal(Q.view(q, FACTS).main, null, '모두 끝나면 없음');
+  v = Q.view(q, FACTS);
+  assert.equal(v.main, null, '모두 끝나면 없음');
+  assert.deepEqual([v.shards, v.final.main.claimable, v.final.sub.claimable], [5, true, false]);
+  Q.markClaimed(q, 'final', 'main');
+  assert.deepEqual([Q.view(q, FACTS).final.main.claimable, Q.view(q, FACTS).final.main.done], [false, true]);
+  assert.equal(Q.story(q).length, 5);
+  for (const d of Q.SUB) q.sub[d.key] = d.goals.length;
+  assert.equal(Q.view(q, FACTS).final.sub.claimable, true);
+});
+test('메인 이야기: 모든 단계가 셀 수 있는 목표이고, 문구는 합쇼체이며 목표 한 줄은 짧음', () => {
+  const known = [...Q.COUNTERS, 'visit', 'loop', 'best', 'level', 'enhMax', 'equipped', 'skill', 'boxes', 'crafts', 'upgrades'];
+  const lines = [];
+  for (const c of Q.CHAPTERS) lines.push(...[...c.open, ...c.close].map(x => (Array.isArray(x) ? x[1] : x)));
+  for (const m of Q.MAIN) {
+    assert.ok(known.includes(m.stat), m.text);
+    assert.ok(['chief', 'smith', 'clerk'].includes(m.npc) && m.goal >= 1 && m.reward.stones > 0, m.text);
+    assert.ok([...m.text].length <= 20, `목표가 김: ${m.text}`);
+    lines.push(m.say);
+  }
+  for (const t of lines) for (const s of t.replace(/"/g, '').split(/(?<=[.?!])\s+/)) assert.match(s, /(다|까|오|고)[.?]$/, `합쇼체가 아님: ${s}`);
+});
+
+test('사냥 피해: 1레벨에도 좋은 무기 · 강화 한 번의 차이가 피해에 보이고, 몬스터를 잡는 데 드는 횟수는 레벨마다 비슷함', () => {
+  const hit = (rarity, enh) => Math.round(H.tapDamage(1, H.gearStat('weapon', 1, rarity, enh)));
+  const list = [Math.round(H.tapDamage(1)), hit('rare', 0), hit('rare', 2), hit('epic', 2), hit('legendary', 2)];
+  assert.equal(list[0], 10, '맨손');
+  for (let i = 1; i < list.length; i++) assert.ok(list[i] > list[i - 1], list.join(' '));
+  assert.ok(H.gearStat('weapon', 1, 'rare', 1) > H.gearStat('weapon', 1, 'rare', 0), '+1 도 숫자가 오름');
+  for (const L of [1, 10, 30]) assert.ok(Math.abs(H.monsterHp(L, 'normal', 1) / H.refDamage(L) - H.monsterHp(1, 'normal', 1) / H.refDamage(1)) < 0.2);
+});
+
+test('퀘스트 문서(docs/QUESTS.md)가 지금 표와 같음 — 다르면 node scripts/quest-doc.js 를 실행하십시오', () => {
+  const doc = require('../../scripts/quest-doc');
+  assert.equal(require('node:fs').readFileSync(doc.FILE, 'utf8'), doc.build());
+});
+
+const HR = require('../../game/huntrank');
+test('주간 랭킹 점수: 내 레벨에 맞는 몬스터는 레벨이 달라도 같은 점수, 높은 몬스터는 최대 1.5배, 너무 낮으면 0점', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  near(HR.killScore(3, 'normal', 3), HR.killScore(40, 'normal', 40));
+  near(HR.killScore(5, 'normal', 5, { wave: 1 }), 10);
+  near(HR.killScore(5, 'normal', 5), 6);                               // 자유 사냥터 0.6배
+  near(HR.killScore(5, 'normal', 5, { share: 0.5 }), 3);               // 준 피해만큼
+  near(HR.killScore(10, 'boss', 5, { wave: 5 }), 10 * 12 * 1.5);       // 수준 차이 상한
+  assert.ok(HR.killScore(5, 'normal', 10, { wave: 1 }) > 0 && HR.killScore(5, 'normal', 10, { wave: 1 }) < 10);
+  assert.equal(HR.killScore(4, 'normal', 10, { wave: 1 }), 0);
+  assert.ok(HR.killScore(5, 'normal', 5, { wave: 21 }) > HR.killScore(5, 'normal', 5, { wave: 1 }), '깊을수록 높음');
+});
+test('주간 랭킹 보상: 순위가 높을수록 크고, 끝 순위까지 빈칸이 없음', () => {
+  const at = (r) => HR.rankReward(r, 10);
+  assert.equal(at(1).gear.rarity, 'legendary');
+  assert.equal(at(2).gear.rarity, 'epic');
+  assert.ok(!at(4).gear);
+  for (const [a, b] of [[1, 2], [3, 4], [10, 11], [50, 51]]) assert.ok(at(a).stones > at(b).stones && at(a).shards > at(b).shards);
+  assert.deepEqual(at(51), at(999999));
+  assert.ok(HR.rankReward(1, 30).stones > at(1).stones, '레벨이 높으면 강화석도 많음');
 });
 test('퀘스트: 매일 · 매주 의뢰는 날짜가 바뀌면 그때부터 다시 셈 (주는 월요일 오전 9시)', () => {
   const mon = Date.UTC(2026, 11, 21, 0, 0), D = 86400000;

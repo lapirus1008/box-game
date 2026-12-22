@@ -45,7 +45,7 @@ function gearStat(slot, level, rarity, enhance = 0) {
   const m = GEAR_RARITY_MULT[rarity] || 1;
   const e = enhanceMult(enhance);
   switch (slot) {
-    case 'weapon': return Math.round(10 * Math.pow(1.06, level - 1) * m * e);           // 맨손 10
+    case 'weapon': return Math.round(10 * Math.pow(1.06, level - 1) * m * e * 10) / 10;  // 맨손 10
     case 'gloves': return Math.round((5 + level * 0.8) * m * e * 10) / 10;              // 스킬 피해 +%
     case 'boots':  return Math.round(Math.min(40, (2 + level * 0.3) * m * e) * 10) / 10; // 치명타 +%p (최대 40)
     case 'charm':  return Math.round((3 + level * 0.5) * m * e * 10) / 10;              // 사냥 보상 +%
@@ -53,8 +53,9 @@ function gearStat(slot, level, rarity, enhance = 0) {
   }
 }
 
-// 한 번 두드리는 피해: 사냥 레벨 · 무기 공격력(맨손 10) · 초월 혜택(광장과 같은 피해 배율)
-const tapDamage = (L, weaponAtk = 10, transcendDamage = 1) => (1 + 0.1 * (L - 1)) * (weaponAtk / 10) * transcendDamage;
+// 한 번 두드리는 피해: 사냥 레벨 · 무기 공격력(맨손 10 → 1레벨 피해 10) · 초월 혜택(광장과 같은 피해 배율)
+// 2026-12-22: 예전에는 1레벨 피해가 1이라 반올림에 묻혀 희귀 무기를 껴도 +2 로 강화해도 똑같이 1이었음 → 10배 단위로 (몬스터 체력도 이 값으로 정해져 난이도는 같음)
+const tapDamage = (L, weaponAtk = 10, transcendDamage = 1) => (1 + 0.1 * (L - 1)) * weaponAtk * transcendDamage;
 // 기준 피해 (같은 레벨 무기를 든 일반 등급 기준)
 const refDamage = (M) => tapDamage(M, gearStat('weapon', M, 'common'));
 

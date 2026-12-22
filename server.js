@@ -120,7 +120,9 @@ app.use('/api/feedback', boxLimiter, require('./routes/feedback'));
 app.use('/api/skills', boxLimiter, require('./routes/skills'));
 // 사냥 장비 (착용 · 분해 · 가방 아이템으로 강화)
 app.use('/api/gear', boxLimiter, require('./routes/gear'));
+// 광장 NPC 퀘스트 · 주간 사냥 랭킹
 app.use('/api/quests', boxLimiter, require('./routes/quests'));
+app.use('/api/hunt-rank', boxLimiter, require('./routes/huntRank'));
 
 // 운영자 처리 화면 (운영 검토 메일의 버튼 · 서명 링크로만 동작)
 app.use('/api/admin', require('./routes/admin'));
