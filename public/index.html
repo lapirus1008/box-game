@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://box-game-6y1g.onrender.com wss://box-game-6y1g.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 저장된 로그인이 있으면 처음부터 "자동 로그인 중"만 보이게 + 서비스 워커 등록 -->
-<script src="boot.js?v=20261222a"></script>
+<script src="boot.js?v=20261222b"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="상자를 열어 신화 아이템 100종을 모으는 방치형 수집 게임. 매일 바뀌는 신화와 규칙!">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261222a">
+<link rel="stylesheet" href="style.css?v=20261222b">
 </head>
 <body>
 
@@ -572,11 +572,13 @@
   <!-- 게임 화면 -->
   <div class="card hidden" id="gameScreen">
     <div class="top-row">
+      <button class="round-back" id="backToPlazaBtn" aria-label="광장으로">←</button>
       <div class="greeting-wrap">
         <div class="greeting"><strong id="userNickname"></strong>님의 상자방</div>
         <div class="rank-chip hidden" id="collectorRankMain"></div>
       </div>
       <button class="mode-chip" id="modeBadge">🏁 기록모드</button>
+      <button class="settings-btn" id="homeBagBtn" data-go="bag" aria-label="가방">🎒</button>
       <button class="settings-btn" id="settingsBtn" aria-label="설정">⚙️</button>
     </div>
 
@@ -706,7 +708,7 @@
       <button class="quick-btn" id="qRankBtn"><span class="q-ic">🏆</span><span class="q-label">랭킹</span></button>
       <button class="quick-btn" id="qGuestbookBtn"><span class="q-ic">💬</span><span class="q-label">방명록</span></button>
     </div>
-    <!-- 화면 이동은 아래 고정 탭 바(tabBar)로 합니다. 이 버튼들은 탭 바가 내부에서 누르는 용도로만 남겨둡니다. -->
+    <!-- 화면 이동은 app.js goTab 이 합니다. 이 버튼들은 goTab 이 내부에서 누르는 용도로만 남겨둡니다. -->
     <div class="nav-grid hidden">
       <button class="nav-tile" id="openCollectionBtn">🎒 가방·도감</button>
       <button class="nav-tile" id="openUpgradeBtn">🛠 강화</button>
@@ -724,6 +726,12 @@
       <button id="backToGameBtn">← 돌아가기</button>
     </div>
     <p class="screen-sub">💰 <strong id="shopGold">0</strong>G · <span id="collectionModeSubtext"></span></p>
+    <!-- 탭: 가방(지금 들고 있는 아이템, 기본) / 도감(수집모드 전용, 영구) -->
+    <div class="mode-tabs bag-tabs">
+      <button class="mode-tab active" id="modeTabRun">🎒 가방</button>
+      <button class="mode-tab collection-only" id="modeTabCollection">📖 도감</button>
+      <button class="mode-tab" data-go="upgrade">🛠 강화</button>
+    </div>
     <!-- 수입 한 줄만 보이고, 누르면 칭호 · 아이템 효과 · 수입 내역이 펼쳐집니다 (아이템 칸이 바로 보이도록) -->
     <details class="effects-fold" id="effectsFold">
       <summary>
@@ -745,11 +753,6 @@
       <div class="hidden" id="rebirthHistoryList" style="margin-top:8px; font-size:12px; color:var(--ink-dim);"></div>
     </div>
 
-    <!-- 탭: 가방(지금 들고 있는 아이템, 기본) / 도감(수집모드 전용, 영구) -->
-    <div class="mode-tabs collection-only">
-      <button class="mode-tab active" id="modeTabRun">🎒 가방</button>
-      <button class="mode-tab" id="modeTabCollection">📖 도감</button>
-    </div>
 
     <div class="craft-result" id="craftResult"></div>
 
@@ -791,6 +794,12 @@
       <button id="backFromUpgradeBtn">← 돌아가기</button>
     </div>
     <p class="screen-sub">💰 <strong id="upgradeGold">0</strong>G · 골드로 성장 속도 강화</p>
+    <!-- 가방 화면과 같은 전환 줄 (강화는 가방 안의 한 칸) -->
+    <div class="mode-tabs bag-tabs">
+      <button class="mode-tab" data-go="bag">🎒 가방</button>
+      <button class="mode-tab collection-only" data-go="dex">📖 도감</button>
+      <button class="mode-tab active">🛠 강화</button>
+    </div>
 
     <!-- 상자 강화 · 초월 (수집모드 전용, public/app.js renderEnhancePanel) -->
     <div class="enhance-panel collection-only" id="enhancePanel"></div>
@@ -889,6 +898,11 @@
           <p class="lobby-rooms-msg" id="lobbyRoomsMsg"></p>
           <div class="lobby-rooms-grid" id="lobbyRoomsGrid"></div>
         </div>
+        <!-- 오른쪽 위 작은 단추: 채팅 접기 단추와 같은 줄에 놓임 (style.css .lobby-nav) -->
+        <div class="lobby-nav">
+          <button class="lobby-nav-btn" id="boxRoomBtn" data-go="home"><span class="ln-ic">📦</span>상자방<b id="boxRoomSub"></b></button>
+          <button class="lobby-nav-btn" data-go="bag"><span class="ln-ic">🎒</span>가방</button>
+        </div>
         <!-- 채팅: 위쪽 정보 층 안 (2026-12-04 사용자 요청으로 아래 → 위, ▾ 접기 / ▴ 펼치기) -->
         <div class="lobby-chat" id="lobbyChat">
           <button class="lobby-chat-toggle" id="lobbyChatToggle" aria-expanded="true">
@@ -905,9 +919,8 @@
       </div>
 
       <!-- 늘 보이는 조이스틱 (아래 가운데) · 오른쪽 아래 공격(광장 · 사냥방) · 배운 스킬 버튼 (강타 · 회오리 · 얼음 결박, game/lobbyskills.js) -->
-      <!-- 광장에서만: 내 상자방(예전 홈) · 사냥하기(방 목록 열기) -->
+      <!-- 광장에서만: 사냥하기(방 목록 열기) -->
       <div class="lobby-dock" id="lobbyDock">
-        <button class="dock-btn" id="boxRoomBtn"><span class="dock-ic">📦</span><span class="dock-text"><b>내 상자방</b><small id="boxRoomSub">상자 모으는 중</small></span></button>
         <button class="dock-btn hunt" id="goHuntBtn"><span class="dock-ic">⚔</span><span class="dock-text"><b>사냥하기</b><small>던전 · 사냥터</small></span></button>
       </div>
       <div class="lobby-joy hidden" id="lobbyJoy"><span class="ls-knob"></span></div>
@@ -940,19 +953,12 @@
   </div>
 
 <!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
-<!-- 앱처럼 화면 아래에 고정된 탭 바 (로그인 후에만 보임) -->
-<nav class="tab-bar" id="tabBar">
-  <button class="tab-item active" data-tab="lobby"><span class="tab-icon">🎪</span><small>광장</small></button>
-  <button class="tab-item" data-tab="home"><span class="tab-icon">📦</span><small>상자방</small></button>
-  <button class="tab-item" data-tab="bag"><span class="tab-icon">🎒</span><small>가방</small></button>
-  <button class="tab-item" data-tab="upgrade"><span class="tab-icon">🛠</span><small>강화</small></button>
-</nav>
 
-<script src="art/manifest.js?v=20261222a"></script>
-<script src="profanity.js?v=20261222a"></script>
-<script src="fx.js?v=20261222a"></script>
-<script src="icons.js?v=20261222a"></script>
-<script src="app.js?v=20261222a"></script>
+<script src="art/manifest.js?v=20261222b"></script>
+<script src="profanity.js?v=20261222b"></script>
+<script src="fx.js?v=20261222b"></script>
+<script src="icons.js?v=20261222b"></script>
+<script src="app.js?v=20261222b"></script>
 
 </body>
 </html>

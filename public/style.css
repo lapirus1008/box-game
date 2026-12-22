@@ -1154,7 +1154,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
 .toast.show{ opacity:1; transform:translate(-50%, 0); }
 .toast.error{ border-color:var(--danger); }
 /* 광장 · 사냥방: 위쪽 정보 칸에 묻히지 않게 내 캐릭터 위쪽에 */
-.toast.in-lobby{ top:auto; bottom:calc(var(--lobby-chat-h, 120px) + var(--tabbar-h, 66px) + 144px); width:max-content; font-size:14px; padding:10px 18px; }
+.toast.in-lobby{ top:auto; bottom:calc(var(--lobby-chat-h, 120px) + env(safe-area-inset-bottom, 0px) + 144px); width:max-content; font-size:14px; padding:10px 18px; }
 
 /* 서버 연결이 끊겼을 때 위에 계속 떠 있는 안내 */
 .conn-banner{
@@ -1523,51 +1523,13 @@ body.mode-collection .mode-chip{ color:var(--teal); border-color:var(--teal); ba
 .bottom-actions .reset-link{ margin:0; }
 #switchModeBtn.mode-switch{ font-size:11px; padding:5px 10px; }
 
-/* 하단 탭 바 (앱처럼 고정 푸터) */
-.tab-bar{ display:none; }
-body.in-game{ align-items:flex-start; padding:0 0 calc(84px + env(safe-area-inset-bottom)); }
+body.in-game{ align-items:flex-start; padding:0; }
 /* 게임 화면은 바깥 테두리 상자 없이 화면 폭을 그대로 씁니다. (카드는 안쪽 내용에만 한 겹)
    로그인 화면(#authScreen)은 게임 밖이라 그대로 카드 모양 */
 body.in-game .card{
   background:transparent; border:none; border-radius:0;
   padding:calc(14px + env(safe-area-inset-top)) 14px 8px;
 }
-body.in-game .tab-bar{
-  display:flex;
-  position:fixed;
-  left:50%;
-  bottom:0;
-  transform:translateX(-50%);
-  width:100%;
-  max-width:420px;
-  z-index:900;
-  padding:6px 6px calc(6px + env(safe-area-inset-bottom));
-  background:var(--surface);
-  border-top:1px solid #22335C;
-  box-shadow:0 -6px 18px rgba(0,0,0,0.35);
-}
-.tab-item{
-  position:relative;
-  flex:1;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  gap:2px;
-  padding:6px 0;
-  background:transparent;
-  color:var(--ink-dim);
-  border-radius:10px;
-  font-size:11px;
-  font-weight:600;
-}
-.tab-item .tab-icon{ font-size:20px; line-height:1; filter:grayscale(0.6); opacity:0.75; }
-.tab-item small{ font-size:11px; }
-.tab-item.active{ color:var(--gold); background:var(--surface-2); }
-.tab-item.active .tab-icon{ filter:none; opacity:1; }
-.tab-item .nav-badge{ position:absolute; top:2px; right:calc(50% - 22px); }
-/* 탭 바에 있는 화면은 '돌아가기'를 숨깁니다. 랭킹·방명록은 홈에서 여는 화면이라 돌아가기를 둡니다.
-   도감은 탭 바에서 빠져 가방 화면 위쪽의 가방/도감 전환으로 엽니다(수집모드). */
-#backToGameBtn, #backFromUpgradeBtn{ display:none !important; }
 .bottom-actions button{ white-space:nowrap; }
 
 /* 상단: 닉네임 + 수집가 칭호, 설정 버튼 */
@@ -2366,7 +2328,7 @@ body[data-tab="lobby"] #goldenBox{ display:none !important; }
    ------------------------------- */
 #lobbyScreen{
   position:fixed; top:0; left:50%; transform:translateX(-50%);
-  width:100%; max-width:420px; bottom:var(--tabbar-h, 76px);
+  width:100%; max-width:420px; bottom:env(safe-area-inset-bottom, 0px);
   margin:0; padding:0; border:0; border-radius:0; overflow:hidden; z-index:40;
   background:#0f3459;
 }
@@ -2474,19 +2436,14 @@ body[data-tab="lobby"]{ overflow:hidden; }
 .item-effects-box:has(.ui-ic) .ef-ic{ width:1.45em; }
 .ef-ic .ui-ic{ vertical-align:-0.3em; }
 /* 탭 아이콘 그림이 아직 없을 때: 글자만, 알림 숫자는 글자 오른쪽 위 */
-.tab-item:has(.tab-icon:empty){ padding:12px 0; }
-.tab-item:has(.tab-icon:empty) .nav-badge{ top:-2px; right:calc(50% - 26px); }
 /* 새 버전 안내: 탭 바 바로 위 (위쪽 알림창과 겹치지 않게) */
 body button.update-banner{
-  position:fixed; z-index:3000; left:50%; bottom:calc(var(--tabbar-h, 76px) + 12px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  position:fixed; z-index:3000; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 12px + env(safe-area-inset-bottom)); transform:translateX(-50%);
   width:auto; max-width:calc(100% - 24px); margin:0; padding:10px 18px; border-radius:999px; white-space:nowrap;
   background:var(--gold); color:#1A1405; font-size:13px; font-weight:600; box-shadow:0 6px 18px rgba(0,0,0,0.45);
 }
 body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
 /* 탭 아이콘이 그림일 때: 조금 크게, 꺼진 탭은 살짝만 흐리게, 알림 숫자는 그림 오른쪽 위 바깥 */
-.tab-item .tab-icon{ font-size:22px; filter:saturate(0.45) brightness(0.85); opacity:0.85; }
-.tab-item.active .tab-icon{ filter:none; opacity:1; }
-.tab-item .nav-badge{ top:0; right:calc(50% - 30px); }
 
 /* ===== 연출 (public/fx.js) ===== */
 .fx-canvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:1350; pointer-events:none; }
@@ -2610,7 +2567,7 @@ body button.update-banner strong{ margin-left:6px; text-decoration:underline; }
 body.in-game{ height:100vh; height:100dvh; overflow:hidden; padding:0; }
 body.in-game > .card:not(#lobbyScreen){
   height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch;
-  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));
 }
 /* 알림 설정 */
 .push-list{ display:flex; flex-direction:column; gap:8px; margin:0 0 12px; text-align:left; }
@@ -3218,13 +3175,11 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .fx-float.jackpot{ font-size:24px; color:#ffe28c; }
 @media (prefers-reduced-motion: reduce){ .tap-gauge.fever .tap-gauge-fill, .chest.fever .chest-art{ animation:none; } }
 
-/* ── 광장이 첫 화면 (2026-12-22): 왼쪽 아래 "내 상자방" · "사냥하기" ── */
+/* ── 광장이 첫 화면 (2026-12-22): 왼쪽 아래 "사냥하기" ── */
 .lobby-dock{ position:absolute; left:8px; bottom:14px; z-index:26; width:calc(50% - 72px); max-width:138px; display:flex; flex-direction:column; gap:8px; }
 .dock-btn{ display:flex; align-items:center; gap:6px; width:100%; margin:0; padding:8px 8px; border-radius:14px; text-align:left; color:var(--ink);
   background:rgba(10,16,32,0.86); border:1px solid #2C3F6B; }
 .dock-btn.hunt{ border-color:#e0804f; background:rgba(74,32,20,0.9); }
-.dock-btn.has-box{ border-color:var(--gold); }
-.dock-btn.has-box small{ color:var(--gold); }
 .dock-ic{ flex-shrink:0; font-size:22px; line-height:1; }
 .dock-text{ min-width:0; display:flex; flex-direction:column; line-height:1.25; }
 .dock-text b{ font-size:13px; white-space:nowrap; }
@@ -3249,6 +3204,24 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 /* 방 목록을 열면 목록만 (채팅 · 단추와 겹치지 않게), 사냥 중에는 방 목록 단추를 숨김 (광장으로 나가서 고름) */
 #lobbyView.rooms-open .lobby-chat, #lobbyView.rooms-open .lobby-dock, #lobbyView.rooms-open .lobby-joy,
 #lobbyView.rooms-open .lobby-actions, #lobbyView.rooms-open .lobby-move-hint, #lobbyView.rooms-open .lobby-perks{ display:none !important; }
-#lobbyView.rooms-open .lobby-rooms{ max-height:calc(100vh - var(--tabbar-h, 76px) - 80px); }
+#lobbyView.rooms-open .lobby-rooms{ max-height:calc(100vh - env(safe-area-inset-bottom, 0px) - 80px); }
 #lobbyView.hunting #lobbyRoomsBtn{ display:none; }
 .hunt-create input[type=range]{ margin:0; }
+
+/* ── 탭 바 없이 이동 (2026-12-22): 광장 오른쪽 위 상자방 · 가방, 광장 안 상자방 표지판, 각 화면의 돌아가기 ── */
+.lobby-nav{ align-self:flex-end; display:flex; gap:6px; height:30px; margin-bottom:-36px; position:relative; z-index:21; } /* 채팅 접기 단추와 같은 줄 */
+.lobby-nav-btn{ position:relative; display:inline-flex; align-items:center; gap:4px; width:auto; height:30px; margin:0; padding:0 11px; border-radius:999px;
+  background:rgba(10,16,32,0.86); color:var(--ink); border:1px solid #2C3F6B; font-size:12px; font-weight:800; white-space:nowrap; }
+.lobby-nav-btn.has-box{ border-color:var(--gold); }
+.lobby-nav-btn b{ color:var(--gold); }
+.ln-ic{ font-size:17px; line-height:1; }
+.lobby-nav-btn .nav-badge{ position:absolute; top:-8px; right:-6px; }
+#lobbyView.rooms-open:not(.waiting) .lobby-nav{ display:none; }
+#lobbyView.waiting .lobby-rooms{ max-height:calc(100vh - 150px); }
+#lobbyView.waiting .lobby-nav{ margin-bottom:0; }
+.lobby-icon-btn{ position:relative; }
+.lobby-icon-btn.has-dot::after{ content:''; position:absolute; top:-1px; right:-1px; width:9px; height:9px; border-radius:50%; background:var(--danger); }
+.lw-go{ position:absolute; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; gap:2px; width:auto; margin:0; padding:4px; background:none; border:0; cursor:pointer; }
+.lw-go-ic{ font-size:64px; line-height:1; filter:drop-shadow(0 6px 4px rgba(0,0,0,.35)); }
+.lw-go b{ padding:4px 10px; border-radius:8px; background:#7a4f2a; color:#ffe9c2; font-size:13px; box-shadow:0 3px 0 #4e321a; white-space:nowrap; }
+.round-back{ flex-shrink:0; width:32px; height:32px; margin:0; padding:0; border-radius:50%; background:var(--surface-2); color:var(--ink); border:1px solid #2C3F6B; font-size:16px; line-height:1; }
