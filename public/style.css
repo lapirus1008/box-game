@@ -3225,3 +3225,52 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .lw-go-ic{ font-size:64px; line-height:1; filter:drop-shadow(0 6px 4px rgba(0,0,0,.35)); }
 .lw-go b{ padding:4px 10px; border-radius:8px; background:#7a4f2a; color:#ffe9c2; font-size:13px; box-shadow:0 3px 0 #4e321a; white-space:nowrap; }
 .round-back{ flex-shrink:0; width:32px; height:32px; margin:0; padding:0; border-radius:50%; background:var(--surface-2); color:var(--ink); border:1px solid #2C3F6B; font-size:16px; line-height:1; }
+
+/* ── 광장 NPC 퀘스트 ── */
+#lobbyView .lobby-perks{ display:none; } /* 초월 혜택 줄 자리에 퀘스트 한 줄 (초월 설명은 도움말에 있음) */
+.quest-bar{ display:flex; align-items:center; gap:8px; width:100%; margin:0; padding:7px 10px; border-radius:12px; text-align:left; font-size:12px; color:var(--ink); background:rgba(10,16,32,0.82); border:1px solid #2C3F6B; }
+.quest-bar.hidden{ display:none; }
+.quest-bar.ready{ border-color:#ffd36e; background:rgba(74,54,14,0.92); }
+.qb-tag{ flex-shrink:0; padding:1px 7px; border-radius:6px; background:#ffd36e; color:#1A1305; font-size:10px; font-weight:800; }
+.qb-text{ flex:1; min-width:0; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.qb-count{ flex-shrink:0; font-weight:800; color:#ffd36e; }
+.qb-more{ flex-shrink:0; min-width:18px; padding:0 5px; border-radius:9px; background:var(--danger); color:#fff; font-style:normal; font-size:10px; font-weight:800; line-height:18px; text-align:center; }
+.qb-more.hidden{ display:none; }
+#lobbyView.rooms-open .quest-bar{ display:none; }
+.lw-npc{ position:absolute; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; gap:2px; width:auto; margin:0; padding:4px; background:none; border:0; cursor:pointer; }
+.npc-body{ position:relative; display:block; width:58px; height:58px; animation:npcIdle 2.4s ease-in-out infinite; }
+.npc-body img{ width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 4px 3px rgba(0,0,0,.35)); pointer-events:none; }
+.npc-hat{ position:absolute; left:50%; top:-14px; transform:translateX(-50%); font-size:28px; line-height:1; z-index:1; }
+.lw-npc.sub .npc-body img:not(.own), #questNpcImg.sub{ filter:hue-rotate(-25deg) saturate(.7) brightness(.85) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+.lw-npc.repeat .npc-body img:not(.own), #questNpcImg.repeat{ filter:hue-rotate(170deg) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+.lw-npc b{ padding:2px 9px; border-radius:8px; background:rgba(10,16,32,0.8); color:#ffe9c2; font-size:12px; white-space:nowrap; }
+@keyframes npcIdle{ 50%{ transform:translateY(-3px); } }
+.npc-mark{ display:block; width:24px; height:24px; margin-bottom:12px; border-radius:50%; background:#ffd36e; color:#1A1305; font-style:normal; font-size:17px; font-weight:900; line-height:24px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+.npc-mark.claim{ background:#4ec27a; color:#06210f; }
+.npc-mark.hidden{ display:block; visibility:hidden; }
+.quest-overlay-card{ max-width:380px; padding:16px 14px; text-align:left; display:flex; flex-direction:column; }
+.quest-npc{ display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.quest-npc img{ flex-shrink:0; width:60px; height:60px; object-fit:contain; }
+.quest-npc b{ color:var(--gold); font-size:15px; }
+.quest-npc p{ margin:3px 0 0; font-size:13px; line-height:1.5; word-break:keep-all; }
+.quest-overlay-card .mode-tabs{ margin-bottom:10px; }
+.quest-overlay-card .mode-tab{ position:relative; margin:0; }
+.quest-overlay-card .mode-tab.has-dot::after{ content:''; position:absolute; top:6px; right:12px; width:8px; height:8px; border-radius:50%; background:var(--danger); }
+.quest-list{ display:flex; flex-direction:column; gap:7px; min-height:130px; max-height:50vh; overflow-y:auto; margin-bottom:12px; }
+.quest-sec{ margin:4px 2px 0; font-size:12px; font-weight:800; color:var(--ink-dim); }
+.quest-sec small{ font-weight:500; }
+.quest-card{ display:flex; align-items:center; gap:10px; flex-shrink:0; padding:10px 11px; border-radius:12px; background:var(--surface-2); border:1px solid transparent; }
+.quest-card.ready{ border-color:#ffd36e; }
+.quest-card.done{ opacity:.55; }
+.quest-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.quest-main b{ font-size:13px; line-height:1.4; word-break:keep-all; }
+.quest-main small{ font-size:11px; color:var(--ink-dim); word-break:keep-all; }
+.quest-main small.quest-reward{ color:#ffd36e; }
+.quest-prog{ position:relative; height:14px; border-radius:7px; background:rgba(0,0,0,.4); overflow:hidden; }
+.quest-prog span{ position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg, #2f8f83, #4ec27a); }
+.quest-prog em{ position:relative; display:block; text-align:center; font-style:normal; font-size:10px; line-height:14px; color:#fff; text-shadow:0 1px 2px #000; }
+.quest-overlay-card .quest-btn{ flex-shrink:0; width:auto; margin:0; padding:9px 13px; border-radius:10px; font-size:13px; font-weight:800; background:#22335C; color:var(--ink); }
+.quest-overlay-card .quest-btn.claim{ background:#ffd36e; color:#1A1305; }
+.quest-done{ flex-shrink:0; font-size:12px; color:var(--ink-dim); }
+#questCloseBtn{ background:var(--surface-2); color:var(--ink); border:1px solid #2C3F6B; }
+.hunt-party.hidden{ display:none; }

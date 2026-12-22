@@ -21,6 +21,7 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── tapfever.js            두드리기 재미: 처음 가속 · 피버 타임 · 대박 상자 (수치 한 곳)
 │   ├── lobbyskills.js         광장 스킬 표 (강타·회오리·얼음 결박·질주, 스킬 포인트: 초월·사냥 레벨·조각)
 │   ├── hunt.js                사냥터 밸런스 식 (레벨·몬스터 체력·보상·장비 능력치·강화 재료·방 제한)
+│   ├── quests.js              광장 NPC 퀘스트 표 · 진행 계산 (메인 · 서브 · 반복)
 │   └── transcend.js           상자 강화(+0~+20) 확률·비용표와 초월 규칙
 ├── lib/
 │   ├── http.js                트랜잭션 헬퍼(withTransaction) + 공통 에러 응답(handle, HttpError)
@@ -31,7 +32,9 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── fcm.js                 앱(Capacitor) 알림 보내기 — Firebase FCM (Render FIREBASE_SERVICE_ACCOUNT)
 │   ├── moderation.js          욕설 감지 기록 · 제재 추천 · 운영자 메일 · 채팅 제한
 │   ├── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
-│   └── hunt.js                사냥방 (던전 웨이브 · 자유 사냥터 · 보상, 광장 연결의 h 메시지)
+│   ├── hunt.js                사냥방 (던전 웨이브 · 자유 사냥터 · 보상, 광장 연결의 h 메시지)
+│   ├── quests.js              퀘스트 저장 · 보상 받기
+│   └── rewards.js             사냥 · 퀘스트 공통 보상 지급 (상자 · 조각 · 강화석 · 장비)
 ├── routes/feedback.js         게임 안 의견 보내기 (운영자 메일)
 ├── routes/push.js             푸시 알림 구독 API
 ├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)

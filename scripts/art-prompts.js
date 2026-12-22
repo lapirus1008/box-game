@@ -157,6 +157,12 @@ const LOBBY_SHEETS = [
     ['lobby/hunt_tank', '돌상자 (단단함)', 'a big chunky treasure chest monster made of grey stone blocks with moss, sleepy heavy eyes'],
     ['-', '(비움)', 'leave this quadrant empty'],
   ] },
+  { id: 'L07', note: '광장 NPC (촌장 · 대장장이 · 의뢰인)', cells: [
+    ['lobby/npc_chief', '촌장 (메인 퀘스트)', 'a cute friendly old village chief character whose body is a wooden treasure chest, round eyes, long white beard, small golden crown, holding a wooden cane'],
+    ['lobby/npc_smith', '대장장이 (서브 퀘스트)', 'a cute sturdy blacksmith character whose body is a dark iron treasure chest, round eyes, leather apron, holding a big hammer'],
+    ['lobby/npc_clerk', '의뢰인 (반복 퀘스트)', 'a cute cheerful quest clerk character whose body is a blue painted treasure chest, round eyes and glasses, small cap, holding a rolled paper scroll'],
+    ['-', '(비움)', 'leave this quadrant empty'],
+  ] },
 ];
 
 // ---------- 아이템 ----------

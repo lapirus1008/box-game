@@ -821,6 +821,10 @@ test('자유 사냥터: 구역마다 수준이 다른 몬스터가 바로 있고
   const sp = await c.waitFor(x => x.t === 'hspawn', 12000);
   assert.equal(sp.monster.kind, 'tank');
   assert.equal(sp.monster.level, 5);
+  // 잡은 몬스터가 퀘스트에 세어짐
+  const qv = (await api('GET', '/quests', u.token)).data.quests;
+  assert.equal(qv.sub.find(q => q.key === 'tank').progress, 1);
+  assert.ok(rw.quests.main, '보상 알림에 퀘스트 진행이 함께 옴');
   // 연결이 끊겨도 잠시 동안은 방이 남아 돌아올 수 있음
   c.ws.close();
   await new Promise(r => setTimeout(r, 300));
@@ -828,6 +832,29 @@ test('자유 사냥터: 구역마다 수준이 다른 몬스터가 바로 있고
   d.send({ t: 'hjoin', id: init.room.id, back: true });
   assert.equal((await d.waitFor(x => x.t === 'hinit')).room.id, init.room.id);
   d.ws.close();
+});
+
+test('퀘스트: 못 채우면 거절, 채우면 보상과 장비를 받고 다음 이야기로, 같은 보상은 한 번만', async () => {
+  const u = await newUser();
+  assert.equal((await api('POST', '/quests/claim', u.token, { type: 'main', key: '0' })).status, 400);
+  assert.equal((await api('POST', '/quests/claim', u.token, { type: 'zzz', key: '0' })).status, 404);
+  await pool.query(`UPDATE users SET quests = '{"s":{"kill":3}}' WHERE id = $1`, [u.id]);
+  // 동시에 두 번 눌러도 한 번만
+  const rs = await Promise.all([0, 1].map(() => api('POST', '/quests/claim', u.token, { type: 'main', key: '0' })));
+  assert.deepEqual(rs.map(r => r.status).sort(), [200, 404]);
+  const ok = rs.find(r => r.status === 200).data;
+  assert.equal(ok.gear.slot, 'weapon');
+  assert.equal(ok.quests.main.step, 2);
+  const row = (await pool.query('SELECT hunt_stones FROM users WHERE id = $1', [u.id])).rows[0];
+  assert.equal(Number(row.hunt_stones), 20);
+  // 착용하면 두 번째 이야기 완료
+  assert.equal((await api('POST', '/gear/equip', u.token, { id: ok.gear.id })).status, 200);
+  const r2 = await api('POST', '/quests/claim', u.token, { type: 'main', key: '1' });
+  assert.equal(r2.status, 200);
+  assert.ok(r2.data.obtained.length > 0, '상자 보상이 열림');
+  const opened = async (mode) => Number((await claim(u.id, mode)).lifetime_stats.boxes) || 0; // 지금 모드에서 열림 → 두 모드 합
+  assert.equal(await opened('collection') + await opened('record'), 5);
+  assert.equal(r2.data.quests.main.progress, 5, '세 번째 이야기(상자 열기)에 바로 세어짐');
 });
 
 test('던전: 웨이브를 깨면 수준별 최고 기록이 남고, 깨지 않고 나가면 웨이브 보상은 없음', async () => {

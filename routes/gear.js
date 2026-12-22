@@ -14,6 +14,7 @@ const verifyToken = require('../middleware/auth');
 const { HttpError, handle, withUserTransaction } = require('../lib/http');
 const H = require('../game/hunt');
 const store = require('../game/store');
+const quests = require('../lib/quests');
 const { TREASURES, ITEM_EFFECTS } = require('../game/config');
 const { getDay } = require('../game/season');
 
@@ -112,6 +113,7 @@ router.post('/dismantle', handle('분해하지 못했습니다.', async (req) =>
     await client.query('DELETE FROM hunt_gear WHERE id = $1', [g.id]);
     await client.query(`UPDATE box_claims SET mythic_shards = mythic_shards + $2 WHERE user_id::text = $1::text AND mode = 'collection'`, [req.user.userId, shards]);
     await client.query('UPDATE users SET hunt_stones = hunt_stones + $2 WHERE id = $1', [req.user.userId, stones]);
+    await quests.bump(client, req.user.userId, { dis: 1 });
     return { shards, gotStones: stones, ...(await state(client, req.user.userId)) };
   });
   return { message: `분해해서 강화석 ${out.gotStones}개 · 신화 조각 ${out.shards}개를 얻었습니다.`, ...out };
@@ -137,6 +139,7 @@ router.post('/enhance', handle('강화하지 못했습니다.', async (req) => {
     const roll = H.rollEnhance(next, Number(g.enhance_gauge) || 0, forced);
     if (roll.ok) await client.query('UPDATE hunt_gear SET enhance = $2, enhance_gauge = 0 WHERE id = $1', [g.id, next]);
     else await client.query('UPDATE hunt_gear SET enhance_gauge = $2 WHERE id = $1', [g.id, roll.gauge]);
+    await quests.bump(client, userId, { enh: 1 });
     return { success: roll.ok, guaranteed: roll.guaranteed, enhance: roll.ok ? next : g.enhance, gaugeNow: roll.gauge, ...(await state(client, userId)) };
   });
   if (out.success) refresh(userId);

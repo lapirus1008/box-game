@@ -3813,6 +3813,7 @@ function buildLobbyWorld(theme){
     `<div class="lw-deco" style="left:${pond.x + 30}px; top:${pond.y - 10}px; font-size:26px">🦆</div>`,
     `<div class="lw-deco" style="left:${pond.x - 50}px; top:${pond.y + 20}px; font-size:22px">🪷</div>`,
     `<div class="lw-sign" style="left:${cx + 80}px; top:${cy - 190}px">🎪 상자 광장</div>`,
+    ...questNpcHtml(cx, cy),
     `<button class="lw-go" data-go="home" style="left:${cx - 45}px; top:${cy - 125}px"><span class="lw-go-ic">📦</span><b id="boxRoomSign">내 상자방</b></button>`, // 누르면 상자방으로
     `<div class="lw-deco" style="left:${W * 0.8}px; top:${H * 0.25}px; font-size:56px">🎡</div>`,
     `<div class="lw-deco" style="left:${W * 0.78}px; top:${H * 0.8}px; font-size:44px">⛺</div>`,
@@ -4019,6 +4020,7 @@ function handleLobbyMessage(msg){
     resetLobbySteering();
     buildLobbyWorld();
     relabelBoxRoomSign();
+    loadQuests();
     msg.players.forEach(addLobbyPlayer);
     const me = lobbyPlayers.get(lobbyMe);
     if (me) lobbyCameraTo(me.p.x, me.p.y, 0);
@@ -4125,8 +4127,10 @@ function handleLobbyMessage(msg){
   } else if (msg.t === 'rend') {
     onLobbyRaidEnd(msg);
   } else if (msg.t === 'rreward') {
+    refreshQuestsSoon();
     onLobbyRaidReward(msg);
   } else if (msg.t === 'greward') {
+    refreshQuestsSoon();
     showToast(`🎁 황금 상자 보상! ${lobbyRewardText(msg)}`);
     if (typeof msg.totalTreasure === 'number') setGold(msg.totalTreasure);
   }
@@ -4282,7 +4286,7 @@ const lobbyJoyEl = document.getElementById('lobbyJoy');
 lobbyStage.addEventListener('pointerdown', (e) => {
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
   if (e.button > 0) return;
-  if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result, .lobby-player:not(.me), .hunt-mon, .lw-go')) return; // 상자·사람·몬스터 누르기는 따로
+  if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result, .lobby-player:not(.me), .hunt-mon, .lw-go, .lw-npc')) return; // 상자·사람·몬스터 누르기는 따로
   // 늘 보이는 조이스틱이 있으면, 끌기 시작할 때 그 조이스틱이 누른 자리로 옮겨 옴 (손을 떼면 제자리로)
   if (!lobbyJoyEl.classList.contains('hidden')) {
     lobbyStick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, el: lobbyJoyEl, dragged: false, fixed: true, floating: true };
@@ -5046,7 +5050,7 @@ async function skillAction(path, body){
   const res = await authFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   const data = await res.json();
   showToast(data.message, !res.ok);
-  if (res.ok) renderSkillTree(data);
+  if (res.ok) { renderSkillTree(data); refreshQuestsSoon(); }
 }
 document.getElementById('lobbySkillTreeBtn').addEventListener('click', openSkillTree);
 document.getElementById('skillTreeCloseBtn').addEventListener('click', () => skillTreeOverlay.classList.remove('show'));
@@ -5289,6 +5293,7 @@ document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
       + '· 레이드 때는 미믹(작은 상자)이 거대 상자를 지킵니다. 미믹이 남아 있으면 거대 상자 피해가 절반이니 먼저 잡으십시오.\n'
       + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드나 사냥방에서 오른쪽 아래 버튼으로 씁니다. 강타는 황금 상자에도 쓸 수 있습니다(3번 두드린 만큼). 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.\n'
+      + '· 촌장 · 대장장이 · 의뢰인을 누르면 메인 · 서브 · 반복 퀘스트를 봅니다. 머리 위 ! 는 할 일, ? 는 받을 보상입니다.\n'
       + '· ⚔ 사냥방: "사냥하기"에서 만들거나 들어갑니다. 걸어 다니며 몬스터에게 다가가 공격 버튼을 누르십시오.\n'
       + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'
       + '· 초월할수록 이동 속도·사거리·피해가 오르고 캐릭터 효과가 화려해집니다.\n'
@@ -6194,6 +6199,7 @@ function huntLog(text, cls = 'sys'){
 function renderHuntParty(){
   const room = hunt.room;
   if (!room) return;
+  document.getElementById('huntParty').classList.toggle('hidden', hunt.members.size < 2); // 혼자면 파티 줄을 숨겨 화면을 넓게
   const field = room.mode === 'field'; // 자유 사냥터는 웨이브가 없어 피해 합계를 보여 주지 않음
   document.getElementById('huntParty').innerHTML = [...hunt.members.values()].map(m => `
     <span class="hunt-member ${m.id === hunt.me ? 'me' : ''}">
@@ -6439,6 +6445,7 @@ function handleHuntMessage(msg){
   }
   if (msg.t === 'hnotice') { showToast(msg.text, true); return; }
   if (msg.t === 'hinit') { enterHuntRoom(msg); return; }
+  if (msg.t === 'hreward' && msg.quests) setQuests(msg.quests);
   if (msg.t === 'hreward' && !hunt.room) { // 나가면서 정산된 보상 (이미 광장)
     const got = huntRewardText(msg);
     if (got) huntLog(`사냥 보상 · ${got}`, 'reward');
@@ -6626,6 +6633,169 @@ huntAttackBtn.addEventListener('pointerdown', (e) => {
 document.getElementById('huntHelpBtn').addEventListener('click', () => document.getElementById('huntHelpOverlay').classList.add('show'));
 document.getElementById('huntHelpCloseBtn').addEventListener('click', () => document.getElementById('huntHelpOverlay').classList.remove('show'));
 
+// ─────────────────────────────────────────────
+// 광장 NPC 퀘스트 (game/quests.js · routes/quests.js): 메인(촌장) · 서브(대장장이) · 반복(의뢰인)
+//   진행은 서버가 셈. 광장에 들어올 때 · 사냥 보상을 받을 때 · 강화/스킬/황금 상자 뒤에 새로 받음
+// ─────────────────────────────────────────────
+const QUEST_NPCS = {
+  main:   { name: '촌장',     tab: '메인', icon: '👑', art: 'lobby/npc_chief', dx: 80, dy: -95, say: '부탁하신 일은 모두 끝났습니다. 광장을 지켜 주셔서 고맙습니다.' },
+  sub:    { name: '대장장이', tab: '서브', icon: '🔨', art: 'lobby/npc_smith', dx: -150, dy: 40, say: '실력을 보여 주십시오. 많이 해낼수록 보상도 커집니다.' },
+  repeat: { name: '의뢰인',   tab: '반복', icon: '📅', art: 'lobby/npc_clerk', dx: 150, dy: 40, say: '매일 새 의뢰가 들어옵니다. 토벌 의뢰는 몇 번이든 받을 수 있습니다.' },
+};
+const questOverlay = document.getElementById('questOverlay');
+let questData = null;
+let questTab = 'main';
+let questReady = null; // 받을 수 있던 퀘스트 열쇠 모음 (새로 완료된 것만 알리려고)
+const questLists = (q) => ({ main: q.main ? [q.main] : [], sub: q.sub, repeat: q.repeat });
+const questId = (c) => `${c.type}:${c.key}:${c.step || c.count || 0}`;
+
+function questNpcArt(n){ return (window.GameIcons && (GameIcons.artSrc(n.art) || GameIcons.artSrc('chest/closed'))) || lobbyArt('chest/closed', 'gold_chest'); }
+function questNpcHtml(cx, cy){
+  return Object.entries(QUEST_NPCS).map(([id, n]) => {
+    const own = window.GameIcons && GameIcons.artSrc(n.art); // 전용 그림이 없으면 상자 그림 위에 직업 표시
+    return `<button class="lw-npc ${id}" data-npc="${id}" style="left:${cx + n.dx}px; top:${cy + n.dy}px" aria-label="${n.name}">
+      <i class="npc-mark hidden"></i><span class="npc-body">${own ? '' : `<span class="npc-hat">${n.icon}</span>`}<img class="${own ? 'own' : ''}" src="${questNpcArt(n)}" alt="" draggable="false"></span><b>${n.name}</b></button>`;
+  });
+}
+async function loadQuests(){
+  try {
+    const res = await authFetch('/api/quests');
+    if (res.ok) setQuests((await res.json()).quests);
+  } catch (e) { /* 다음에 다시 */ }
+}
+let questTimer = null;
+function refreshQuestsSoon(){ clearTimeout(questTimer); questTimer = setTimeout(loadQuests, 600); }
+function setQuests(q){
+  questData = q;
+  const ready = Object.values(questLists(q)).flat().filter(c => c.claimable);
+  const ids = new Set(ready.map(questId));
+  if (questReady) {
+    const fresh = ready.filter(c => !questReady.has(questId(c)));
+    if (fresh.length && currentTab === 'lobby') huntLog(`퀘스트 완료 · ${fresh.map(c => c.text).join(' · ')}`, 'reward');
+  }
+  questReady = ids;
+  renderQuestTracker();
+  if (questOverlay.classList.contains('show')) renderQuests();
+}
+// 위쪽 한 줄(지금 할 메인 퀘스트) + NPC 머리 위 표시 (! 할 일 · ? 받을 보상)
+function renderQuestTracker(){
+  const bar = document.getElementById('questBar');
+  bar.classList.toggle('hidden', !questData);
+  if (!questData) return;
+  const lists = questLists(questData);
+  const m = questData.main;
+  const others = [...lists.sub, ...lists.repeat].filter(c => c.claimable).length;
+  const ready = Boolean(m && m.claimable);
+  bar.classList.toggle('ready', ready);
+  document.getElementById('questBarTag').textContent = m ? '메인' : '퀘스트';
+  document.getElementById('questBarText').textContent = m ? m.text : '의뢰를 확인하십시오';
+  document.getElementById('questBarCount').textContent = ready ? '보상 받기' : m ? `${formatGold(m.progress)} / ${formatGold(m.goal)}` : '';
+  const more = document.getElementById('questBarMore');
+  more.textContent = others ? String(others) : '';
+  more.classList.toggle('hidden', !others);
+  for (const id of Object.keys(QUEST_NPCS)) {
+    const mark = lobbyWorld && lobbyWorld.querySelector(`[data-npc="${id}"] .npc-mark`);
+    if (!mark) continue;
+    const claim = lists[id].some(c => c.claimable);
+    mark.textContent = claim ? '?' : '!';
+    mark.classList.toggle('claim', claim);
+    mark.classList.toggle('hidden', !lists[id].some(c => !c.done));
+  }
+}
+function questRewardText(rw){
+  const parts = [[rw.stones, '강화석'], [rw.boxes, '상자'], [rw.shards, '신화 조각']].filter(([n]) => n).map(([n, name]) => `${name} ${formatGold(n)}개`);
+  if (rw.gear) parts.push(`${RARITY_LABEL[rw.gear.rarity]} ${{ weapon: '무기', gloves: '장갑', boots: '장화', charm: '부적' }[rw.gear.slot]}`);
+  return parts.join(' · ');
+}
+function questLeft(ms){
+  const h = Math.floor(ms / 3600000);
+  return h >= 24 ? `${Math.floor(h / 24)}일 ${h % 24}시간 뒤 새로 열림` : h >= 1 ? `${h}시간 뒤 새로 열림` : '곧 새로 열림';
+}
+function questCardHtml(c){
+  const step = c.type === 'sub' ? `${c.step} / ${c.total}단계` : c.type === 'loop' ? (c.count ? `${formatGold(c.count)}번 완료` : '횟수 제한 없음') : '';
+  const btn = c.done ? '<span class="quest-done">완료</span>'
+    : c.claimable ? `<button class="quest-btn claim" data-quest-claim="${c.type}" data-key="${c.key}">받기</button>`
+    : c.go ? `<button class="quest-btn" data-quest-go="${c.go}">가기</button>` : '';
+  return `<div class="quest-card${c.done ? ' done' : c.claimable ? ' ready' : ''}">
+    <div class="quest-main"><b>${escapeHtml(c.text)}</b>${step ? `<small>${step}</small>` : ''}
+      <div class="quest-prog"><span style="width:${Math.min(100, c.progress / c.goal * 100)}%"></span><em>${formatGold(c.progress)} / ${formatGold(c.goal)}</em></div>
+      <small class="quest-reward">보상 ${questRewardText(c.reward)}</small></div>${btn}</div>`;
+}
+function renderQuests(){
+  const n = QUEST_NPCS[questTab];
+  const q = questData;
+  const img = document.getElementById('questNpcImg');
+  img.src = questNpcArt(n);
+  img.className = window.GameIcons && GameIcons.artSrc(n.art) ? '' : questTab; // 전용 그림이 없으면 광장과 같은 색
+  document.getElementById('questNpcName').textContent = n.name;
+  document.getElementById('questSay').textContent = questTab === 'main' && q && q.main ? q.main.say : n.say;
+  document.querySelectorAll('[data-quest-tab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.questTab === questTab);
+    b.classList.toggle('has-dot', Boolean(q) && questLists(q)[b.dataset.questTab].some(c => c.claimable));
+  });
+  const list = document.getElementById('questList');
+  if (!q) { list.innerHTML = '<p class="guestbook-empty">불러오는 중...</p>'; return; }
+  if (questTab === 'main') {
+    list.innerHTML = q.main ? `<p class="quest-sec">${q.main.step} / ${q.main.total}번째 이야기</p>${questCardHtml(q.main)}` : '<p class="guestbook-empty">메인 퀘스트를 모두 끝냈습니다.</p>';
+  } else if (questTab === 'sub') {
+    const rank = (c) => (c.claimable ? 0 : c.done ? 2 : 1); // 받을 것 먼저, 끝난 것은 맨 아래
+    list.innerHTML = [...q.sub].sort((a, b) => rank(a) - rank(b)).map(questCardHtml).join('');
+  } else {
+    const of = (t) => q.repeat.filter(c => c.type === t).map(questCardHtml).join('');
+    list.innerHTML = `<p class="quest-sec">토벌 의뢰</p>${of('loop')}<p class="quest-sec">매일 <small>${questLeft(q.resets.day)}</small></p>${of('day')}<p class="quest-sec">매주 <small>${questLeft(q.resets.week)}</small></p>${of('week')}
+      <p class="skill-tree-note">내 수준 몬스터는 내 사냥 레벨보다 5 낮은 몬스터까지입니다.</p>`;
+  }
+}
+function openQuests(tab){
+  if (tab) questTab = tab;
+  questOverlay.classList.add('show');
+  renderQuests();
+  loadQuests();
+}
+document.getElementById('questBar').addEventListener('click', () => {
+  // 메인이 받을 것이 없고 다른 의뢰가 끝났으면 그쪽을 먼저 보여 줌
+  const q = questData;
+  if (!q || (q.main && q.main.claimable)) { openQuests('main'); return; }
+  openQuests(q.repeat.some(c => c.claimable) ? 'repeat' : q.sub.some(c => c.claimable) ? 'sub' : q.main ? 'main' : 'repeat');
+});
+lobbyStage.addEventListener('click', (e) => {
+  const npc = e.target.closest('[data-npc]');
+  if (npc && !lobbySuppressClick) openQuests(npc.dataset.npc);
+});
+document.getElementById('questCloseBtn').addEventListener('click', () => questOverlay.classList.remove('show'));
+questOverlay.addEventListener('click', async (e) => {
+  const tab = e.target.closest('[data-quest-tab]');
+  if (tab) { questTab = tab.dataset.questTab; renderQuests(); document.getElementById('questList').scrollTop = 0; return; }
+  const go = e.target.closest('[data-quest-go]');
+  if (go) {
+    questOverlay.classList.remove('show');
+    const to = go.dataset.questGo;
+    if (to === 'home') goTab('home');
+    else if (to === 'gear') openGear();
+    else if (to === 'skill') openSkillTree();
+    else if (hunt.room) showToast('지금 사냥방에 있습니다. 몬스터를 잡으십시오');
+    else { if (currentTab !== 'lobby') goTab('lobby'); if (questData && questData.main && questData.main.step === 1) hunt.createMode = 'field'; if (lobbyRoomNo) setLobbyRoomsOpen(true); } // 첫 사냥은 편한 자유 사냥터부터
+    return;
+  }
+  const btn = e.target.closest('[data-quest-claim]');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const res = await authFetch('/api/quests/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: btn.dataset.questClaim, key: btn.dataset.key }) });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.message, true); loadQuests(); return; }
+    const best = (data.obtained || []).filter(o => o.rarity === 'mythic' || o.rarity === 'legendary').map(o => o.name);
+    showToast(`${questRewardText(data.claimed.reward)} 획득${best.length ? ` · ${best.join(' · ')}` : ''}`);
+    if (window.FX) FX.vibrate(40);
+    if (data.gear && !data.gear.auto) document.getElementById('lobbyGearBtn').classList.add('has-new');
+    setQuests(data.quests);
+    refreshStatus().catch(() => {});
+  } catch (err) {
+    showToast('서버에 연결할 수 없습니다.', true);
+    btn.disabled = false;
+  }
+});
+
 // ── 사냥 장비 (routes/gear.js) ──
 const gearOverlay = document.getElementById('gearOverlay');
 function gearIconHtml(slot){
@@ -6739,6 +6909,7 @@ function gearEnhanceFx(id, data){
 }
 async function gearPost(action, id){
   const res = await authFetch(`/api/gear/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  refreshQuestsSoon(); // 착용 · 강화 · 분해 퀘스트
   return { res, data: await res.json() };
 }
 gearOverlay.addEventListener('click', async (e) => {
