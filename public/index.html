@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://box-game-6y1g.onrender.com wss://box-game-6y1g.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 저장된 로그인이 있으면 처음부터 "자동 로그인 중"만 보이게 + 서비스 워커 등록 -->
-<script src="boot.js?v=20261222e"></script>
+<script src="boot.js?v=20261222f"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="상자를 열어 신화 아이템 100종을 모으는 방치형 수집 게임. 매일 바뀌는 신화와 규칙!">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261222e">
+<link rel="stylesheet" href="style.css?v=20261222f">
 </head>
 <body>
 
@@ -401,6 +401,8 @@
 <!-- 광장 NPC 퀘스트 (public/app.js 퀘스트) -->
 <div id="questOverlay" class="info-overlay">
   <div class="away-card quest-overlay-card">
+    <!-- 메인에서만: 장 이름 · 모은 시간의 조각 · 지난 이야기 -->
+    <div class="quest-head hidden" id="questHead"><b id="questChapter"></b><span class="shard-pips" id="questShards"></span><button class="link-btn" id="questStoryBtn">지난 이야기</button></div>
     <div class="quest-npc"><img id="questNpcImg" alt=""><div><b id="questNpcName"></b><p id="questSay"></p></div></div>
     <div class="mode-tabs">
       <button class="mode-tab" data-quest-tab="main">메인</button>
@@ -411,6 +413,23 @@
     <button id="questCloseBtn">닫기</button>
   </div>
 </div>
+
+<!-- 이야기 창: 메인 퀘스트의 장이 시작 · 끝날 때 한 장면씩 넘겨 봄. "지난 이야기"는 한 번에 모아서 (글은 game/story.js) -->
+<div id="storyOverlay" class="info-overlay">
+  <div class="away-card story-card">
+    <p class="story-head" id="storyHead"></p>
+    <div class="story-scene" id="storyScene"></div>
+    <div class="story-list hidden" id="storyList"></div>
+    <div class="story-foot"><button class="story-skip" id="storyCloseBtn">건너뛰기</button><button class="btn-primary" id="storyNextBtn">다음</button></div>
+  </div>
+</div>
+
+<!-- 튜토리얼(메인 1장): 지금 누를 곳의 테두리와 한 줄 안내 (public/app.js 튜토리얼 표시) -->
+<div class="tut-ring hidden" id="tutRing"></div>
+<div class="tut-tip hidden" id="tutTip"></div>
+<div class="tut-arrow hidden" id="tutArrow">➤</div>
+<!-- 가방 · 강화 · 랭킹 화면 아래에 떠 있는 퀘스트 한 줄 (튜토리얼 중이거나 받을 보상이 있을 때만) -->
+<button class="quest-bar float hidden" data-quest-bar="float"></button>
 
 <!-- 사냥터 도움말 -->
 <div id="huntHelpOverlay" class="info-overlay">
@@ -639,13 +658,8 @@
     <!-- 주간 이벤트 (주말 금 18시 ~ 월 0시, game/events.js): 열려 있을 때만. 누르면 설명 -->
     <button class="event-bar hidden" id="eventBar"><span class="ev-tag">주말 이벤트</span><span class="ev-name" id="eventName"></span><span class="ev-time" id="eventTime"></span></button>
 
-    <!-- 초보 미션: 다음에 할 일 한 줄 (다 끝나면 사라짐). 누르면 보상 받기 / 어디서 하는지 안내 -->
-    <button class="starter-bar hidden" id="starterBar">
-      <i class="sb-fill" id="starterFill"></i>
-      <span class="sb-step" id="starterStep">초보 미션 1/5</span>
-      <span class="sb-text" id="starterText"></span>
-      <span class="sb-cta" id="starterCta"></span>
-    </button>
+    <!-- 퀘스트 한 줄: 튜토리얼 중이거나 받을 보상이 있을 때만 (누르면 퀘스트 창) -->
+    <button class="quest-bar home hidden" data-quest-bar="home"></button>
 
     <!-- 상자: 두드려서 엽니다 (쌓인 상자가 있으면 1번에 1개, 없으면 게이지가 차면 1개). 얻은 것은 상자 위로 떠오름 -->
     <div class="chest-stage">
@@ -843,11 +857,13 @@
     </div>
     <!-- 랭킹 종류와 시즌을 탭 안에서 바로 바꿔 봅니다 -->
     <div class="mode-tabs rank-type-tabs">
+      <button class="mode-tab" data-rank-type="hunt">⚔ 주간 사냥</button>
       <button class="mode-tab" data-rank-type="record">🏆 기록 랭킹</button>
       <button class="mode-tab" data-rank-type="collection">🌟 수집 랭킹</button>
     </div>
     <div class="season-chips" id="seasonPicker"></div>
     <p style="font-size:12px; color:var(--ink-dim); margin-top:0; margin-bottom:16px;" id="rankingSubtitle">이번 시즌 30만 골드까지 가장 빨리 도달한 환생 기록입니다</p>
+    <div id="huntRankTop"></div>
     <div id="rankingList"></div>
     <div class="rank-pagination hidden" id="rankPagination">
       <button id="rankPrevBtn">← 이전</button>
@@ -855,6 +871,7 @@
       <button id="rankNextBtn">다음 →</button>
     </div>
     <div class="hidden" id="myRankFooter" style="margin-top:14px;"></div>
+    <div id="huntRankRewards"></div>
   </div>
 
   <!-- 광장 (실시간): 넓은 지형 위를 상자 캐릭터로 돌아다니며 채팅 · 가끔 나타나는 황금 상자 -->
@@ -881,7 +898,7 @@
           <div class="hunt-xp"><span id="huntXpFill"></span><small id="huntXpText"></small></div>
         </div>
         <!-- 지금 할 퀘스트 한 줄 (누르면 퀘스트 창) -->
-        <button class="quest-bar hidden" id="questBar"><span class="qb-tag" id="questBarTag"></span><span class="qb-text" id="questBarText"></span><span class="qb-count" id="questBarCount"></span><i class="qb-more hidden" id="questBarMore"></i></button>
+        <button class="quest-bar hidden" id="questBar" data-quest-bar="plaza"></button>
         <div class="lobby-perks hidden" id="lobbyPerks"></div>
         <!-- 방 목록 (1~9번방): 모든 방이 차면 이 목록에서 대기, 방 안에서는 버튼으로 열어 방 바꾸기 -->
         <div class="lobby-rooms hidden" id="lobbyRooms">
@@ -916,6 +933,7 @@
         </div>
         <!-- 오른쪽 위 작은 단추: 채팅 접기 단추와 같은 줄에 놓임 (style.css .lobby-nav) -->
         <div class="lobby-nav">
+          <button class="lobby-nav-btn" id="plazaRankBtn" data-go="ranking"><span class="ln-ic">🏆</span>랭킹</button>
           <button class="lobby-nav-btn" id="boxRoomBtn" data-go="home"><span class="ln-ic">📦</span>상자방<b id="boxRoomSub"></b></button>
           <button class="lobby-nav-btn" data-go="bag"><span class="ln-ic">🎒</span>가방</button>
         </div>
@@ -970,11 +988,11 @@
 
 <!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
 
-<script src="art/manifest.js?v=20261222e"></script>
-<script src="profanity.js?v=20261222e"></script>
-<script src="fx.js?v=20261222e"></script>
-<script src="icons.js?v=20261222e"></script>
-<script src="app.js?v=20261222e"></script>
+<script src="art/manifest.js?v=20261222f"></script>
+<script src="profanity.js?v=20261222f"></script>
+<script src="fx.js?v=20261222f"></script>
+<script src="icons.js?v=20261222f"></script>
+<script src="app.js?v=20261222f"></script>
 
 </body>
 </html>

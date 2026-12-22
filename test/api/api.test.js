@@ -430,26 +430,6 @@ test('수집모드: 같은 신화 2개째부터는 정산 때 저절로 조각�
   assert.match(a.data.message, /★1/);
 });
 
-test('초보 미션: 조건을 채우면 보상 상자를 바로 열고 다음 단계로, 못 채우면 거절', async () => {
-  const u = await newUser();
-  let s = await api('GET', '/box/status', u.token);
-  assert.equal(s.data.starter.step, 1);
-  assert.equal(s.data.starter.claimable, false);
-  assert.equal((await api('POST', '/box/starter', u.token)).status, 400);
-  await setClaim(u.id, 'record', `lifetime_stats = '{"boxes": 10}'::jsonb`);
-  const r = await api('POST', '/box/starter', u.token);
-  assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal(r.data.quantity, 10);
-  assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 10);
-  assert.equal(r.data.starter.step, 2);
-  assert.equal((await claim(u.id, 'record')).starter_step, 1);
-  // 2단계(합성) 조건 안 채움 → 거절, 다 끝나면 null
-  assert.equal((await api('POST', '/box/starter', u.token)).status, 400);
-  await setClaim(u.id, 'record', 'starter_step = 5');
-  s = await api('GET', '/box/status', u.token);
-  assert.equal(s.data.starter, null);
-});
-
 test('닉네임 바꾸기: 검사 통과하면 바뀌고, 하루 한 번만', async () => {
   const u = await newUser();
   assert.equal((await api('POST', '/auth/nickname', u.token, { nickname: 'a' })).status, 400, '너무 짧음');
@@ -836,25 +816,107 @@ test('자유 사냥터: 구역마다 수준이 다른 몬스터가 바로 있고
 
 test('퀘스트: 못 채우면 거절, 채우면 보상과 장비를 받고 다음 이야기로, 같은 보상은 한 번만', async () => {
   const u = await newUser();
-  assert.equal((await api('POST', '/quests/claim', u.token, { type: 'main', key: '0' })).status, 400);
+  const claimMain = (key) => api('POST', '/quests/claim', u.token, { type: 'main', key: String(key) });
+  assert.equal((await claimMain(0)).status, 400);
   assert.equal((await api('POST', '/quests/claim', u.token, { type: 'zzz', key: '0' })).status, 404);
-  await pool.query(`UPDATE users SET quests = '{"s":{"kill":3}}' WHERE id = $1`, [u.id]);
+  // 1단계: 촌장과 이야기하기 (다른 곳을 봤다고 해서는 통과하지 않음)
+  assert.equal((await api('POST', '/quests/visit', u.token, { key: 'rank' })).data.quests.main.claimable, false);
+  assert.equal((await api('POST', '/quests/visit', u.token, { key: 'talk' })).data.quests.main.claimable, true);
   // 동시에 두 번 눌러도 한 번만
-  const rs = await Promise.all([0, 1].map(() => api('POST', '/quests/claim', u.token, { type: 'main', key: '0' })));
+  const rs = await Promise.all([0, 1].map(() => claimMain(0)));
   assert.deepEqual(rs.map(r => r.status).sort(), [200, 404]);
-  const ok = rs.find(r => r.status === 200).data;
+  const first = rs.find(r => r.status === 200).data;
+  assert.equal(first.quests.main.step, 2);
+  assert.equal(first.story, null);
+  assert.equal(Number((await pool.query('SELECT hunt_stones FROM users WHERE id = $1', [u.id])).rows[0].hunt_stones), 10);
+  // 2단계: 몬스터 3마리 → 무기, 3단계: 착용
+  await pool.query(`UPDATE users SET quests = jsonb_set(quests, '{s,kill}', '3') WHERE id = $1`, [u.id]);
+  const ok = (await claimMain(1)).data;
   assert.equal(ok.gear.slot, 'weapon');
-  assert.equal(ok.quests.main.step, 2);
-  const row = (await pool.query('SELECT hunt_stones FROM users WHERE id = $1', [u.id])).rows[0];
-  assert.equal(Number(row.hunt_stones), 20);
-  // 착용하면 두 번째 이야기 완료
   assert.equal((await api('POST', '/gear/equip', u.token, { id: ok.gear.id })).status, 200);
-  const r2 = await api('POST', '/quests/claim', u.token, { type: 'main', key: '1' });
-  assert.equal(r2.status, 200);
-  assert.ok(r2.data.obtained.length > 0, '상자 보상이 열림');
-  const opened = async (mode) => Number((await claim(u.id, mode)).lifetime_stats.boxes) || 0; // 지금 모드에서 열림 → 두 모드 합
-  assert.equal(await opened('collection') + await opened('record'), 5);
-  assert.equal(r2.data.quests.main.progress, 5, '세 번째 이야기(상자 열기)에 바로 세어짐');
+  const r3 = await claimMain(2);
+  assert.equal(r3.status, 200);
+  assert.ok(r3.data.obtained.length > 0, '상자 보상이 열림');
+  // 상자 열기 단계는 보상으로 연 상자를 빼고 그때부터 셈
+  await pool.query(`UPDATE users SET quests = jsonb_set(quests, '{s,cast}', '1'), lobby_skills = '{"smash":2}' WHERE id = $1`, [u.id]);
+  assert.equal((await claimMain(3)).status, 200);
+  const r5 = await claimMain(4);
+  assert.deepEqual([r5.data.quests.main.stat, r5.data.quests.main.progress], ['boxes', 0]);
+  await setClaim(u.id, 'record', 'box_charges = 3');
+  assert.equal((await api('POST', '/box/open-all', u.token)).status, 200);
+  assert.equal((await api('GET', '/quests', u.token)).data.quests.main.progress, 3);
+});
+
+test('메인 이야기: 장이 끝나면 이야기와 조각이 오고, 다 끝내면 완주 보상과 이름표, 단계 건너뛰기는 운영자만', async () => {
+  const Q = require('../../game/quests');
+  const u = await newUser();
+  const last = Q.CHAPTERS[0].steps.length - 1;
+  await pool.query(`UPDATE users SET hunt_xp = 5000, quests = $2 WHERE id = $1`, [u.id, JSON.stringify({ mv: 2, main: last })]);
+  const r = await api('POST', '/quests/claim', u.token, { type: 'main', key: String(last) });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data.story.map(c => [c.no, Boolean(c.close)]), [[1, true], [2, false]]);
+  assert.equal(r.data.quests.shards, 1);
+  assert.equal((await api('GET', '/quests/story', u.token)).data.story.length, 2);
+  assert.equal((await api('POST', '/quests/claim', u.token, { type: 'final', key: 'main' })).status, 400, '아직 완주 전');
+  assert.equal((await api('POST', '/quests/pass', u.token)).status, 404, '일반 계정은 건너뛸 수 없음');
+
+  await pool.query(`UPDATE users SET quests = $2 WHERE id = $1`, [u.id, JSON.stringify({ mv: 2, main: Q.MAIN.length })]);
+  const f = await api('POST', '/quests/claim', u.token, { type: 'final', key: 'main' });
+  assert.equal(f.status, 200, JSON.stringify(f.data));
+  assert.deepEqual([f.data.gear.rarity, f.data.claimed.title, f.data.quests.main], ['mythic', '시간의 수호자', null]);
+  assert.equal((await api('POST', '/quests/claim', u.token, { type: 'final', key: 'main' })).status, 400, '한 번만');
+  const c = await huntSocket(u);
+  const init = c.msgs.find(x => x.t === 'init') || await c.waitFor(x => x.t === 'init');
+  assert.deepEqual(init.players.find(p => p.id === u.id).tags, ['guardian']);
+  c.ws.close();
+
+  // 운영자: 이메일 인증까지 마친 ADMIN_EMAIL 계정만
+  const email = 'admin@test.invalid';
+  const a = (await api('POST', '/auth/login', null, { email, password: 'test1234' })).data.token
+    ? await api('POST', '/auth/login', null, { email, password: 'test1234' }) : await api('POST', '/auth/signup', null, { email, password: 'test1234', nickname: '운영자시험' });
+  await pool.query('UPDATE users SET email_verified_at = NULL WHERE email = $1', [email]);
+  assert.equal((await api('POST', '/quests/pass', a.data.token)).status, 404, '인증 전에는 안 됨');
+  await pool.query('UPDATE users SET email_verified_at = NOW() WHERE email = $1', [email]);
+  assert.equal((await api('POST', '/quests/pass', a.data.token)).data.quests.main.claimable, true);
+});
+
+test('주간 랭킹: 사냥하면 점수가 쌓여 순위에 오르고, 지난주 순위 보상은 한 번만, 1위는 이름표', async () => {
+  const { weekId } = require('../../game/quests');
+  const u = await newUser();
+  let r = await api('GET', '/hunt-rank', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.myRank, null);
+  assert.equal((await api('POST', '/hunt-rank/claim', u.token)).status, 400, '받을 것이 없음');
+  await pool.query(`INSERT INTO hunt_gear (user_id, slot, rarity, level, equipped) VALUES ($1, 'weapon', 'mythic', 50, TRUE)`, [u.id]);
+  const c = await huntSocket(u);
+  c.send({ t: 'hcreate', level: 1 });
+  const w1 = await c.waitFor(x => x.t === 'hwave');
+  for (const m of w1.monsters) await c.kill(m);
+  const rw = await c.waitFor(x => x.t === 'hreward');
+  assert.equal(rw.week.score, 27, '보통 2 · 날쌘 1마리 = 10 + 10 + 7');
+  c.ws.close();
+  r = await api('GET', '/hunt-rank', u.token);
+  const mine = r.data.leaderboard.find(x => x.isMe);
+  assert.deepEqual([mine.score, r.data.myRank.rank, mine.rank], [27, rw.week.rank, rw.week.rank]);
+  assert.ok(r.data.endsInMs > 0 && r.data.rewards.length === 5);
+
+  // 지난주: 나 1위 · 같은 점수면 먼저 닿은 사람이 위
+  const v = await newUser();
+  const week = weekId() - 1;
+  await pool.query('DELETE FROM hunt_weekly WHERE week = $1', [week]);
+  await pool.query(`INSERT INTO hunt_weekly (week, user_id, score, updated_at) VALUES ($1, $2, 9000, NOW() - INTERVAL '8 days'), ($1, $3, 9000, NOW() - INTERVAL '7 days 1 hour')`, [week, u.id, v.id]);
+  const q = await api('GET', '/quests', u.token);
+  assert.deepEqual([q.data.rankReward.rank, q.data.rankReward.score], [1, 9000]);
+  assert.equal((await api('GET', '/hunt-rank', v.token)).data.lastWeek.rank, 2);
+  const rs = await Promise.all([0, 1].map(() => api('POST', '/hunt-rank/claim', u.token)));
+  assert.deepEqual(rs.map(x => x.status).sort(), [200, 400], '동시에 눌러도 한 번만');
+  const got = rs.find(x => x.status === 200).data;
+  assert.deepEqual([got.rank, got.gear.rarity], [1, 'legendary']);
+  assert.equal((await api('GET', '/quests', u.token)).data.rankReward, null);
+  const d = await huntSocket(u);
+  const init = d.msgs.find(x => x.t === 'init') || await d.waitFor(x => x.t === 'init');
+  assert.deepEqual(init.players.find(p => p.id === u.id).tags, ['king']);
+  d.ws.close();
 });
 
 test('던전: 웨이브를 깨면 수준별 최고 기록이 남고, 깨지 않고 나가면 웨이브 보상은 없음', async () => {
