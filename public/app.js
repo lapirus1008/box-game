@@ -6639,8 +6639,8 @@ document.getElementById('huntHelpCloseBtn').addEventListener('click', () => docu
 // ─────────────────────────────────────────────
 const QUEST_NPCS = {
   main:   { name: '촌장',     tab: '메인', icon: '👑', art: 'lobby/npc_chief', dx: 80, dy: -95, say: '부탁하신 일은 모두 끝났습니다. 광장을 지켜 주셔서 고맙습니다.' },
-  sub:    { name: '대장장이', tab: '서브', icon: '🔨', art: 'lobby/npc_smith', dx: -150, dy: 40, say: '실력을 보여 주십시오. 많이 해낼수록 보상도 커집니다.' },
-  repeat: { name: '의뢰인',   tab: '반복', icon: '📅', art: 'lobby/npc_clerk', dx: 150, dy: 40, say: '매일 새 의뢰가 들어옵니다. 토벌 의뢰는 몇 번이든 받을 수 있습니다.' },
+  sub:    { name: '대장장이', tab: '서브', icon: '🔨', art: 'lobby/npc_smith', dx: -118, dy: -15, say: '실력을 보여 주십시오. 많이 해낼수록 보상도 커집니다.' },
+  repeat: { name: '의뢰인',   tab: '반복', icon: '📅', art: 'lobby/npc_clerk', dx: 135, dy: -12, say: '매일 새 의뢰가 들어옵니다. 토벌 의뢰는 몇 번이든 받을 수 있습니다.' },
 };
 const questOverlay = document.getElementById('questOverlay');
 let questData = null;
