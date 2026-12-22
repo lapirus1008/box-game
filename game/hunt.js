@@ -77,9 +77,15 @@ const MONSTER_SLAM = {
 const SLAM_TRIGGER_PX = 200;
 const SLAM_COOLDOWN_MS = 5000;
 const partyHpX = (n) => 1 + 0.7 * (Math.max(1, n) - 1);
-function monsterHp(M, kind, partySize) {
-  return Math.max(5, Math.round(TTK_REF_SEC * TAP_RATE_REF * refDamage(M) * MONSTER_KINDS[kind].hpX * partyHpX(partySize)));
+function monsterHp(M, kind, partySize, wave = 1) {
+  return Math.max(5, Math.round(TTK_REF_SEC * TAP_RATE_REF * refDamage(M) * MONSTER_KINDS[kind].hpX * partyHpX(partySize) * depthHpX(wave)));
 }
+
+// 던전 깊이 (2026-12-22): 5웨이브 = 1층. 층마다 몬스터 체력 ×1.12, 보상 +15%(최대 3배)
+// 체력은 끝없이 늘어 언젠가 막히고(= 내 최고 기록), 강화할수록 더 깊이 내려감. 보상은 상한을 둬서 낮은 방에서 오래 버티는 것이 높은 방보다 이득이 되지 않게
+const floorOf = (wave) => Math.floor((Math.max(1, wave) - 1) / 5) + 1;
+const depthHpX = (wave) => Math.pow(1.12, floorOf(wave) - 1);
+const depthRewardX = (wave) => Math.min(3, 1 + 0.15 * (floorOf(wave) - 1));
 
 // 웨이브: 몬스터 수 = 2 + 파티 인원, 5웨이브마다 보스 한 마리. 웨이브마다 제한 시간
 const WAVE_TIME_MS = 35 * 1000;
@@ -97,8 +103,9 @@ const rewardX = (M) => Math.pow(1.1, M - 1);
 const killXp = (M, kind) => Math.round(6 * Math.pow(1.08, M - 1) * MONSTER_KINDS[kind].xpX);
 // 웨이브를 깨면 (사람마다): 상자 · 신화 조각. 부적이 있으면 +%
 function waveReward(M, wave, charmPct = 0) {
+  if (wave < 1) return { boxes: 0, shards: 0 }; // 웨이브를 깨지 않고 나감
   const boss = wave % 5 === 0;
-  const k = (1 + charmPct / 100) * (boss ? 3 : 1);
+  const k = (1 + charmPct / 100) * (boss ? 3 : 1) * depthRewardX(wave);
   return {
     boxes: Math.round((1 + M * 0.4) * k),
     shards: Math.round(Math.max(1, M / 4) * k),
@@ -166,8 +173,29 @@ function dismantleStones(level, rarity, enhance = 0) {
 }
 // 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 부적 +%
 function waveStones(M, wave, charmPct = 0) {
+  if (wave < 1) return 0;
   const boss = wave % 5 === 0;
-  return Math.round((2 + M * 0.2) * (1 + charmPct / 100) * (boss ? 3 : 1));
+  return Math.round((2 + M * 0.2) * (1 + charmPct / 100) * (boss ? 3 : 1) * depthRewardX(wave));
+}
+
+// ── 자유 사냥터 (2026-12-22 사용자 요청): 웨이브 · 제한 시간 · 실패 없이 구역마다 다시 나오는 몬스터를 잡는 방 ──
+// 구역 셋: 방 수준 M · M+2 · M+4. 위치는 지형(1500×1100) 비율, 가운데 아래는 몬스터가 없는 쉼터
+const FIELD_ZONES = [
+  { name: '쉬운 구역',   x: 0.25, y: 0.55, addLevel: 0 },
+  { name: '보통 구역',   x: 0.75, y: 0.55, addLevel: 2 },
+  { name: '어려운 구역', x: 0.50, y: 0.33, addLevel: 4 },
+];
+const FIELD_ZONE_RADIUS_PX = 180;
+const FIELD_CAMP = { x: 0.5, y: 0.78 };
+const FIELD_KINDS = ['normal', 'normal', 'normal', 'fast', 'tank']; // 구역마다 항상 이만큼
+const FIELD_RESPAWN_MS = 8000;
+const FIELD_ANGER_MS = 10000;   // 먼저 때린 몬스터만 이 시간 동안 다가오고 반격함 (가만히 있으면 안전)
+const fieldZones = (M) => FIELD_ZONES.map(z => ({ name: z.name, x: z.x, y: z.y, radius: FIELD_ZONE_RADIUS_PX, level: Math.min(LEVEL_MAX, M + z.addLevel) }));
+// 한 마리 보상(소수, 모아서 정산). 던전 보통 웨이브(체력 합 2.7)를 체력만큼 나눈 값의 60% → 던전이 더 벌지만 편하게 모임
+const FIELD_REWARD_X = 0.6;
+function fieldKillReward(M, kind, charmPct = 0) {
+  const k = MONSTER_KINDS[kind].hpX / 2.7 * FIELD_REWARD_X * (1 + charmPct / 100);
+  return { boxes: (1 + M * 0.4) * k, shards: Math.max(1, M / 4) * k, stones: (2 + M * 0.2) * k };
 }
 
 // 방 만들기 · 들어가기 제한
@@ -175,7 +203,9 @@ const ROOM_LIMITS = {
   maxRooms: 40,                 // 서버 전체 사냥방 수
   createCooldownMs: 60 * 1000,  // 한 사람이 방을 다시 만들려면
   emptyCloseMs: 20 * 1000,      // 아무도 없으면 닫힘
-  maxLifeMs: 40 * 60 * 1000,    // 한 방은 최대 40분
+  fieldEmptyCloseMs: 3 * 60 * 1000, // 자유 사냥터는 화면을 잠깐 껐다 켜도 돌아올 수 있게 (public/app.js huntReturn)
+  maxLifeMs: 40 * 60 * 1000,    // 던전은 최대 40분
+  fieldLifeMs: 6 * 60 * 60 * 1000, // 자유 사냥터는 최대 6시간 (사람이 있는 동안)
   joinBelow: 5,                 // 내 사냥 레벨보다 이만큼 높은 방까지 들어갈 수 있음
   createAbove: 2,               // 내 사냥 레벨 + 2 까지의 방을 만들 수 있음
 };
@@ -186,5 +216,6 @@ module.exports = {
   tapDamage, refDamage, MONSTER_KINDS, monsterHp, partyHpX, WAVE_TIME_MS, BOSS_WAVE_TIME_MS, waveMonsters,
   rewardX, killXp, waveReward, DAILY_CAP, gearDropChance, enhanceCost, dismantleShards, ROOM_LIMITS,
   ENHANCE_TABLE, enhanceMult, rollEnhance, dismantleStones, waveStones, MAT_VALUE,
+  floorOf, depthHpX, depthRewardX, fieldZones, fieldKillReward, FIELD_CAMP, FIELD_KINDS, FIELD_RESPAWN_MS, FIELD_ANGER_MS, FIELD_ZONE_RADIUS_PX,
   MONSTER_SLAM, SLAM_TRIGGER_PX, SLAM_COOLDOWN_MS,
 };

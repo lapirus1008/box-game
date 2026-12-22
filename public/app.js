@@ -650,15 +650,18 @@ const TAB_OPENERS = {
   upgrade: 'openUpgradeBtn',
   ranking: 'openRankingBtn',
 };
-let currentTab = 'home';
+// 첫 화면은 광장(대화 · 던전), 'home'은 광장에서 들어가는 "내 상자방" (2026-12-22 사용자 결정)
+const MAIN_TAB = 'lobby';
+let currentTab = MAIN_TAB;
 function goTab(tab){
   // 다른 탭으로 가면 떠 있던 알림은 바로 닫습니다 (다른 곳을 보려는 것이라)
   clearTimeout(toastTimer);
   document.getElementById('toast').classList.remove('show');
-  if (tab !== 'lobby') lobbyDisconnect(); // 광장을 떠나면 실시간 연결을 닫아 배터리·데이터를 아낍니다
+  // 광장을 떠나면 실시간 연결을 닫아 배터리·데이터를 아낍니다. 사냥방에 있을 때는 가방 · 상자방을 보고 와도 방에 그대로 남음
+  if (tab !== 'lobby') { if (hunt.room) resetLobbySteering(); else lobbyDisconnect(); }
   currentTab = tab;
   document.body.dataset.tab = tab;
-  // 탭 바에 없는 화면은 들어온 곳의 탭을 밝힘 (도감 → 가방, 랭킹·방명록 → 홈)
+  // 탭 바에 없는 화면은 들어온 곳의 탭을 밝힘 (도감 → 가방, 랭킹·방명록 → 상자방)
   const lit = tab === 'dex' ? 'bag' : (tab === 'ranking' || tab === 'guestbook') ? 'home' : tab;
   document.querySelectorAll('#tabBar .tab-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === lit));
   // 화면마다 안쪽 스크롤이라(style.css "화면 안쪽만 스크롤") 탭을 바꾸면 각 화면을 맨 위로
@@ -724,7 +727,7 @@ function enterGameNow(){
   authScreen.classList.add('hidden');
   document.body.classList.add('in-game');
   armBackGuard();
-  goTab('home');
+  goTab(MAIN_TAB);
   resetGameResultUI();
 
   // /me 응답에 담겨온 현재 모드로 즉시 UI를 맞춰서, 첫 상태 조회가 끝나기 전에도
@@ -1531,6 +1534,7 @@ function renderTapGauge(){
   [...pips.children].forEach((el, i) => el.classList.toggle('on', i < feverInfo.gauge));
   const openAllBtn = document.getElementById('openAllBtn');
   openAllBtn.classList.toggle('hidden', stock < 1);
+  renderBoxRoomBtn(stock);
   if (stock >= 1) openAllBtn.textContent = `${formatGold(stock)}개 모두 열기`;
 }
 
@@ -3213,8 +3217,8 @@ confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverla
 // 뒤로가기 (안드로이드 뒤로 버튼 · 브라우저 뒤로)
 // 게임에 들어오면 history에 "보호용" 기록을 하나 쌓아 두고, 뒤로가기가 그 기록을 지우면(popstate) 직접 처리합니다.
 //   1) 창(오버레이)이 열려 있으면 → 그 창만 닫기
-//   2) 홈이 아닌 탭이면 → 홈으로
-//   3) 홈이면 → "종료하시겠습니까?" 창. 이때는 보호용 기록을 다시 쌓지 않으므로 뒤로가기를 한 번 더 누르면 그대로 종료됩니다.
+//   2) 광장이 아닌 탭이면 → 광장으로 (랭킹 · 방명록은 상자방으로)
+//   3) 광장이면 → "종료하시겠습니까?" 창. 이때는 보호용 기록을 다시 쌓지 않으므로 뒤로가기를 한 번 더 누르면 그대로 종료됩니다.
 // -------------------------------
 const exitOverlay = document.getElementById('exitOverlay');
 const OVERLAY_CLOSE_BUTTONS = {
@@ -3270,8 +3274,8 @@ function handleBack(){
     armBackGuard();
     return true;
   }
-  if (currentTab !== 'home') {
-    goTab('home');
+  if (currentTab !== MAIN_TAB) {
+    goTab(currentTab === 'ranking' || currentTab === 'guestbook' ? 'home' : MAIN_TAB); // 랭킹 · 방명록은 상자방에서 연 화면
     armBackGuard();
     return true;
   }
@@ -3300,6 +3304,7 @@ document.getElementById('exitQuitBtn').addEventListener('click', () => {
 // 실제 화면의 해당 부분을 밝게 비추고(나머지는 어둡게) 설명 말풍선을 띄웁니다.
 // -------------------------------
 const GUIDE_STEPS = [
+  { target: '#tabBar [data-tab="lobby"]', title: '광장', text: '게임의 중심입니다. 다른 사람과 대화하고, 방을 만들어 던전과 사냥터에서 함께 사냥합니다.' },
   { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다. 두드려서 상자 8개를 열면 피버 타임(20초 동안 2배 빠르게)이 됩니다. 가끔 상자 5개가 한 번에 열리는 대박 상자도 나옵니다.' },
   { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
   { target: () => currentMode === 'collection' ? '#tabBar [data-tab="bag"]' : '#rebirthGoalBox',
@@ -3973,6 +3978,7 @@ function renderLobbyRooms(){
 }
 function setLobbyRoomsOpen(open){
   lobbyRoomsEl.classList.toggle('hidden', !open);
+  document.getElementById('lobbyView').classList.toggle('rooms-open', open);
   lobbyRoomsBtn.setAttribute('aria-expanded', String(open));
   lobbyRoomsBtn.classList.toggle('active', open);
   if (open) { renderLobbyRooms(); lobbySend({ t: 'hlist' }); }
@@ -4023,6 +4029,10 @@ function handleLobbyMessage(msg){
     requestAnimationFrame(relayoutLobby);
     lobbyLogEl.innerHTML = '';
     msg.chats.forEach(c => appendLobbyChat(c, false));
+    if (!msg.chats.length) huntLog('아직 대화가 없습니다. 먼저 인사해 보십시오.');
+    // 화면을 껐다 켜거나 연결이 잠깐 끊겼으면 있던 자유 사냥터로 돌아감
+    if (huntReturn && Date.now() - huntReturn.at < 3 * 60 * 1000) lobbySend({ t: 'hjoin', id: huntReturn.id, back: true });
+    huntReturn = null;
     if (msg.golden) addLobbyGolden(msg.golden);
     if (msg.perks) { lobbyPerks = msg.perks; renderLobbyPerks(); }
     if (msg.raid) addLobbyRaid(msg.raid);
@@ -4373,6 +4383,23 @@ lobbyJoyEl.addEventListener('pointermove', lobbyJoyMove);
 lobbyJoyEl.addEventListener('pointerup', lobbyEndStick);
 lobbyJoyEl.addEventListener('pointercancel', lobbyEndStick);
 // 조이스틱 · 스킬 버튼 칸 보이기 (방에 들어가 있을 때만)
+// 광장 왼쪽 아래 "내 상자방" · "사냥하기" 단추. 상자방에 쌓인 상자 수 · 황금 상자를 알려 줌
+let boxRoomLabel = '';
+function renderBoxRoomBtn(stock){
+  const now = Date.now();
+  const golden = goldenBoxAppearAt && now >= goldenBoxAppearAt && now < goldenBoxExpireAt;
+  const label = golden ? '황금 상자 등장' : stock >= 1 ? `상자 ${formatGold(stock)}개 쌓임` : '상자 모으는 중';
+  if (label === boxRoomLabel) return; // 0.2초마다 불리므로 바뀔 때만
+  boxRoomLabel = label;
+  document.getElementById('boxRoomSub').textContent = label;
+  document.getElementById('boxRoomBtn').classList.toggle('has-box', Boolean(golden) || stock >= 1);
+}
+document.getElementById('boxRoomBtn').addEventListener('click', () => goTab('home'));
+document.getElementById('goHuntBtn').addEventListener('click', () => {
+  if (!lobbyRoomNo) { showToast('광장에 연결하는 중입니다'); return; }
+  setLobbyRoomsOpen(lobbyRoomsEl.classList.contains('hidden'));
+});
+document.getElementById('lobbySettingsBtn').addEventListener('click', () => document.getElementById('settingsBtn').click());
 function showLobbyControls(on){
   lobbyJoyEl.classList.toggle('hidden', !on);
   document.getElementById('lobbyActions').classList.toggle('hidden', !on);
@@ -5263,7 +5290,7 @@ document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
       + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
       + '· 레이드 때는 미믹(작은 상자)이 거대 상자를 지킵니다. 미믹이 남아 있으면 거대 상자 피해가 절반이니 먼저 잡으십시오.\n'
       + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드나 사냥방에서 오른쪽 아래 버튼으로 씁니다. 강타는 황금 상자에도 쓸 수 있습니다(3번 두드린 만큼). 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.\n'
-      + '· ⚔ 사냥방: 위쪽 "방 · 사냥"에서 만들거나 들어갑니다. 걸어 다니며 몬스터에게 다가가 공격 버튼을 누르십시오.\n'
+      + '· ⚔ 사냥방: "사냥하기"에서 만들거나 들어갑니다. 걸어 다니며 몬스터에게 다가가 공격 버튼을 누르십시오.\n'
       + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'
       + '· 초월할수록 이동 속도·사거리·피해가 오르고 캐릭터 효과가 화려해집니다.\n'
       + '· 💬 채팅은 위쪽에 있고, ▾ 로 접고 ▴ 로 펼칩니다.',
@@ -5556,7 +5583,7 @@ function autoShowAttendance(a){
     let shown = false;
     try { shown = localStorage.getItem(ATTEND_AUTO_KEY) === key; } catch (e) { shown = true; }
     if (shown || (cachedAttendance && cachedAttendance.claimedToday)) { attendAutoPending = false; return; }
-    if (gameScreen.classList.contains('hidden')) { attendAutoPending = false; return; } // 홈이 아니면 다음 상태 갱신 때
+    if (currentTab !== 'home' && !(currentTab === 'lobby' && !hunt.room)) { attendAutoPending = false; return; } // 광장 · 상자방이 아니거나 사냥 중이면 다음 상태 갱신 때
     const busy = document.querySelector('.info-overlay.show, #awayOverlay.show, #seasonOverlay.show, #mythicPopup.show, #guideLayer:not(.hidden)');
     // 상자를 두드리는 중에는 띄우지 않음 (두드리던 손가락이 창을 누르게 됨). 4초 쉬면 그때
     const tapping = Date.now() - lastChestTapAt < 4000;
@@ -6067,9 +6094,9 @@ document.getElementById('feedbackSendBtn').addEventListener('click', async funct
 
 
 // ─────────────────────────────────────────────
-// 사냥방 (lib/hunt.js · game/hunt.js): 사람이 방을 만들고 고른 수준의 몬스터를 웨이브로 함께 잡음
+// 사냥방 (lib/hunt.js · game/hunt.js): 사람이 방을 만들고 고른 수준의 몬스터를 함께 잡음. 던전(웨이브) · 자유 사냥터(구역) 두 가지
 //   광장과 같은 지형·캐릭터·조이스틱·채팅을 그대로 씁니다. 걸어가서 가까이 있는 몬스터를 공격(공격 버튼 · 몬스터 누르기).
-//   방 목록·만들기는 광장의 "방 · 사냥" 목록 안에 있습니다. 판정(거리·피해·보상)은 모두 서버.
+//   방 목록·만들기는 광장의 "사냥하기" 목록 안에 있습니다. 판정(거리·피해·보상)은 모두 서버.
 // ─────────────────────────────────────────────
 const HUNT_MON_ART = { normal: 'lobby/hunt_bug', fast: 'lobby/hunt_fast', tank: 'lobby/hunt_tank', boss: 'lobby/raid_boss' };
 const HUNT_SLOT_ART = { weapon: 'ui/gear_weapon', gloves: 'ui/gear_gloves', boots: 'ui/gear_boots', charm: 'ui/gear_charm' };
@@ -6077,7 +6104,7 @@ const huntHudEl = document.getElementById('huntHud');
 const huntAttackBtn = document.getElementById('huntAttackBtn');
 const hunt = { room: null, me: null, hunter: null, members: new Map(), monsters: new Map(), skills: {}, perks: { rangePx: 0 },
   range: { hitPx: 120, bossBonusPx: 60 }, target: null, endsAt: 0, timer: null, myLevel: 1, lastTapAt: 0, lastFarAt: 0,
-  dirty: false, bannerTimer: null, rooms: [], stunUntil: 0 };
+  dirty: false, bannerTimer: null, rooms: [], best: {}, createMode: 'dungeon', stunUntil: 0 };
 
 function huntMonArt(kind){
   return (window.GameIcons && (GameIcons.artSrc(HUNT_MON_ART[kind]) || GameIcons.artSrc('lobby/mimic'))) || lobbyArt('lobby/mimic', 'gold_chest');
@@ -6106,7 +6133,7 @@ function huntNearest(){
   return best;
 }
 
-// ── 방 목록 (광장 "방 · 사냥" 목록 안) ──
+// ── 방 목록 (광장 "사냥하기" 목록 안) ──
 function renderHuntRooms(){
   const list = document.getElementById('huntRoomList');
   const rooms = hunt.rooms;
@@ -6117,7 +6144,7 @@ function renderHuntRooms(){
     const low = hunt.myLevel < r.level - 5;
     return `<div class="hunt-room${here ? ' current' : ''}">
       <span class="hunt-room-lv">Lv ${r.level}</span>
-      <span class="hunt-room-info"><b>${escapeHtml(r.host)}</b><small>${r.wave}웨이브 · ${r.count}/${r.max}명</small></span>
+      <span class="hunt-room-info"><b>${escapeHtml(r.host)}</b><small>${r.mode === 'field' ? '자유 사냥터' : `던전 ${r.wave}웨이브`} · ${r.count}/${r.max}명</small></span>
       <button class="btn-secondary" data-hunt-join="${r.id}" ${here || full || low ? 'disabled' : ''}>${here ? '지금 여기' : full ? '가득 참' : low ? `Lv ${r.level - 5}부터` : '들어가기'}</button>
     </div>`;
   }).join('');
@@ -6130,7 +6157,18 @@ function updateHuntLevelPicker(){
   if (!input.dataset.touched) input.value = String(Math.max(1, hunt.myLevel));
   document.getElementById('huntLevelVal').textContent = `Lv ${input.value}`;
   document.getElementById('huntMe').textContent = `내 사냥 Lv ${hunt.myLevel}`;
-  const diff = Number(input.value) - hunt.myLevel;
+  const field = hunt.createMode === 'field';
+  document.querySelectorAll('[data-hunt-mode]').forEach(b => {
+    const on = b.dataset.huntMode === hunt.createMode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const best = Number(hunt.best[input.value]) || 0;
+  const lv = Number(input.value);
+  document.getElementById('huntBest').textContent = field
+    ? `Lv ${lv} · ${Math.min(50, lv + 2)} · ${Math.min(50, lv + 4)} 몬스터가 구역마다 나옵니다.`
+    : best ? `이 수준 최고 기록 ${best}웨이브` : '이 수준은 아직 기록이 없습니다.';
+  const diff = lv - hunt.myLevel;
   document.getElementById('huntCreateHint').textContent = diff > 0 ? '내 레벨보다 높은 방입니다. 보상이 크지만 몬스터가 단단합니다.'
     : diff < -3 ? '쉬운 방입니다. 보상과 경험치가 적습니다.' : '내 레벨에 맞는 방입니다.';
 }
@@ -6157,10 +6195,11 @@ function huntLog(text, cls = 'sys'){
 function renderHuntParty(){
   const room = hunt.room;
   if (!room) return;
+  const field = room.mode === 'field'; // 자유 사냥터는 웨이브가 없어 피해 합계를 보여 주지 않음
   document.getElementById('huntParty').innerHTML = [...hunt.members.values()].map(m => `
     <span class="hunt-member ${m.id === hunt.me ? 'me' : ''}">
       <b>${room.hostId === m.id ? '<i class="hunt-host">방장</i> ' : ''}${escapeHtml(m.nickname)}</b>
-      <small>Lv ${m.level} · ${formatGold(Math.round(m.dmg || 0))}</small>
+      <small>Lv ${m.level}${field ? '' : ` · ${formatGold(Math.round(m.dmg || 0))}`}</small>
     </span>`).join('');
   lobbyStatusEl.textContent = `⚔ 사냥 ${hunt.members.size}/4명`;
 }
@@ -6174,7 +6213,9 @@ function renderHuntXp(){
 function renderHuntHead(){
   const r = hunt.room;
   document.getElementById('huntRoomTitle').textContent = `Lv ${r.level}`;
-  document.getElementById('huntWave').textContent = `${r.wave}웨이브${r.wave % 5 === 0 ? ' · 대장' : ''}`;
+  if (r.mode === 'field') { document.getElementById('huntWave').textContent = '자유 사냥터 · 시간 제한 없음'; return; }
+  const best = Number(hunt.best[r.level]) || 0;
+  document.getElementById('huntWave').textContent = `${Math.floor((r.wave - 1) / 5) + 1}층 · ${r.wave}웨이브${r.wave % 5 === 0 ? ' · 대장' : ''}${best ? ` (최고 ${best})` : ''}`;
 }
 function huntTick(){
   const left = Math.max(0, hunt.endsAt - Date.now());
@@ -6199,7 +6240,7 @@ function huntTick(){
 function addHuntMonster(mm){
   const el = document.createElement('div');
   el.className = `hunt-mon ${mm.kind}${window.GameIcons && GameIcons.artSrc(HUNT_MON_ART[mm.kind]) ? '' : ' fallback'}`;
-  el.innerHTML = `<div class="hm-hp"><span></span></div><div class="hm-body"><img src="${huntMonArt(mm.kind)}" alt="${escapeHtml(mm.name)}" draggable="false"></div><small>${escapeHtml(mm.name)}</small>`;
+  el.innerHTML = `<div class="hm-hp"><span></span></div><div class="hm-body"><img src="${huntMonArt(mm.kind)}" alt="${escapeHtml(mm.name)}" draggable="false"></div><small>${hunt.room.mode === 'field' ? `Lv ${mm.level} ` : ''}${escapeHtml(mm.name)}</small>`;
   lobbyWorld.appendChild(el);
   const m = { id: mm.id, kind: mm.kind, name: mm.name, el, hp: mm.hp, maxHp: mm.maxHp, motion: { x0: mm.x, y0: mm.y, x1: mm.x, y1: mm.y, t0: performance.now(), dur: 0 } };
   hunt.monsters.set(m.id, m);
@@ -6315,6 +6356,8 @@ function enterHuntRoom(msg){
   hunt.room = msg.room; hunt.me = msg.me; hunt.hunter = msg.hunter; hunt.skills = msg.skills || {};
   hunt.perks = msg.perks || { rangePx: 0 }; hunt.range = msg.range || hunt.range;
   hunt.myLevel = msg.hunter.level;
+  hunt.best = msg.hunter.best || {};
+  const field = msg.room.mode === 'field';
   msg.room.members.forEach(m => hunt.members.set(m.id, m));
   lobbyStage.classList.remove('hidden');
   document.getElementById('lobbyView').classList.remove('waiting');
@@ -6325,24 +6368,32 @@ function enterHuntRoom(msg){
   clearLobbyStage();
   resetLobbySteering();
   buildLobbyWorld('hunt');
+  if (field) huntDrawZones(msg.room);
   msg.room.members.forEach(addLobbyPlayer);
   const me = lobbyPlayers.get(lobbyMe);
   if (me) lobbyCameraTo(me.p.x, me.p.y, 0);
   lobbyLogEl.innerHTML = '';
   (msg.room.chats || []).forEach(c => appendLobbyChat(c, false));
-  huntLog('사냥방에 들어왔습니다. 조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오.');
+  huntLog(field ? '자유 사냥터에 들어왔습니다. 몬스터는 먼저 공격하지 않습니다. 원하는 구역에서 편하게 잡으십시오.'
+    : '던전에 들어왔습니다. 조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오.');
   huntHudEl.classList.remove('hidden');
   huntAttackBtn.classList.remove('hidden');
   document.getElementById('huntLeaveBtn').classList.remove('hidden');
-  document.getElementById('lobbyGearBtn').classList.remove('hidden');
   renderHuntHead(); renderHuntParty(); renderHuntXp();
   huntSetWave(msg.room.monsters, msg.room.monsters.length ? msg.room.endsInMs : 0);
-  if (!msg.room.monsters.length) huntBanner('곧 몬스터가 나옵니다');
+  if (field) huntBanner('자유 사냥터');
+  else if (!msg.room.monsters.length) huntBanner('곧 몬스터가 나옵니다');
   showLobbySkill(true);
   showLobbyControls(true);
   document.getElementById('lobbyInput').placeholder = '파티에 한마디 (60자)';
   hunt.timer = setInterval(huntTick, 200);
   requestAnimationFrame(relayoutLobby);
+}
+// 자유 사냥터: 구역(수준별)과 쉼터를 바닥에 표시
+function huntDrawZones(room){
+  const spot = (z, cls, r, label) => `<div class="hunt-zone ${cls}" style="left:${z.x * LOBBY_WORLD_W - r}px; top:${z.y * LOBBY_WORLD_H - r}px; width:${r * 2}px; height:${r * 2}px"><span>${escapeHtml(label)}</span></div>`;
+  const html = room.zones.map((z, i) => spot(z, `z${i}`, z.radius, `${z.name} · Lv ${z.level}`)).join('') + spot(room.camp, 'camp', 90, '쉼터');
+  lobbyWorld.querySelector('.lw-field').insertAdjacentHTML('afterend', html);
 }
 // 사냥방에서 나옴 (광장 방에 다시 들어가기 전 · 연결이 끊김 · 방이 닫힘). clearStage=false 면 지형은 그대로
 function huntResetRoom(clearStage = true){
@@ -6358,31 +6409,48 @@ function huntResetRoom(clearStage = true){
   huntAttackBtn.classList.add('hidden');
   document.getElementById('huntBanner').classList.add('hidden');
   document.getElementById('huntLeaveBtn').classList.add('hidden');
-  document.getElementById('lobbyGearBtn').classList.add('hidden');
   document.getElementById('lobbyView').classList.remove('hunting');
   document.getElementById('lobbyInput').placeholder = '광장에 한마디 (60자)';
   if (was && clearStage) clearLobbyStage();
   if (was && hunt.dirty) { hunt.dirty = false; refreshStatus().catch(() => {}); }
 }
-function huntOnDisconnect(){ huntResetRoom(false); }
+let huntReturn = null; // 연결이 끊길 때 있던 자유 사냥터 { id, at }
+function huntOnDisconnect(){
+  if (hunt.room && hunt.room.mode === 'field') huntReturn = { id: hunt.room.id, at: Date.now() };
+  huntResetRoom(false);
+}
 // 방이 닫히면 광장으로 (자리가 있는 방)
 function huntBackToPlaza(){
   const open = lobbyRoomList.find(r => r.count < r.max);
   lobbySend({ t: 'room', no: open ? open.no : 1 });
 }
 
+function huntRewardText(msg){
+  return [[msg.boxes, '상자'], [msg.shards, '신화 조각'], [msg.stones, '강화석']].filter(([n]) => n).map(([n, name]) => `${name} ${n}개`).join(' · ');
+}
+
 function handleHuntMessage(msg){
   if (msg.t === 'hrooms') {
     hunt.myLevel = msg.myLevel || hunt.myLevel || 1;
     hunt.rooms = msg.rooms || [];
+    hunt.best = msg.best || {};
     updateHuntLevelPicker();
     renderHuntRooms();
     return;
   }
   if (msg.t === 'hnotice') { showToast(msg.text, true); return; }
   if (msg.t === 'hinit') { enterHuntRoom(msg); return; }
+  if (msg.t === 'hreward' && !hunt.room) { // 나가면서 정산된 보상 (이미 광장)
+    const got = huntRewardText(msg);
+    if (got) huntLog(`사냥 보상 · ${got}`, 'reward');
+    if ((msg.gear || []).length) huntLog(`장비 ${msg.gear.length}개를 얻었습니다. 위쪽 "장비"에서 확인하십시오.`, 'reward');
+    refreshStatus().catch(() => {});
+    return;
+  }
   if (!hunt.room) return;
-  if (msg.t === 'hjoin') {
+  if (msg.t === 'hspawn') {
+    addHuntMonster(msg.monster);
+  } else if (msg.t === 'hjoin') {
     hunt.members.set(msg.member.id, msg.member);
     if (!lobbyPlayers.has(msg.member.id)) addLobbyPlayer(msg.member);
     renderHuntParty();
@@ -6425,12 +6493,14 @@ function handleHuntMessage(msg){
     if (hunt.target === msg.id) hunt.target = null;
     if (m) {
       const pos = lobbyPosAt(m.motion);
+      if (msg.xp > 0) {
       const xp = document.createElement('div');
       xp.className = 'dmg-float xp';
       xp.textContent = `+${msg.xp} 경험치`;
       xp.style.transform = `translate3d(${pos.x * LOBBY_WORLD_W}px, ${pos.y * LOBBY_WORLD_H - 80}px, 0)`;
       lobbyWorld.appendChild(xp);
       setTimeout(() => xp.remove(), 900);
+      }
       m.el.classList.add('dead');
       setTimeout(() => m.el.remove(), 500);
     }
@@ -6468,11 +6538,13 @@ function handleHuntMessage(msg){
     hunt.dirty = true;
     hunt.hunter = { ...hunt.hunter, ...msg.level };
     renderHuntXp();
-    const parts = [];
-    if (msg.boxes) parts.push(`상자 ${msg.boxes}개`);
-    if (msg.shards) parts.push(`신화 조각 ${msg.shards}개`);
-    if (msg.stones) parts.push(`강화석 ${msg.stones}개`);
-    if (parts.length) huntLog(`${msg.wave ? `${msg.wave}웨이브 보상 · ` : ''}${parts.join(' · ')}`, 'reward');
+    const got = huntRewardText(msg);
+    if (got) huntLog(`${msg.wave ? `${msg.wave}웨이브 보상` : '사냥 보상'} · ${got}`, 'reward');
+    if (msg.wave) {
+      hunt.best[hunt.room.level] = msg.best;
+      if (msg.newBest) { huntBanner(`최고 기록 ${msg.best}웨이브`, 2200); huntLog(`이 수준 최고 기록을 ${msg.best}웨이브로 늘렸습니다.`, 'reward'); }
+      renderHuntHead();
+    }
     const best = (msg.obtained || []).filter(o => o.rarity === 'mythic' || o.rarity === 'legendary');
     best.forEach(o => huntLog(`${RARITY_LABEL[o.rarity]} ${o.name} 획득`, 'reward'));
     (msg.gear || []).forEach(g => huntLog(g.auto
@@ -6501,13 +6573,15 @@ function handleHuntMessage(msg){
 // ── 입력 ──
 document.getElementById('huntRefreshBtn').addEventListener('click', () => lobbySend({ t: 'hlist' }));
 document.getElementById('huntLevel').addEventListener('input', function(){ this.dataset.touched = '1'; updateHuntLevelPicker(); });
-document.getElementById('huntCreateBtn').addEventListener('click', () => lobbySend({ t: 'hcreate', level: Number(document.getElementById('huntLevel').value) }));
+document.getElementById('huntCreateBtn').addEventListener('click', () => lobbySend({ t: 'hcreate', mode: hunt.createMode, level: Number(document.getElementById('huntLevel').value) }));
+document.querySelectorAll('[data-hunt-mode]').forEach(b => b.addEventListener('click', () => { hunt.createMode = b.dataset.huntMode; updateHuntLevelPicker(); }));
 document.getElementById('huntRoomList').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-hunt-join]');
   if (btn && !btn.disabled) lobbySend({ t: 'hjoin', id: Number(btn.dataset.huntJoin) });
 });
 document.getElementById('huntLeaveBtn').addEventListener('click', async () => {
-  const ok = await askConfirm({ title: '사냥방 나가기', text: '지금 웨이브의 상자 · 조각은 받지 못합니다.\n잡은 몬스터의 경험치는 받습니다.', ok: '나가기' });
+  // 자유 사냥터는 잃는 것이 없어서 묻지 않고 바로 나감
+  const ok = hunt.room && hunt.room.mode === 'field' ? true : await askConfirm({ title: '던전 나가기', text: '지금 웨이브의 상자 · 조각은 받지 못합니다.\n잡은 몬스터의 경험치는 받습니다.', ok: '나가기' });
   if (!ok || !hunt.room) return;
   lobbySend({ t: 'hleave' }); // 서버가 광장 방으로 돌려보냄 (init)
 });
