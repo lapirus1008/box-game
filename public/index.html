@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://box-game-6y1g.onrender.com wss://box-game-6y1g.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 저장된 로그인이 있으면 처음부터 "자동 로그인 중"만 보이게 + 서비스 워커 등록 -->
-<script src="boot.js?v=20261215a"></script>
+<script src="boot.js?v=20261222a"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="상자를 열어 신화 아이템 100종을 모으는 방치형 수집 게임. 매일 바뀌는 신화와 규칙!">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261215a">
+<link rel="stylesheet" href="style.css?v=20261222a">
 </head>
 <body>
 
@@ -403,15 +403,16 @@
   <div class="away-card">
     <p class="away-eyebrow">⚔ 사냥터</p>
     <div class="hunt-help">
-      <p>광장의 "방 · 사냥" 목록에서 사냥방을 만들거나 열린 방에 들어갑니다.</p>
-      <p>방을 만들 때 고른 수준의 몬스터가 웨이브로 나옵니다.</p>
+      <p>광장의 "사냥하기"에서 방을 만들거나 열린 방에 들어갑니다.</p>
+      <p>던전은 웨이브를 깨며 내려갑니다. 5웨이브가 1층이고, 층마다 몬스터가 강해지고 보상이 커집니다. 방 수준마다 최고 기록이 남습니다.</p>
+      <p>자유 사냥터는 구역마다 수준이 다른 몬스터가 계속 나옵니다. 시간 제한이 없고, 먼저 때리지 않으면 공격받지 않습니다. 보상은 준 피해만큼 나누고 30초마다 받습니다. 던전보다 조금 적습니다.</p>
       <p>조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오. 몬스터를 직접 눌러도 됩니다.</p>
       <p>스킬 버튼(강타 · 회오리 · 얼음)은 가까이 있는 몬스터에게 닿습니다. 웨이브를 모두 잡으면 상자와 신화 조각을 받습니다.</p>
       <p>몬스터가 가끔 반격합니다. 바닥에 빨간 범위가 차오르면 그 밖으로 피하십시오. 범위 안에 있으면 잠깐 기절해서 움직이거나 공격할 수 없습니다(피해는 없습니다). 얼음 결박으로 멈추면 반격도 취소됩니다.</p>
       <p>새 장비는 위쪽 "장비" 버튼에서 착용합니다.</p>
-      <p>5웨이브마다 상자 대장이 나오고 보상이 3배입니다.</p>
-      <p>제한 시간을 넘기면 마지막 대장 웨이브 다음부터 다시 합니다.</p>
-      <p>최대 4명이 함께 사냥할 수 있고, 함께 있으면 잡은 몬스터의 경험치를 모두 받습니다.</p>
+      <p>던전은 5웨이브마다 상자 대장이 나오고 보상이 3배입니다.</p>
+      <p>던전에서 제한 시간을 넘기면 마지막 대장 웨이브 다음부터 다시 합니다.</p>
+      <p>최대 4명이 함께 사냥할 수 있고, 던전에서는 함께 있으면 잡은 몬스터의 경험치를 모두 받습니다.</p>
       <p>사냥 레벨이 오르면 더 높은 방을 만들 수 있고, 5레벨마다 광장 스킬 포인트가 1 늘어납니다.</p>
     </div>
     <button id="huntHelpCloseBtn">닫기</button>
@@ -572,7 +573,7 @@
   <div class="card hidden" id="gameScreen">
     <div class="top-row">
       <div class="greeting-wrap">
-        <div class="greeting">환영합니다, <strong id="userNickname"></strong>님</div>
+        <div class="greeting"><strong id="userNickname"></strong>님의 상자방</div>
         <div class="rank-chip hidden" id="collectorRankMain"></div>
       </div>
       <button class="mode-chip" id="modeBadge">🏁 기록모드</button>
@@ -843,11 +844,12 @@
       <div class="lobby-top">
         <div class="lobby-head">
           <span id="lobbyStatus">연결 중...</span>
+          <button class="lobby-icon-btn" id="lobbySettingsBtn" aria-label="설정">⚙️</button>
           <button class="lobby-icon-btn" id="lobbyHelpBtn" aria-label="광장 도움말">?</button>
           <button class="lobby-rooms-btn hunt-leave-btn hidden" id="huntLeaveBtn">광장으로</button>
-          <button class="lobby-rooms-btn hidden" id="lobbyGearBtn">장비</button>
+          <button class="lobby-rooms-btn" id="lobbyGearBtn">장비</button>
           <button class="lobby-rooms-btn" id="lobbySkillTreeBtn">스킬</button>
-          <button class="lobby-rooms-btn hidden" id="lobbyRoomsBtn" aria-expanded="false">🚪 방 · 사냥</button>
+          <button class="lobby-rooms-btn hidden" id="lobbyRoomsBtn" aria-expanded="false">방 목록</button>
         </div>
         <!-- 사냥방 안에서만: 웨이브 · 남은 시간 · 파티 · 경험치 (lib/hunt.js) -->
         <div class="hunt-hud hidden" id="huntHud">
@@ -865,6 +867,10 @@
               <span class="hunt-me" id="huntMe"></span>
               <button class="lobby-icon-btn" id="huntHelpBtn" aria-label="사냥 도움말">?</button>
             </div>
+            <div class="hunt-modes">
+              <button class="hunt-mode active" data-hunt-mode="dungeon" aria-pressed="true"><b>던전</b><small>웨이브를 깨며 깊이 내려갑니다. 보상이 큽니다.</small></button>
+              <button class="hunt-mode" data-hunt-mode="field" aria-pressed="false"><b>자유 사냥터</b><small>시간 제한 없이 편하게 잡습니다.</small></button>
+            </div>
             <div class="hunt-create">
               <label for="huntLevel">방 수준</label>
               <input type="range" id="huntLevel" min="1" max="3" value="1">
@@ -872,6 +878,7 @@
               <button class="btn-primary hunt-create-btn" id="huntCreateBtn">방 만들기</button>
             </div>
             <p class="hunt-hint" id="huntCreateHint"></p>
+            <p class="hunt-hint" id="huntBest"></p>
             <div class="hunt-room-list" id="huntRoomList"></div>
             <div class="hunt-sec-foot">
               <button class="link-btn hunt-refresh" id="huntRefreshBtn">새로고침</button>
@@ -898,6 +905,11 @@
       </div>
 
       <!-- 늘 보이는 조이스틱 (아래 가운데) · 오른쪽 아래 공격(광장 · 사냥방) · 배운 스킬 버튼 (강타 · 회오리 · 얼음 결박, game/lobbyskills.js) -->
+      <!-- 광장에서만: 내 상자방(예전 홈) · 사냥하기(방 목록 열기) -->
+      <div class="lobby-dock" id="lobbyDock">
+        <button class="dock-btn" id="boxRoomBtn"><span class="dock-ic">📦</span><span class="dock-text"><b>내 상자방</b><small id="boxRoomSub">상자 모으는 중</small></span></button>
+        <button class="dock-btn hunt" id="goHuntBtn"><span class="dock-ic">⚔</span><span class="dock-text"><b>사냥하기</b><small>던전 · 사냥터</small></span></button>
+      </div>
       <div class="lobby-joy hidden" id="lobbyJoy"><span class="ls-knob"></span></div>
       <div class="lobby-actions hidden" id="lobbyActions">
         <div class="lobby-skills" id="lobbySkills"></div>
@@ -930,17 +942,17 @@
 <!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
 <!-- 앱처럼 화면 아래에 고정된 탭 바 (로그인 후에만 보임) -->
 <nav class="tab-bar" id="tabBar">
-  <button class="tab-item active" data-tab="home"><span class="tab-icon">🏠</span><small>홈</small></button>
+  <button class="tab-item active" data-tab="lobby"><span class="tab-icon">🎪</span><small>광장</small></button>
+  <button class="tab-item" data-tab="home"><span class="tab-icon">📦</span><small>상자방</small></button>
   <button class="tab-item" data-tab="bag"><span class="tab-icon">🎒</span><small>가방</small></button>
   <button class="tab-item" data-tab="upgrade"><span class="tab-icon">🛠</span><small>강화</small></button>
-  <button class="tab-item" data-tab="lobby"><span class="tab-icon">🎪</span><small>광장</small></button>
 </nav>
 
-<script src="art/manifest.js?v=20261215a"></script>
-<script src="profanity.js?v=20261215a"></script>
-<script src="fx.js?v=20261215a"></script>
-<script src="icons.js?v=20261215a"></script>
-<script src="app.js?v=20261215a"></script>
+<script src="art/manifest.js?v=20261222a"></script>
+<script src="profanity.js?v=20261222a"></script>
+<script src="fx.js?v=20261222a"></script>
+<script src="icons.js?v=20261222a"></script>
+<script src="app.js?v=20261222a"></script>
 
 </body>
 </html>

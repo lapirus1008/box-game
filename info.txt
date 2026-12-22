@@ -31,7 +31,7 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── fcm.js                 앱(Capacitor) 알림 보내기 — Firebase FCM (Render FIREBASE_SERVICE_ACCOUNT)
 │   ├── moderation.js          욕설 감지 기록 · 제재 추천 · 운영자 메일 · 채팅 제한
 │   ├── lobby.js               광장(대기실) 실시간 연결 (WebSocket /lobby, 서버 메모리에만 보관)
-│   └── hunt.js                사냥방 (사람이 만드는 방 · 웨이브 · 보상, 광장 연결의 h 메시지)
+│   └── hunt.js                사냥방 (던전 웨이브 · 자유 사냥터 · 보상, 광장 연결의 h 메시지)
 ├── routes/feedback.js         게임 안 의견 보내기 (운영자 메일)
 ├── routes/push.js             푸시 알림 구독 API
 ├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)

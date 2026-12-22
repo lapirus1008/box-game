@@ -40,6 +40,7 @@ test.before(async () => {
     cwd: ROOT,
     env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid',
       EVENT_FORCE: 'off', // 주말 이벤트(두드리기 피버 등)가 열린 날에도 같은 결과가 나오도록
+      HUNT_SETTLE_MS: '1500', // 자유 사냥터 보상을 금방 정산
       LOBBY_GOLDEN_GAP_MS: '1500' }, // 광장 황금 상자가 금방 나오게 (강타 시험)
   });
   server.stdout.on('data', d => { serverLog += d; });
@@ -765,6 +766,88 @@ test('사냥터 반격: 몬스터가 위험 범위를 예고한 뒤, 범위 안�
   assert.equal(msgs.filter(x => x.t === 'hhit').length, hitsBefore, '기절 중 공격 막힘');
   ws.send(JSON.stringify({ t: 'hleave' }));
   ws.close();
+});
+
+// 사냥 시험용: 광장에 붙어서 메시지를 모으고 기다리는 도우미
+async function huntSocket(u) {
+  const WebSocket = require('ws');
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(u.token)}`);
+  const msgs = [];
+  ws.on('message', d => msgs.push(JSON.parse(d)));
+  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  const waitFor = async (pred, ms = 8000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { const m = msgs.find(pred); if (m) return m; await new Promise(r => setTimeout(r, 40)); }
+    throw new Error('메시지 안 옴');
+  };
+  const send = (d) => ws.send(JSON.stringify(d));
+  // 몬스터를 따라가며 잡을 때까지 공격
+  const kill = async (mon, ms = 20000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const dead = msgs.find(x => x.t === 'hdead' && x.id === mon.id);
+      if (dead) return dead;
+      const mv = msgs.filter(x => (x.t === 'hmove' || x.t === 'hwarn') && x.id === mon.id).pop() || mon;
+      send({ t: 'hwalk', x: mv.x, y: mv.y });
+      await new Promise(r => setTimeout(r, 125));
+      send({ t: 'htap', mid: mon.id });
+    }
+    throw new Error('못 잡음');
+  };
+  await waitFor(x => x.t === 'init');
+  return { ws, msgs, waitFor, send, kill };
+}
+
+test('자유 사냥터: 구역마다 수준이 다른 몬스터가 바로 있고, 안 때리면 반격 없음, 잡으면 경험치 · 보상이 정산되고 다시 나옴', async () => {
+  const u = await newUser();
+  await pool.query(`INSERT INTO hunt_gear (user_id, slot, rarity, level, equipped) VALUES ($1, 'weapon', 'mythic', 50, TRUE)`, [u.id]);
+  const c = await huntSocket(u);
+  c.send({ t: 'hcreate', level: 1, mode: 'field' });
+  const init = await c.waitFor(x => x.t === 'hinit');
+  assert.equal(init.room.mode, 'field');
+  assert.deepEqual(init.room.zones.map(z => z.level), [1, 3, 5]);
+  assert.equal(init.room.monsters.length, 15);
+  await new Promise(r => setTimeout(r, 2500));
+  assert.ok(!c.msgs.some(x => x.t === 'hwarn' || x.t === 'hwave' || x.t === 'hfail'), '가만히 있으면 아무 일도 없음');
+  const mon = init.room.monsters.find(m => m.kind === 'tank' && m.level === 5);
+  const dead = await c.kill(mon);
+  assert.ok(dead.xp > 0);
+  const rw = await c.waitFor(x => x.t === 'hreward');
+  assert.equal(rw.wave, 0);
+  assert.ok(rw.xp >= dead.xp && rw.stones >= 1, JSON.stringify(rw));
+  const row = (await pool.query('SELECT hunt_xp, hunt_stones, hunt_best FROM users WHERE id = $1', [u.id])).rows[0];
+  assert.ok(Number(row.hunt_xp) >= dead.xp && row.hunt_stones >= 1);
+  assert.deepEqual(row.hunt_best, {}, '자유 사냥터는 던전 기록에 안 들어감');
+  const sp = await c.waitFor(x => x.t === 'hspawn', 12000);
+  assert.equal(sp.monster.kind, 'tank');
+  assert.equal(sp.monster.level, 5);
+  // 연결이 끊겨도 잠시 동안은 방이 남아 돌아올 수 있음
+  c.ws.close();
+  await new Promise(r => setTimeout(r, 300));
+  const d = await huntSocket(u);
+  d.send({ t: 'hjoin', id: init.room.id, back: true });
+  assert.equal((await d.waitFor(x => x.t === 'hinit')).room.id, init.room.id);
+  d.ws.close();
+});
+
+test('던전: 웨이브를 깨면 수준별 최고 기록이 남고, 깨지 않고 나가면 웨이브 보상은 없음', async () => {
+  const u = await newUser();
+  await pool.query(`INSERT INTO hunt_gear (user_id, slot, rarity, level, equipped) VALUES ($1, 'weapon', 'mythic', 50, TRUE)`, [u.id]);
+  const c = await huntSocket(u);
+  c.send({ t: 'hcreate', level: 1 });
+  const w1 = await c.waitFor(x => x.t === 'hwave');
+  for (const m of w1.monsters) await c.kill(m);
+  const r1 = await c.waitFor(x => x.t === 'hreward');
+  assert.equal(r1.best, 1);
+  assert.ok(r1.boxes >= 1 && r1.stones >= 1);
+  assert.deepEqual((await pool.query('SELECT hunt_best FROM users WHERE id = $1', [u.id])).rows[0].hunt_best, { 1: 1 });
+  const w2 = await c.waitFor(x => x.t === 'hwave' && x.wave === 2);
+  await c.kill(w2.monsters[0]);
+  c.send({ t: 'hleave' });
+  const out = await c.waitFor(x => x.t === 'hreward' && x.wave === 0);
+  assert.ok(out.xp > 0);
+  assert.deepEqual([out.boxes, out.shards, out.stones], [0, 0, 0]);
+  c.ws.close();
 });
 
 test('보안: 비밀번호를 바꾸면 예전 로그인 토큰은 거절되고, 지운 계정 · 다른 용도 서명은 로그인으로 못 씀', async () => {

@@ -242,6 +242,22 @@ test('사냥 보상: 높은 방 · 보스 웨이브일수록 크고, 부적이 �
   assert.deepEqual(H.waveMonsters(5, 2), ['boss', 'fast', 'fast']);
 });
 
+test('던전 깊이: 5웨이브마다 1층, 층마다 단단해지고 보상은 3배까지만', () => {
+  assert.deepEqual([1, 5, 6, 10, 11].map(H.floorOf), [1, 1, 2, 2, 3]);
+  assert.ok(H.monsterHp(10, 'normal', 1, 6) > H.monsterHp(10, 'normal', 1, 5));
+  assert.ok(H.waveReward(10, 6).boxes > H.waveReward(10, 1).boxes);
+  assert.equal(H.depthRewardX(500), 3);
+  assert.deepEqual(H.waveReward(10, 0), { boxes: 0, shards: 0 }, '웨이브를 안 깨면 없음');
+  assert.equal(H.waveStones(10, 0), 0);
+});
+
+test('자유 사냥터: 구역 수준은 M · M+2 · M+4(최대 50), 같은 체력을 잡으면 던전 웨이브의 60%', () => {
+  assert.deepEqual(H.fieldZones(10).map(z => z.level), [10, 12, 14]);
+  assert.deepEqual(H.fieldZones(49).map(z => z.level), [49, 50, 50]);
+  const sum = H.waveMonsters(1, 1).reduce((a, k) => a + H.fieldKillReward(10, k).boxes, 0);
+  assert.ok(Math.abs(sum - 5 * 0.6) < 0.01);
+});
+
 test('스킬 포인트: 초월 · 사냥 레벨 5마다 늘고, 조각 구매는 초월 횟수까지', () => {
   assert.equal(LS.totalPoints(0, 0, 1), 1);
   assert.equal(LS.totalPoints(2, 1, 10), 1 + 2 + 2 + 1);
