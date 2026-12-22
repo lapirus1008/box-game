@@ -157,12 +157,12 @@ const LOBBY_SHEETS = [
     ['lobby/hunt_tank', '돌상자 (단단함)', 'a big chunky treasure chest monster made of grey stone blocks with moss, sleepy heavy eyes'],
     ['-', '(비움)', 'leave this quadrant empty'],
   ] },
-  { id: 'L07', note: '광장 NPC (촌장 · 대장장이 · 의뢰인)', cells: [
-    ['lobby/npc_chief', '촌장 (메인 퀘스트)', 'a cute friendly old village chief character whose body is a wooden treasure chest, round eyes, long white beard, small golden crown, holding a wooden cane'],
-    ['lobby/npc_smith', '대장장이 (서브 퀘스트)', 'a cute sturdy blacksmith character whose body is a dark iron treasure chest, round eyes, leather apron, holding a big hammer'],
-    ['lobby/npc_clerk', '의뢰인 (반복 퀘스트)', 'a cute cheerful quest clerk character whose body is a blue painted treasure chest, round eyes and glasses, small cap, holding a rolled paper scroll'],
-    ['-', '(비움)', 'leave this quadrant empty'],
-  ] },
+  // 2x2 문구가 드리미나에서 거절되어 짧게 다시 쓴 것 (가로 한 줄, 16:9)
+  { id: 'L07', note: '광장 NPC (촌장 · 대장장이 · 의뢰인) — 가로 한 줄 16:9, 왼쪽부터 차례로', cells: [
+    ['lobby/npc_chief', '촌장 (메인 퀘스트)'],
+    ['lobby/npc_smith', '대장장이 (서브 퀘스트)'],
+    ['lobby/npc_clerk', '의뢰인 (반복 퀘스트)'],
+  ], prompt: 'Three cute treasure chest mascots for a cozy mobile game, side by side in one row with wide space between them, same art style. Left: brown wooden chest with friendly eyes, fluffy white beard and a small gold crown. Middle: dark gray metal chest with friendly eyes, brown apron and a small toy hammer. Right: blue chest with friendly eyes, round glasses, a small cap and a paper scroll. Hand-painted digital art, soft lighting, full body, plain solid bright green background, no text, no shadow.' },
 ];
 
 // ---------- 아이템 ----------
@@ -210,6 +210,7 @@ const TIER_STYLE = ['elegant simple design', 'ornate design', 'highly ornate des
 function bg(green) { return green ? MAGENTA_BG : GREEN_BG; }
 
 function sheetPrompt(style, sheet) {
+  if (sheet.prompt) return sheet.prompt;
   const pos = ['Top-left', 'Top-right', 'Bottom-left', 'Bottom-right'];
   const cells = sheet.cells.map((c, i) => `${pos[i]}: ${c[2]}.`).join(' ');
   return `A 2x2 grid of four separate objects. Style: ${style}. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, ${NO_EXTRAS}, ${bg(sheet.green)}. ${cells}`;
@@ -225,7 +226,7 @@ function sheetSection(title, style, sheets) {
     '',
     '| 칸 | 파일 | 쓰이는 곳 |',
     '|---|---|---|',
-    ...s.cells.map((c, i) => `| ${['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래'][i]} | \`${c[0]}\` | ${c[1]} |`),
+    ...s.cells.map((c, i) => `| ${(s.prompt ? ['왼쪽', '가운데', '오른쪽'] : ['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래'])[i]} | \`${c[0]}\` | ${c[1]} |`),
     '',
     '```',
     sheetPrompt(style, s),
@@ -269,7 +270,7 @@ const mythicSheetSection = MYTHIC_SHEETS.map(s => [
   '',
   '| 칸 | 파일 | 이름 |',
   '|---|---|---|',
-  ...s.cells.map((c, i) => `| ${['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래'][i]} | \`${c[0]}\` | ${c[1]} |`),
+  ...s.cells.map((c, i) => `| ${(s.prompt ? ['왼쪽', '가운데', '오른쪽'] : ['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래'])[i]} | \`${c[0]}\` | ${c[1]} |`),
   '',
   '```',
   sheetPrompt(s.style, s),
