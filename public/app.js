@@ -653,6 +653,7 @@ const TAB_OPENERS = {
 // 첫 화면은 광장(대화 · 던전), 'home'은 광장에서 들어가는 "내 상자방" (2026-12-22 사용자 결정)
 const MAIN_TAB = 'lobby';
 let currentTab = MAIN_TAB;
+let rootTab = MAIN_TAB; // 가방 · 랭킹 등에서 돌아갈 곳 (마지막으로 있던 광장 또는 상자방)
 function goTab(tab){
   // 다른 탭으로 가면 떠 있던 알림은 바로 닫습니다 (다른 곳을 보려는 것이라)
   clearTimeout(toastTimer);
@@ -661,9 +662,7 @@ function goTab(tab){
   if (tab !== 'lobby') { if (hunt.room) resetLobbySteering(); else lobbyDisconnect(); }
   currentTab = tab;
   document.body.dataset.tab = tab;
-  // 탭 바에 없는 화면은 들어온 곳의 탭을 밝힘 (도감 → 가방, 랭킹·방명록 → 상자방)
-  const lit = tab === 'dex' ? 'bag' : (tab === 'ranking' || tab === 'guestbook') ? 'home' : tab;
-  document.querySelectorAll('#tabBar .tab-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === lit));
+  if (tab === 'home' || tab === 'lobby') rootTab = tab;
   // 화면마다 안쪽 스크롤이라(style.css "화면 안쪽만 스크롤") 탭을 바꾸면 각 화면을 맨 위로
   [gameScreen, collectionScreen, upgradeScreen, lobbyScreen, rankingScreen, document.getElementById('guestbookScreen')].forEach(el => { el.classList.add('hidden'); el.scrollTop = 0; });
   if (tab === 'home') {
@@ -679,10 +678,14 @@ function goTab(tab){
 }
 document.getElementById('qRankBtn').addEventListener('click', () => goTab('ranking'));
 document.getElementById('qGuestbookBtn').addEventListener('click', () => goTab('guestbook'));
-document.getElementById('backFromGuestbookBtn').addEventListener('click', () => goTab('home'));
-document.querySelectorAll('#tabBar .tab-item').forEach(btn => {
-  btn.addEventListener('click', () => goTab(btn.dataset.tab));
+// 아래 탭 바는 없앰 (2026-12-22 사용자 요청): 광장에서 상자방 · 가방으로 가고, 강화는 가방 안에 있음. data-go 가 붙은 단추는 그 화면으로
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-go]');
+  if (btn && !(btn.closest('#lobbyStage') && lobbySuppressClick)) goTab(btn.dataset.go);
 });
+// 돌아가기: 가방 · 강화 · 랭킹 등 → 들어온 곳(광장 또는 상자방), 상자방 → 광장
+function goBack(){ goTab(currentTab === 'home' ? MAIN_TAB : rootTab); }
+['backToGameBtn', 'backFromUpgradeBtn', 'backFromRankingBtn', 'backFromGuestbookBtn', 'backToPlazaBtn'].forEach(id => document.getElementById(id).addEventListener('click', goBack));
 
 function renderMyNickname(){
   document.getElementById('userNickname').innerHTML =
@@ -1760,9 +1763,6 @@ document.getElementById('openCollectionBtn').addEventListener('click', async () 
   await loadCollection();
 });
 
-document.getElementById('backToGameBtn').addEventListener('click', () => {
-  goTab('home');
-});
 
 async function loadCollection(showLoadingText = true){
   const collectionGrid = document.getElementById('collectionGrid');
@@ -2089,9 +2089,6 @@ document.getElementById('openUpgradeBtn').addEventListener('click', async () => 
   upgradeScreen.classList.remove('hidden');
   renderUpgradeScreen();
   await refreshStatus();
-});
-document.getElementById('backFromUpgradeBtn').addEventListener('click', () => {
-  goTab('home');
 });
 
 // 강화 가격 버튼: '장인의 손'이 걸려 있으면 원래 가격에 줄을 긋고 할인가(또는 무료)를 보여줍니다
@@ -2460,9 +2457,9 @@ document.getElementById('goldenBox').addEventListener('click', async function(){
 // -------------------------------
 // 업적 화면
 // -------------------------------
-// 받을 미션·업적 보상 수: 홈 탭 아이콘에 점으로 표시 (미션은 홈에서 받음)
+// 받을 미션·업적 보상 수: 광장의 상자방 단추에 숫자로 표시 (미션은 상자방에서 받음)
 function renderAchievementBadge(count){
-  const homeTab = document.querySelector('#tabBar [data-tab="home"]');
+  const homeTab = document.getElementById('boxRoomBtn');
   let badge = homeTab.querySelector('.nav-badge');
   if (!badge) { badge = document.createElement('span'); badge.className = 'nav-badge hidden'; homeTab.appendChild(badge); }
   badge.textContent = count > 0 ? count : '';
@@ -2561,9 +2558,6 @@ document.getElementById('openRankingBtn').addEventListener('click', async () => 
   rankingScreen.classList.remove('hidden');
   // 지금 모드의 랭킹만 보여줍니다.
   setRankType(currentMode === 'collection' ? 'collection' : 'record');
-});
-document.getElementById('backFromRankingBtn').addEventListener('click', () => {
-  goTab('home');
 });
 document.getElementById('rankPrevBtn').addEventListener('click', async () => {
   if (currentRankPage > 1) { currentRankPage--; await loadRanking(); }
@@ -3217,7 +3211,7 @@ confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverla
 // 뒤로가기 (안드로이드 뒤로 버튼 · 브라우저 뒤로)
 // 게임에 들어오면 history에 "보호용" 기록을 하나 쌓아 두고, 뒤로가기가 그 기록을 지우면(popstate) 직접 처리합니다.
 //   1) 창(오버레이)이 열려 있으면 → 그 창만 닫기
-//   2) 광장이 아닌 탭이면 → 광장으로 (랭킹 · 방명록은 상자방으로)
+//   2) 광장이 아닌 화면이면 → 들어온 곳으로 (상자방은 광장으로)
 //   3) 광장이면 → "종료하시겠습니까?" 창. 이때는 보호용 기록을 다시 쌓지 않으므로 뒤로가기를 한 번 더 누르면 그대로 종료됩니다.
 // -------------------------------
 const exitOverlay = document.getElementById('exitOverlay');
@@ -3275,7 +3269,7 @@ function handleBack(){
     return true;
   }
   if (currentTab !== MAIN_TAB) {
-    goTab(currentTab === 'ranking' || currentTab === 'guestbook' ? 'home' : MAIN_TAB); // 랭킹 · 방명록은 상자방에서 연 화면
+    goBack();
     armBackGuard();
     return true;
   }
@@ -3304,16 +3298,16 @@ document.getElementById('exitQuitBtn').addEventListener('click', () => {
 // 실제 화면의 해당 부분을 밝게 비추고(나머지는 어둡게) 설명 말풍선을 띄웁니다.
 // -------------------------------
 const GUIDE_STEPS = [
-  { target: '#tabBar [data-tab="lobby"]', title: '광장', text: '게임의 중심입니다. 다른 사람과 대화하고, 방을 만들어 던전과 사냥터에서 함께 사냥합니다.' },
+  { target: '#backToPlazaBtn', title: '광장', text: '게임의 중심입니다. 다른 사람과 대화하고, 방을 만들어 던전과 사냥터에서 함께 사냥합니다.' },
   { target: '#chest', title: '📦 상자 두드리기', text: '상자를 두드리면 게이지가 차고, 가득 차면 상자가 열립니다. 저절로 쌓인 상자는 두드릴 때마다 1개씩 열립니다. 두드려서 상자 8개를 열면 피버 타임(20초 동안 2배 빠르게)이 됩니다. 가끔 상자 5개가 한 번에 열리는 대박 상자도 나옵니다.' },
   { target: '.gold-row', title: '💰 골드 수입', text: '모은 아이템이 매 분 골드를 벌어 줍니다. 접속하지 않아도 쌓입니다.' },
-  { target: () => currentMode === 'collection' ? '#tabBar [data-tab="bag"]' : '#rebirthGoalBox',
+  { target: () => currentMode === 'collection' ? '#homeBagBtn' : '#rebirthGoalBox',
     title: () => currentMode === 'collection' ? '📖 수집모드 목표' : '🏁 기록모드 목표',
     text: () => currentMode === 'collection'
-      ? '신화 100종 도감을 채우는 모드. 가방 탭 위쪽의 도감에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
+      ? '신화 100종 도감을 채우는 모드. 가방 위쪽의 도감에서 진행을 봅니다. 도감이 늘어날수록 칭호가 오르고 선택 상자를 받습니다.'
       : '30만 골드를 가장 빨리 모으는 레이스. 다 모으면 환생하고 기록이 랭킹에 올라갑니다.' },
   { target: '#quickRow', title: '바로가기', text: '오늘의 신화, 골드로 상자 구매, 미션, 랭킹, 방명록을 여기서 엽니다. 출석 보상은 설정에 있고, 받을 것이 있으면 빨간 점이 표시됩니다.' },
-  { target: '#tabBar [data-tab="upgrade"]', title: '🛠 강화', text: '골드로 수입·상자 생성 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
+  { target: '#homeBagBtn', title: '가방 · 강화', text: '모은 아이템을 보고 합성합니다. 가방 위쪽의 강화에서 골드로 수입·상자 생성 속도·창고·행운을 올립니다. 자리 비움 자동 개봉을 사 두면 접속하지 않은 동안에도 상자가 열립니다.' },
   { target: '#modeBadge', title: '🎮 모드 전환', text: '기록모드와 수집모드는 따로 저장됩니다. 여기를 눌러 언제든 오갈 수 있습니다.' },
 ];
 const guideLayer = document.getElementById('guideLayer');
@@ -3819,6 +3813,7 @@ function buildLobbyWorld(theme){
     `<div class="lw-deco" style="left:${pond.x + 30}px; top:${pond.y - 10}px; font-size:26px">🦆</div>`,
     `<div class="lw-deco" style="left:${pond.x - 50}px; top:${pond.y + 20}px; font-size:22px">🪷</div>`,
     `<div class="lw-sign" style="left:${cx + 80}px; top:${cy - 190}px">🎪 상자 광장</div>`,
+    `<button class="lw-go" data-go="home" style="left:${cx - 45}px; top:${cy - 125}px"><span class="lw-go-ic">📦</span><b id="boxRoomSign">내 상자방</b></button>`, // 누르면 상자방으로
     `<div class="lw-deco" style="left:${W * 0.8}px; top:${H * 0.25}px; font-size:56px">🎡</div>`,
     `<div class="lw-deco" style="left:${W * 0.78}px; top:${H * 0.8}px; font-size:44px">⛺</div>`,
     `<div class="lw-deco" style="left:${W * 0.2}px; top:${H * 0.82}px; font-size:40px">🏕️</div>`,
@@ -4023,6 +4018,7 @@ function handleLobbyMessage(msg){
     clearLobbyStage();
     resetLobbySteering();
     buildLobbyWorld();
+    relabelBoxRoomSign();
     msg.players.forEach(addLobbyPlayer);
     const me = lobbyPlayers.get(lobbyMe);
     if (me) lobbyCameraTo(me.p.x, me.p.y, 0);
@@ -4286,7 +4282,7 @@ const lobbyJoyEl = document.getElementById('lobbyJoy');
 lobbyStage.addEventListener('pointerdown', (e) => {
   if (!lobbyWorld || !lobbyMe || !lobbyPlayers.has(lobbyMe) || lobbyStick) return;
   if (e.button > 0) return;
-  if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result, .lobby-player:not(.me), .hunt-mon')) return; // 상자·사람·몬스터 누르기는 따로
+  if (e.target.closest('.lobby-golden, .lobby-raid, .lobby-raid-result, .lobby-player:not(.me), .hunt-mon, .lw-go')) return; // 상자·사람·몬스터 누르기는 따로
   // 늘 보이는 조이스틱이 있으면, 끌기 시작할 때 그 조이스틱이 누른 자리로 옮겨 옴 (손을 떼면 제자리로)
   if (!lobbyJoyEl.classList.contains('hidden')) {
     lobbyStick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, el: lobbyJoyEl, dragged: false, fixed: true, floating: true };
@@ -4383,18 +4379,23 @@ lobbyJoyEl.addEventListener('pointermove', lobbyJoyMove);
 lobbyJoyEl.addEventListener('pointerup', lobbyEndStick);
 lobbyJoyEl.addEventListener('pointercancel', lobbyEndStick);
 // 조이스틱 · 스킬 버튼 칸 보이기 (방에 들어가 있을 때만)
-// 광장 왼쪽 아래 "내 상자방" · "사냥하기" 단추. 상자방에 쌓인 상자 수 · 황금 상자를 알려 줌
+// 광장 오른쪽 위 "상자방" · "가방" 단추, 왼쪽 아래 "사냥하기". 상자방에 쌓인 상자 수 · 황금 상자를 알려 줌
 let boxRoomLabel = '';
+// 광장 안의 상자방 표지판에도 같은 표시 (광장 지형은 들어갈 때마다 새로 그려서 다시 부름)
+function relabelBoxRoomSign(){
+  const el = document.getElementById('boxRoomSign');
+  if (el) el.textContent = boxRoomLabel ? `내 상자방 ${boxRoomLabel}` : '내 상자방';
+}
 function renderBoxRoomBtn(stock){
   const now = Date.now();
   const golden = goldenBoxAppearAt && now >= goldenBoxAppearAt && now < goldenBoxExpireAt;
-  const label = golden ? '황금 상자 등장' : stock >= 1 ? `상자 ${formatGold(stock)}개 쌓임` : '상자 모으는 중';
+  const label = golden ? '황금 상자' : stock >= 1 ? `${formatGold(stock)}개` : '';
   if (label === boxRoomLabel) return; // 0.2초마다 불리므로 바뀔 때만
   boxRoomLabel = label;
-  document.getElementById('boxRoomSub').textContent = label;
+  document.getElementById('boxRoomSub').textContent = label ? ` ${label}` : '';
+  relabelBoxRoomSign();
   document.getElementById('boxRoomBtn').classList.toggle('has-box', Boolean(golden) || stock >= 1);
 }
-document.getElementById('boxRoomBtn').addEventListener('click', () => goTab('home'));
 document.getElementById('goHuntBtn').addEventListener('click', () => {
   if (!lobbyRoomNo) { showToast('광장에 연결하는 중입니다'); return; }
   setLobbyRoomsOpen(lobbyRoomsEl.classList.contains('hidden'));
@@ -5258,8 +5259,6 @@ setLobbyChatCollapsed(lobbyChatCollapsed);
 
 // 보이는 영역이 바뀌면(채팅 접기·화면 회전·키보드) 내 상자가 다시 가운데 오도록 카메라를 맞춤
 function relayoutLobby(){
-  const tabBar = document.getElementById('tabBar');
-  if (tabBar && tabBar.offsetHeight) document.documentElement.style.setProperty('--tabbar-h', `${tabBar.offsetHeight}px`);
   const top = document.querySelector('#lobbyView .lobby-top');
   if (top) document.documentElement.style.setProperty('--lobby-top-h', `${top.offsetTop + top.offsetHeight}px`);
   // 조이스틱 · 스킬 버튼은 화면 아래쪽에 (채팅이 아래에 있으면 그 바로 위)
@@ -5349,7 +5348,7 @@ const SETTINGS_DOT_KEY = 'boxGameSettingsDotSeenAt';
 let guestDotOn = false;
 let attendDotOn = false;
 function updateSettingsDot(){
-  document.getElementById('settingsBtn').classList.toggle('has-dot', guestDotOn || attendDotOn);
+  ['settingsBtn', 'lobbySettingsBtn'].forEach(id => document.getElementById(id).classList.toggle('has-dot', guestDotOn || attendDotOn));
   document.getElementById('openAttendBtn').classList.toggle('has-dot', attendDotOn);
 }
 function settingsDotSeenRecently(){
