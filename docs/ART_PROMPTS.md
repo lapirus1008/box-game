@@ -5,7 +5,7 @@
 게임 화면에는 이모지를 쓰지 않고, 모든 그림을 AI로 만든 같은 그림체의 그림으로 바꿉니다.
 그림이 아직 없는 자리는 글자만 보입니다. 그림이 도착하는 대로 하나씩 채워집니다.
 
-## 지금 할 일 (완료 176 / 전체 184)
+## 지금 할 일 (완료 184 / 전체 187)
 
 ### 1. 다시 첨부할 것: 없음
 
@@ -14,7 +14,7 @@
 
 ### 3. 남은 것
 
-- UI·광장 묶음: `U13` · `U14` · `L06` (아래 1·2장의 프롬프트)
+- UI·광장 묶음: `L07` (아래 1·2장의 프롬프트)
 - 일반~전설 아이템: 모두 완료
 - 신화 아이템 0종: 한 장에 4종 묶음  (아래 4장)
 
@@ -24,7 +24,7 @@
 | 순서 | 묶음 | 개수 | 방식 |
 |---|---|---|---|
 | 1 | UI 아이콘 `U01`~`U11` | 50종 | 한 장에 4종 (2×2) |
-| 2 | 광장 소품 `L01`~`L04` | 20종 | 한 장에 4종 (2×2) |
+| 2 | 광장 소품 `L01`~`L04` | 23종 | 한 장에 4종 (2×2) |
 | 2-1 | 홈 화면 큰 상자 `C01` | 3종 | 같은 상자 3가지 상태를 한 장에 |
 | 3 | 일반~전설 아이템 | 11종 | 1종씩, 4가지 버전 중 고르기 |
 | 4 | 신화 아이템 (테마별) | 100종 | 한 장에 4종 `M01`~`M29` (또는 1종씩) |
@@ -322,6 +322,19 @@ A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top
 
 ```
 A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a cute small beetle-like monster whose shell is a tiny wooden treasure chest, six little legs, round eyes. Top-right: a small slim teal mimic treasure chest monster with little wings and speed lines, cheeky grin. Bottom-left: a big chunky treasure chest monster made of grey stone blocks with moss, sleepy heavy eyes. Bottom-right: leave this quadrant empty.
+```
+
+### L07 · 광장 NPC (촌장 · 대장장이 · 의뢰인)
+
+| 칸 | 파일 | 쓰이는 곳 |
+|---|---|---|
+| 왼쪽 위 | `lobby/npc_chief` | 촌장 (메인 퀘스트) |
+| 오른쪽 위 | `lobby/npc_smith` | 대장장이 (서브 퀘스트) |
+| 왼쪽 아래 | `lobby/npc_clerk` | 의뢰인 (반복 퀘스트) |
+| 오른쪽 아래 | `-` | (비움) |
+
+```
+A 2x2 grid of four separate objects. Style: map decoration sprite for a cozy top-down park in a mobile game, 3/4 top-down view, hand-painted digital art, soft lighting, rich colors, the object only. Each object is centered in its own quarter with generous empty space around it, all four in the exact same art style and lighting, no grid lines, no text, no letters, no numbers, no watermark, no border, no frame, no glow or particles outside the object, no ground shadow, flat solid pure green (#00FF00) background. Top-left: a cute friendly old village chief character whose body is a wooden treasure chest, round eyes, long white beard, small golden crown, holding a wooden cane. Top-right: a cute sturdy blacksmith character whose body is a dark iron treasure chest, round eyes, leather apron, holding a big hammer. Bottom-left: a cute cheerful quest clerk character whose body is a blue painted treasure chest, round eyes and glasses, small cap, holding a rolled paper scroll. Bottom-right: leave this quadrant empty.
 ```
 
 ## 2-1. 홈 화면 큰 상자

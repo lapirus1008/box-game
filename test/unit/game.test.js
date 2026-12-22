@@ -258,6 +258,39 @@ test('자유 사냥터: 구역 수준은 M · M+2 · M+4(최대 50), 같은 체�
   assert.ok(Math.abs(sum - 5 * 0.6) < 0.01);
 });
 
+const Q = require('../../game/quests');
+const FACTS = { level: 1, best: 0, enhMax: 0, equipped: 0, skill: 1, boxes: 0 };
+test('퀘스트: 메인은 차례대로, 서브는 단계마다, 토벌 의뢰는 넘친 만큼 다음으로 이어짐', () => {
+  const q = Q.normalize({});
+  assert.equal(Q.view(q, FACTS).main.claimable, false);
+  Q.addCounts(q, { kill: 60, fit: 60, nope: 5 });
+  let v = Q.view(q, FACTS);
+  assert.ok(v.main.claimable);
+  Q.markClaimed(q, 'main', '0');
+  assert.equal(Q.view(q, FACTS).main.step, 2);
+  assert.equal(v.sub.find(c => c.key === 'kill').claimable, true);
+  Q.markClaimed(q, 'sub', 'kill');
+  assert.equal(Q.view(q, FACTS).sub.find(c => c.key === 'kill').goal, Q.SUB[0].goals[1]);
+  Q.markClaimed(q, 'loop', 'loop');
+  const loop = Q.view(q, FACTS).repeat.find(c => c.type === 'loop');
+  assert.deepEqual([loop.progress, loop.count, loop.claimable], [10, 1, false]);
+  q.main = Q.MAIN.length;
+  assert.equal(Q.view(q, FACTS).main, null, '모두 끝나면 없음');
+});
+test('퀘스트: 매일 · 매주 의뢰는 날짜가 바뀌면 그때부터 다시 셈 (주는 월요일 오전 9시)', () => {
+  const mon = Date.UTC(2026, 11, 21, 0, 0), D = 86400000;
+  assert.equal(Q.weekId(mon), Q.weekId(mon + 6 * D));
+  assert.equal(Q.weekId(mon - 1), Q.weekId(mon) - 1);
+  const q = Q.addCounts(Q.normalize({}, mon), { fit: 40 });
+  Q.markClaimed(q, 'day', 'd_fit');
+  const next = Q.normalize(JSON.parse(JSON.stringify(q)), mon + D);
+  const v = Q.view(next, FACTS, mon + D);
+  const day = v.repeat.find(c => c.key === 'd_fit'), week = v.repeat.find(c => c.key === 'w_fit');
+  assert.deepEqual([day.progress, day.done], [0, false]);
+  assert.equal(week.progress, 40, '주간은 이어짐');
+  assert.deepEqual(v.resets, { day: D, week: 6 * D });
+});
+
 test('스킬 포인트: 초월 · 사냥 레벨 5마다 늘고, 조각 구매는 초월 횟수까지', () => {
   assert.equal(LS.totalPoints(0, 0, 1), 1);
   assert.equal(LS.totalPoints(2, 1, 10), 1 + 2 + 2 + 1);

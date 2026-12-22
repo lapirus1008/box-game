@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://box-game-6y1g.onrender.com wss://box-game-6y1g.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 저장된 로그인이 있으면 처음부터 "자동 로그인 중"만 보이게 + 서비스 워커 등록 -->
-<script src="boot.js?v=20261222b"></script>
+<script src="boot.js?v=20261222c"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="상자를 열어 신화 아이템 100종을 모으는 방치형 수집 게임. 매일 바뀌는 신화와 규칙!">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261222b">
+<link rel="stylesheet" href="style.css?v=20261222c">
 </head>
 <body>
 
@@ -398,6 +398,20 @@
   </div>
 </div>
 
+<!-- 광장 NPC 퀘스트 (public/app.js 퀘스트) -->
+<div id="questOverlay" class="info-overlay">
+  <div class="away-card quest-overlay-card">
+    <div class="quest-npc"><img id="questNpcImg" alt=""><div><b id="questNpcName"></b><p id="questSay"></p></div></div>
+    <div class="mode-tabs">
+      <button class="mode-tab" data-quest-tab="main">메인</button>
+      <button class="mode-tab" data-quest-tab="sub">서브</button>
+      <button class="mode-tab" data-quest-tab="repeat">반복</button>
+    </div>
+    <div class="quest-list" id="questList"></div>
+    <button id="questCloseBtn">닫기</button>
+  </div>
+</div>
+
 <!-- 사냥터 도움말 -->
 <div id="huntHelpOverlay" class="info-overlay">
   <div class="away-card">
@@ -405,7 +419,7 @@
     <div class="hunt-help">
       <p>광장의 "사냥하기"에서 방을 만들거나 열린 방에 들어갑니다.</p>
       <p>던전은 웨이브를 깨며 내려갑니다. 5웨이브가 1층이고, 층마다 몬스터가 강해지고 보상이 커집니다. 방 수준마다 최고 기록이 남습니다.</p>
-      <p>자유 사냥터는 구역마다 수준이 다른 몬스터가 계속 나옵니다. 시간 제한이 없고, 먼저 때리지 않으면 공격받지 않습니다. 보상은 준 피해만큼 나누고 30초마다 받습니다. 던전보다 조금 적습니다.</p>
+      <p>자유 사냥터는 구역마다 수준이 다른 몬스터가 계속 나옵니다. 시간 제한이 없고, 먼저 때리지 않으면 공격받지 않습니다. 보상은 준 피해만큼 나누고 10초마다 받습니다. 던전보다 조금 적습니다.</p>
       <p>조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오. 몬스터를 직접 눌러도 됩니다.</p>
       <p>스킬 버튼(강타 · 회오리 · 얼음)은 가까이 있는 몬스터에게 닿습니다. 웨이브를 모두 잡으면 상자와 신화 조각을 받습니다.</p>
       <p>몬스터가 가끔 반격합니다. 바닥에 빨간 범위가 차오르면 그 밖으로 피하십시오. 범위 안에 있으면 잠깐 기절해서 움직이거나 공격할 수 없습니다(피해는 없습니다). 얼음 결박으로 멈추면 반격도 취소됩니다.</p>
@@ -866,6 +880,8 @@
           <div class="hunt-party" id="huntParty"></div>
           <div class="hunt-xp"><span id="huntXpFill"></span><small id="huntXpText"></small></div>
         </div>
+        <!-- 지금 할 퀘스트 한 줄 (누르면 퀘스트 창) -->
+        <button class="quest-bar hidden" id="questBar"><span class="qb-tag" id="questBarTag"></span><span class="qb-text" id="questBarText"></span><span class="qb-count" id="questBarCount"></span><i class="qb-more hidden" id="questBarMore"></i></button>
         <div class="lobby-perks hidden" id="lobbyPerks"></div>
         <!-- 방 목록 (1~9번방): 모든 방이 차면 이 목록에서 대기, 방 안에서는 버튼으로 열어 방 바꾸기 -->
         <div class="lobby-rooms hidden" id="lobbyRooms">
@@ -954,11 +970,11 @@
 
 <!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
 
-<script src="art/manifest.js?v=20261222b"></script>
-<script src="profanity.js?v=20261222b"></script>
-<script src="fx.js?v=20261222b"></script>
-<script src="icons.js?v=20261222b"></script>
-<script src="app.js?v=20261222b"></script>
+<script src="art/manifest.js?v=20261222c"></script>
+<script src="profanity.js?v=20261222c"></script>
+<script src="fx.js?v=20261222c"></script>
+<script src="icons.js?v=20261222c"></script>
+<script src="app.js?v=20261222c"></script>
 
 </body>
 </html>
