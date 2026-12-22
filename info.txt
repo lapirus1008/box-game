@@ -11,8 +11,8 @@ box-game/                    ← GitHub 저장소 루트
 │   └── box.js                 상자 열기 / 상태 조회 API
 ├── game/
 │   ├── config.js              게임 수치(충전, 골드, 천장 등) + 아이템 목록 + 수집가 등급
-│   ├── mythics.js             신화 100종 (25가지 모양 × 4테마, 시즌마다 10종씩 등장)
-│   ├── season.js              주간 시즌 계산 (매주 목요일 오전 9시 KST)
+│   ├── mythics.js             신화 100종 (25가지 모양 × 4테마, 매일 10종씩 등장)
+│   ├── season.js              오늘의 신화 · 규칙 날짜 계산 (매일 오전 9시 KST)
 │   ├── logic.js               DB와 무관한 순수 로직 (뽑기, 천장, 숙련도, 등급 계산)
 │   ├── store.js               게임 데이터 DB 읽기/쓰기 함수
 │   ├── events.js              주간(주말) 이벤트 일정·종류
@@ -62,6 +62,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── … 028_tap_guard.sql · 029_lobby_skills.sql  매크로 감지 장부 · 광장 스킬
 │   └── … 033_gear_enhance.sql  장비 강화석 · 장인의 기운 (032 피버 · 031 로그인 토큰 버전)
 │   └── … 036_hunt_weekly.sql  주간 사냥 랭킹 점수 (035 퀘스트 · 034 던전 최고 기록)
+│   └── … 037_collection_only.sql  기록모드 없앰: 모든 계정을 수집모드로 (기록모드 데이터는 남김)
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)

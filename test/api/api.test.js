@@ -70,19 +70,17 @@ async function newUser() {
   const { status, data } = await api('POST', '/auth/signup', null, { email, password: 'test1234', nickname: `시험${seq}` });
   assert.ok(status === 200 || status === 201, JSON.stringify(data));
   assert.ok(data.token, `가입 실패: ${JSON.stringify(data)}`);
-  // 새 계정은 수집모드로 시작하지만, 기존 시험들은 기록모드 기준이라 기록모드로 바꿔 둡니다
-  await api('POST', '/box/mode', data.token, { mode: 'record' });
   return { token: data.token, id: data.user.id };
 }
 const claim = async (id, mode) => (await pool.query('SELECT * FROM box_claims WHERE user_id = $1 AND mode = $2', [id, mode])).rows[0];
 const setClaim = (id, mode, sql, params = []) => pool.query(`UPDATE box_claims SET ${sql} WHERE user_id = $1 AND mode = $2`, [id, mode, ...params]);
 
-test('가입하면 두 모드 세이브가 생기고 상태를 받을 수 있음', async () => {
+test('가입하면 세이브가 생기고 상태를 받을 수 있음', async () => {
   const u = await newUser();
   const { status, data } = await api('GET', '/box/status', u.token);
   assert.equal(status, 200);
-  assert.equal(data.mode, 'record');
-  assert.ok(await claim(u.id, 'record'));
+  assert.equal(data.mode, 'collection');
+  assert.ok(await claim(u.id, 'collection'));
   assert.ok(await claim(u.id, 'collection'));
 });
 
@@ -91,8 +89,8 @@ test('정산: 10분 지나면 분당 수입 × 10만큼 골드가 늘어남', as
   const first = (await api('GET', '/box/status', u.token)).data;
   const perMin = first.income.perMinuteIncome;
   assert.ok(perMin > 0);
-  const before = Number((await claim(u.id, 'record')).total_treasure);
-  await setClaim(u.id, 'record', "last_income_collected_at = NOW() - INTERVAL '10 minutes'");
+  const before = Number((await claim(u.id, 'collection')).total_treasure);
+  await setClaim(u.id, 'collection', "last_income_collected_at = NOW() - INTERVAL '10 minutes'");
   const after = Number((await api('GET', '/box/status', u.token)).data.totalTreasure);
   const gained = after - before;
   assert.ok(Math.abs(gained - perMin * 10) <= perMin * 0.05 + 1, `늘어난 골드 ${gained}, 예상 ${perMin * 10}`);
@@ -100,20 +98,19 @@ test('정산: 10분 지나면 분당 수입 × 10만큼 골드가 늘어남', as
 
 test('상자 열기: 충전된 만큼 열리고, 연 개수만큼 아이템이 들어옴', async () => {
   const u = await newUser();
-  await setClaim(u.id, 'record', 'box_charges = 12, last_charge_calculated_at = NOW(), auto_open_enabled = FALSE');
+  await setClaim(u.id, 'collection', 'box_charges = 12, last_charge_calculated_at = NOW(), auto_open_enabled = FALSE');
   const { status, data } = await api('POST', '/box/open-all', u.token);
   assert.equal(status, 200, JSON.stringify(data));
   assert.equal(data.quantity, 12);
-  const items = await pool.query("SELECT COALESCE(SUM(count), 0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'record'", [u.id]);
+  const items = await pool.query("SELECT COALESCE(SUM(count), 0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'collection'", [u.id]);
   assert.equal(items.rows[0].n, 12);
-  assert.equal((await claim(u.id, 'record')).box_charges, 0);
+  assert.equal((await claim(u.id, 'collection')).box_charges, 0);
   const again = await api('POST', '/box/open-all', u.token);
   assert.notEqual(again.status, 200, '충전이 없으면 열 수 없음');
 });
 
 test('상자 강화: 조각을 쓰고 단계가 +1 또는 유지 (+10 이상 실패는 -1)', async () => {
   const u = await newUser();
-  await api('POST', '/box/mode', u.token, { mode: 'collection' });
   for (const start of [0, 12]) {
     await setClaim(u.id, 'collection', 'mythic_shards = 1000, box_enhance = $3', [start]);
     const { status, data } = await api('POST', '/box/enhance', u.token);
@@ -129,7 +126,6 @@ test('상자 강화: 조각을 쓰고 단계가 +1 또는 유지 (+10 이상 실
 
 test('초월: 골드·아이템·강화·조각은 초기화, 도감·각성은 유지, 초월 횟수 +1', async () => {
   const u = await newUser();
-  await api('POST', '/box/mode', u.token, { mode: 'collection' });
   assert.equal((await api('POST', '/box/transcend', u.token)).status, 400, '+20 전에는 초월 불가');
 
   await setClaim(u.id, 'collection', `box_enhance = 20, total_treasure = 999999999, mythic_shards = 500,
@@ -157,7 +153,6 @@ test('초월: 골드·아이템·강화·조각은 초기화, 도감·각성은 
 
 test('보상 지급: 출석은 하루 한 번, 7일차는 선택 상자·조각', async () => {
   const u = await newUser();
-  await api('POST', '/box/mode', u.token, { mode: 'collection' });
   const r1 = await api('POST', '/box/attendance', u.token);
   assert.equal(r1.status, 200, JSON.stringify(r1.data));
   assert.equal(r1.data.cycleDay, 1);
@@ -175,7 +170,6 @@ test('보상 지급: 출석은 하루 한 번, 7일차는 선택 상자·조각'
 
 test('보상 지급: 신화 선택 상자는 고른 신화를 도감에 넣고 상자를 1개 씀', async () => {
   const u = await newUser();
-  await api('POST', '/box/mode', u.token, { mode: 'collection' });
   await setClaim(u.id, 'collection', 'mythic_choice_boxes = 1');
   const { status, data } = await api('POST', '/box/choose-mythic', u.token, { key: 'galaxy_orb' });
   assert.equal(status, 200, JSON.stringify(data));
@@ -185,20 +179,10 @@ test('보상 지급: 신화 선택 상자는 고른 신화를 도감에 넣고 �
   assert.equal((await api('POST', '/box/choose-mythic', u.token, { key: 'frost_crown' })).status, 400, '상자가 없으면 불가');
 });
 
-test('랭킹: 기록·수집 랭킹을 불러올 수 있음 (운영 DB의 text/숫자 칸 섞임 확인)', async () => {
-  const u = await newUser();
-  await pool.query("INSERT INTO rebirth_history (user_id, mode, rebirth_number, duration_ms, season) VALUES ($1, 'record', 1, 123456, $2)", [u.id, require('../../game/season').getSeason()]);
-  await pool.query("INSERT INTO user_discoveries (user_id, mode, item_key) VALUES ($1, 'collection', 'frost_crown') ON CONFLICT DO NOTHING", [u.id]);
-  for (const type of ['record', 'collection']) {
-    const { status, data } = await api('GET', `/box/leaderboard?type=${type}`, u.token);
-    assert.equal(status, 200, `${type}: ${JSON.stringify(data)}`);
-  }
-});
-
 test('계정 삭제: 비밀번호가 맞으면 세이브·아이템·기록까지 모두 지워짐', async () => {
   const u = await newUser();
   const me = await pool.query('SELECT email FROM users WHERE id = $1', [u.id]);
-  await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'record', 'rusty_coin', 3)", [u.id]);
+  await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'collection', 'rusty_coin', 3)", [u.id]);
   assert.notEqual((await api('POST', '/auth/delete-account', u.token, { email: me.rows[0].email, password: 'wrong-pass' })).status, 200);
   const { status, data } = await api('POST', '/auth/delete-account', u.token, { email: me.rows[0].email, password: 'test1234' });
   assert.equal(status, 200, JSON.stringify(data));
@@ -208,36 +192,81 @@ test('계정 삭제: 비밀번호가 맞으면 세이브·아이템·기록까�
   }
 });
 
-test('기록모드는 골드를 직접 주지 않음: 출석은 자동 개봉, 황금 상자 골드는 상자로', async () => {
-  const u = await newUser(); // 기록모드로 시작
-  const before = await claim(u.id, 'record');
-  const r = await api('POST', '/box/attendance', u.token);
+test('강화 구매: 골드가 줄고 단계가 오르며, 바뀐 강화 목록이 같이 옴', async () => {
+  const u = await newUser();
+  await setClaim(u.id, 'collection', 'total_treasure = 1000000');
+  const r = await api('POST', '/box/upgrade', u.token, { key: 'capacity' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  const after = await claim(u.id, 'record');
-  assert.ok(Number(after.total_treasure) - Number(before.total_treasure) < 100, '출석으로 골드가 늘면 안 됨 (정산 몇 초분만 허용)');
-  assert.ok(Number(after.auto_open_remaining_ms) > Number(before.auto_open_remaining_ms), '자동 개봉이 늘어야 함');
-  assert.match(r.data.attendance.rewards[0].text, /자동 개봉/);
-
-  // 황금 상자를 여러 번 열어도 보상 종류에 gold가 없어야 함
-  const seen = new Set();
-  for (let i = 0; i < 25; i++) {
-    await setClaim(u.id, 'record', "golden_box_next_at = NOW() - INTERVAL '5 seconds'");
-    const g = await api('POST', '/box/golden-box', u.token);
-    assert.equal(g.status, 200, JSON.stringify(g.data));
-    seen.add(g.data.reward);
-  }
-  assert.ok(!seen.has('gold'), `기록모드 황금 상자에서 골드: ${[...seen]}`);
+  assert.equal(r.data.level, 1);
+  assert.ok(r.data.totalTreasure < 1000000);
+  assert.equal(r.data.upgrades.find(x => x.key === 'capacity').level, 1);
+  assert.equal((await claim(u.id, 'collection')).upgrade_capacity, 1);
+  await setClaim(u.id, 'collection', 'total_treasure = 0');
+  assert.equal((await api('POST', '/box/upgrade', u.token, { key: 'capacity' })).status, 400, '골드 부족');
+  // 자동 개봉 · 자동 합성 구매와 황금 상자도 오류 없이 동작
+  await setClaim(u.id, 'collection', "total_treasure = 10000000, golden_box_next_at = NOW() - INTERVAL '5 seconds'");
+  assert.equal((await api('POST', '/box/auto-open', u.token, { hours: 1 })).status, 200);
+  assert.equal((await api('POST', '/box/auto-craft', u.token, { enabled: true })).status, 200);
+  const g = await api('POST', '/box/golden-box', u.token);
+  assert.equal(g.status, 200, JSON.stringify(g.data));
 });
 
-test('출석: 기록모드와 수집모드는 각각 하루 한 번씩 받음', async () => {
+test('상자방 기능: 구매 · 합성 · 잠금 · 스킬 · 조각 상점 · 미션 · 업적 · 도감이 모두 동작', async () => {
   const u = await newUser();
-  assert.equal((await api('POST', '/box/attendance', u.token)).status, 200, '기록모드');
-  assert.equal((await api('POST', '/box/attendance', u.token)).status, 400, '기록모드 두 번째');
-  await api('POST', '/box/mode', u.token, { mode: 'collection' });
-  const c = await api('POST', '/box/attendance', u.token);
-  assert.equal(c.status, 200, `수집모드도 받아야 함: ${JSON.stringify(c.data)}`);
-  assert.equal(c.data.cycleDay, 1);
-  assert.equal((await api('POST', '/box/attendance', u.token)).status, 400, '수집모드 두 번째');
+  const { MYTHICS } = require('../../game/mythics');
+  const ok = async (m, p, body) => {
+    const r = await api(m, p, u.token, body);
+    assert.equal(r.status, 200, `${p}: ${JSON.stringify(r.data)}`);
+    return r.data;
+  };
+  // 준비: 골드 · 조각 · 재료 · 모든 종류의 스킬이 열리도록 신화 도감 전부
+  await setClaim(u.id, 'collection', `total_treasure = 10000000, mythic_shards = 5000, box_charges = 50, last_charge_calculated_at = NOW(),
+    lifetime_stats = '{"boxes":100}', sealed_mythics = '[{"key":"galaxy_orb","at":"2026-12-01T00:00:00Z"}]'`);
+  await pool.query("INSERT INTO user_discoveries (user_id, mode, item_key) SELECT $1, 'collection', unnest($2::text[]) ON CONFLICT DO NOTHING", [u.id, MYTHICS.slice(0, 99).map(m => m.key)]);
+  await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'collection', 'rusty_coin', 30)", [u.id]);
+  await ok('GET', '/box/codex');
+  await ok('GET', '/box/collection');
+  await ok('POST', '/box/collect-income');
+  await ok('POST', '/box/open');
+  await ok('POST', '/box/bulk-open', { quantity: 5 });
+  await ok('POST', '/box/buy-boxes', { quantity: 3 });
+  await ok('POST', '/box/craft', { itemKey: 'rusty_coin' });
+  await ok('POST', '/box/lock', { itemKey: 'small_gem', locked: true });
+  await ok('POST', '/box/craft-all');
+  await ok('POST', '/box/open-sealed');
+  const list = (await ok('GET', '/box/status')).skills.list;
+  assert.ok(list.length > 0 && list.every(s => s.unlocked), '도감에 있으면 스킬이 열림');
+  for (const s of list) await ok('POST', '/box/skill', { type: s.type });
+  await ok('POST', '/box/shard-shop', { item: 'choiceBox' });
+  await ok('POST', '/box/achievement', { key: 'boxes_1' });
+  // 이미 받았거나 채우지 못한 것은 오류가 아니라 안내
+  assert.equal((await api('POST', '/box/achievement', u.token, { key: 'boxes_1' })).status, 400);
+  assert.equal((await api('POST', '/box/mission', u.token, { key: 'allClear' })).status, 400);
+});
+
+test('기록모드 없앰: 예전 기록모드 계정도 수집모드로 플레이하고, 기록모드 데이터는 그대로 남음', async () => {
+  const u = await newUser();
+  await pool.query("UPDATE users SET active_mode = 'record' WHERE id = $1", [u.id]);
+  await pool.query("INSERT INTO box_claims (user_id, mode, last_opened_at, total_treasure) VALUES ($1, 'record', '1970-01-01', 777)", [u.id]);
+  await setClaim(u.id, 'collection', 'total_treasure = 5000');
+  const s = await api('GET', '/box/status', u.token);
+  assert.equal(s.status, 200);
+  assert.equal(s.data.mode, 'collection');
+  assert.ok(s.data.totalTreasure >= 5000);
+  assert.equal(s.data.daily.mythics.length, 10);
+  assert.ok(s.data.codex.total === 100 && !('season' in s.data));
+  assert.equal(Number((await claim(u.id, 'record')).total_treasure), 777, '기록모드 세이브는 건드리지 않음');
+  for (const [m, p] of [['POST', '/box/mode'], ['POST', '/box/rebirth'], ['POST', '/box/reset-run'], ['POST', '/box/prestige-shop'], ['GET', '/box/leaderboard'], ['GET', '/box/rebirth/history']]) {
+    assert.equal((await api(m, p, u.token, m === 'POST' ? { mode: 'record' } : undefined)).status, 404, p);
+  }
+  // 서버를 다시 켜면 마이그레이션이 계정을 수집모드로 맞추고, 수집모드 세이브가 없는 계정에는 만들어 줌
+  const old = await newUser();
+  await pool.query("DELETE FROM box_claims WHERE user_id = $1", [old.id]);
+  const sql = fs.readFileSync(path.join(ROOT, 'migrations', '037_collection_only.sql'), 'utf8');
+  await pool.query(sql);
+  await pool.query(sql);
+  assert.equal((await pool.query('SELECT active_mode FROM users WHERE id = $1', [u.id])).rows[0].active_mode, 'collection');
+  assert.equal((await api('GET', '/box/status', old.token)).data.totalTreasure >= 2000, true);
 });
 
 test('운영: 방명록 욕설은 기록되고, 제재 중이면 글을 못 쓰며, 운영자 링크로 적용·해제', async () => {
@@ -313,7 +342,7 @@ test('게스트: 가입 없이 시작 → 비밀값으로 다시 들어옴 → �
   const id = g.data.guest.id;
   // 게임 진행 가능
   assert.equal((await api('GET', '/box/status', g.data.token)).status, 200);
-  await setClaim(id, 'record', 'total_treasure = 12345');
+  await setClaim(id, 'collection', 'total_treasure = 12345');
   // 비밀값으로 재로그인 / 틀린 비밀값 거부
   const re = await api('POST', '/auth/guest/login', null, { id, secret: g.data.guest.secret });
   assert.equal(re.status, 200);
@@ -330,7 +359,7 @@ test('게스트: 가입 없이 시작 → 비밀값으로 다시 들어옴 → �
   assert.equal((await api('POST', '/auth/guest/login', null, { id, secret: g.data.guest.secret })).status, 401);
   const login = await api('POST', '/auth/login', null, { email, password: 'pass1234' });
   assert.equal(login.status, 200);
-  assert.equal(Number((await claim(id, 'record')).total_treasure) >= 12345, true, '기록 유지');
+  assert.equal(Number((await claim(id, 'collection')).total_treasure) >= 12345, true, '기록 유지');
   assert.equal((await api('POST', '/auth/guest/upgrade', login.data.token, { email: `x${email}`, password: 'pass1234' })).status, 400, '이미 저장된 계정');
 });
 
@@ -369,7 +398,7 @@ test('앱 전용: 설정을 로그인 없이 받고, 운영자 이메일 계정�
 test('두드리기: 쌓인 상자는 1번에 1개, 없으면 20번마다 1개, 너무 빠르면 잘림', async () => {
   const u = await newUser();
   // 쌓인 상자 5개 → 3번 두드리면 3개 열림
-  await setClaim(u.id, 'record', 'box_charges = 5, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NULL');
+  await setClaim(u.id, 'collection', 'box_charges = 5, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NULL');
   let r = await api('POST', '/box/tap', u.token, { taps: 3 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.quantity, 3);
@@ -377,7 +406,7 @@ test('두드리기: 쌓인 상자는 1번에 1개, 없으면 20번마다 1개, �
   assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 3);
   // 쌓인 상자 없음 → 22번 두드리면 1개 열리고 게이지 2 (쉬었다 오면 24번까지 몰아서 인정)
   // (처음 가속이 끝난 계정 기준: 연 상자 500개)
-  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute', lifetime_stats = '{\"boxes\":500}'");
+  await setClaim(u.id, 'collection', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute', lifetime_stats = '{\"boxes\":500}'");
   r = await api('POST', '/box/tap', u.token, { taps: 22, testJackpot: false });
   assert.equal(r.data.quantity, 1);
   assert.equal(r.data.tapProgress, 2);
@@ -386,7 +415,7 @@ test('두드리기: 쌓인 상자는 1번에 1개, 없으면 20번마다 1개, �
   r = await api('POST', '/box/tap', u.token, { taps: 60 });
   assert.ok(r.data.accepted <= 4, `인정 ${r.data.accepted}`);
   // 쌓인 상자를 여는 두드리기는 제한 없음: 방금 막혔어도 쌓인 30개는 30번에 다 열림
-  await setClaim(u.id, 'record', 'box_charges = 30, last_charge_calculated_at = NOW()');
+  await setClaim(u.id, 'collection', 'box_charges = 30, last_charge_calculated_at = NOW()');
   r = await api('POST', '/box/tap', u.token, { taps: 30 });
   assert.equal(r.data.quantity, 30);
   assert.equal(r.data.charges, 0);
@@ -397,21 +426,20 @@ test('자동 개봉은 자리를 비웠을 때만: 접속 중이면 충전이 �
   const u = await newUser();
   const past = "NOW() - interval '10 minutes'";
   // 접속 중 (30초 전 동기화): 자동 개봉 시간이 있어도 열지 않음
-  await setClaim(u.id, 'record', `auto_open_remaining_ms = 3600000, auto_open_enabled = FALSE, box_charges = 0, last_charge_calculated_at = NOW() - interval '30 seconds', last_income_collected_at = NOW() - interval '30 seconds', last_active_at = NOW() - interval '30 seconds'`);
+  await setClaim(u.id, 'collection', `auto_open_remaining_ms = 3600000, auto_open_enabled = FALSE, box_charges = 0, last_charge_calculated_at = NOW() - interval '30 seconds', last_income_collected_at = NOW() - interval '30 seconds', last_active_at = NOW() - interval '30 seconds'`);
   let s = await api('GET', '/box/status', u.token);
   assert.equal(s.status, 200);
   assert.ok(!s.data.autoOpened, '접속 중엔 자동 개봉 없음');
-  assert.equal((await claim(u.id, 'record')).box_charges, 2);
+  assert.equal((await claim(u.id, 'collection')).box_charges, 2);
   // 10분 자리 비움 (꺼 둔 상태였어도 자동 개봉은 늘 켜짐)
-  await setClaim(u.id, 'record', `box_charges = 0, last_charge_calculated_at = ${past}, last_income_collected_at = ${past}, last_active_at = ${past}`);
+  await setClaim(u.id, 'collection', `box_charges = 0, last_charge_calculated_at = ${past}, last_income_collected_at = ${past}, last_active_at = ${past}`);
   s = await api('GET', '/box/status', u.token);
   assert.ok(s.data.autoOpened && s.data.autoOpened.count >= 39, JSON.stringify(s.data.autoOpened));
-  assert.ok(Number((await claim(u.id, 'record')).auto_open_remaining_ms) <= 3600000 - 590000);
+  assert.ok(Number((await claim(u.id, 'collection')).auto_open_remaining_ms) <= 3600000 - 590000);
 });
 
 test('수집모드: 같은 신화 2개째부터는 정산 때 저절로 조각이 되고, 각성하면 그 신화 효과가 커짐', async () => {
   const u = await newUser();
-  await api('POST', '/box/mode', u.token, { mode: 'collection' });
   await api('GET', '/box/status', u.token);
   await pool.query("INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'collection', 'frost_crown', 3) ON CONFLICT (user_id, mode, item_key) DO UPDATE SET count = 3", [u.id]);
   await pool.query("INSERT INTO user_discoveries (user_id, mode, item_key) VALUES ($1, 'collection', 'frost_crown') ON CONFLICT DO NOTHING", [u.id]);
@@ -469,7 +497,7 @@ test('닉네임 바꾼 기록이 프로필에 보임', async () => {
 
 test('돌아온 선물: 2일 넘게 쉬었다 오면 상자 30개를 열어 주고, 한 번만', async () => {
   const u = await newUser();
-  await setClaim(u.id, 'record', "last_active_at = NOW() - interval '3 days', last_income_collected_at = NOW() - interval '3 days', last_charge_calculated_at = NOW() - interval '3 days'");
+  await setClaim(u.id, 'collection', "last_active_at = NOW() - interval '3 days', last_income_collected_at = NOW() - interval '3 days', last_charge_calculated_at = NOW() - interval '3 days'");
   const s = await api('GET', '/box/status', u.token);
   assert.equal(s.status, 200, JSON.stringify(s.data));
   assert.equal(s.data.comeback && s.data.comeback.quantity, 30);
@@ -480,31 +508,31 @@ test('돌아온 선물: 2일 넘게 쉬었다 오면 상자 30개를 열어 주�
 
 test('매크로 감지: 바로 막지 않고 진행, 3분 뒤 감지 시점으로 되돌리고 경고', async () => {
   const u = await newUser();
-  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '10 minutes', tap_guard = '{}'::jsonb");
+  await setClaim(u.id, 'collection', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '10 minutes', tap_guard = '{}'::jsonb");
   const robotic = { n: 9, mean: 100, sd: 1 };
   for (let i = 0; i < 4; i++) {
     const r = await api('POST', '/box/tap', u.token, { taps: 10, iv: robotic });
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.ok(!r.data.tapWarning, '바로 막지 않음');
   }
-  let c = await claim(u.id, 'record');
+  let c = await claim(u.id, 'collection');
   assert.ok(c.tap_guard.flaggedAt, '감지됨');
   // 감지 뒤에 얻은 상자 (게이지 20번 = 상자 1개)
-  await setClaim(u.id, 'record', "box_charges = 5, last_charge_calculated_at = NOW()");
+  await setClaim(u.id, 'collection', "box_charges = 5, last_charge_calculated_at = NOW()");
   const got = await api('POST', '/box/tap', u.token, { taps: 5, iv: robotic });
   assert.equal(got.data.quantity, 5);
-  const itemsBefore = (await pool.query("SELECT COALESCE(SUM(count),0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'record'", [u.id])).rows[0].n;
-  c = await claim(u.id, 'record');
+  const itemsBefore = (await pool.query("SELECT COALESCE(SUM(count),0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'collection'", [u.id])).rows[0].n;
+  c = await claim(u.id, 'collection');
   const ledgerBoxes = c.tap_guard.ledger.boxes;
   assert.ok(ledgerBoxes >= 5);
   // 3분이 지난 것으로 → 다음 두드리기에서 되돌림 + 경고
-  await pool.query(`UPDATE box_claims SET tap_guard = jsonb_set(tap_guard, '{flaggedAt}', to_jsonb((extract(epoch from now()) * 1000 - 200000)::bigint)) WHERE user_id = $1 AND mode = 'record'`, [u.id]);
+  await pool.query(`UPDATE box_claims SET tap_guard = jsonb_set(tap_guard, '{flaggedAt}', to_jsonb((extract(epoch from now()) * 1000 - 200000)::bigint)) WHERE user_id = $1 AND mode = 'collection'`, [u.id]);
   const w = await api('POST', '/box/tap', u.token, { taps: 1, iv: { n: 0 } });
   assert.ok(w.data.tapWarning, JSON.stringify(w.data));
   assert.equal(w.data.tapWarning.boxes, ledgerBoxes);
-  const itemsAfter = (await pool.query("SELECT COALESCE(SUM(count),0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'record'", [u.id])).rows[0].n;
+  const itemsAfter = (await pool.query("SELECT COALESCE(SUM(count),0)::int AS n FROM user_items WHERE user_id = $1 AND mode = 'collection'", [u.id])).rows[0].n;
   assert.equal(itemsBefore - itemsAfter, ledgerBoxes);
-  c = await claim(u.id, 'record');
+  c = await claim(u.id, 'collection');
   assert.equal(c.tap_guard.warns, 1);
   assert.ok(!c.tap_guard.flaggedAt);
 });
@@ -562,10 +590,10 @@ test('사냥 장비: 착용 · 강화석+가방 재료로 강화(성공률 · �
   await pool.query('UPDATE users SET hunt_stones = 100 WHERE id = $1', [u.id]);
   assert.equal((await api('POST', '/gear/enhance', u.token, { id: b })).status, 400, '재료 없음');
   // 재료: 일반 20개(20점) + 희귀 2개(6점). 잠근 아이템 · 효과 있는 아이템(별의 파편)은 쓰지 않음
-  await pool.query(`INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'record', 'rusty_coin', 20), ($1, 'record', 'silver_pouch', 2),
-    ($1, 'record', 'small_gem', 50), ($1, 'record', 'star_fragment', 30)
+  await pool.query(`INSERT INTO user_items (user_id, mode, item_key, count) VALUES ($1, 'collection', 'rusty_coin', 20), ($1, 'collection', 'silver_pouch', 2),
+    ($1, 'collection', 'small_gem', 50), ($1, 'collection', 'star_fragment', 30)
     ON CONFLICT (user_id, mode, item_key) DO UPDATE SET count = EXCLUDED.count`, [u.id]);
-  await pool.query(`UPDATE box_claims SET locked_items = '["small_gem"]' WHERE user_id::text = $1::text AND mode = 'record'`, [u.id]);
+  await pool.query(`UPDATE box_claims SET locked_items = '["small_gem"]' WHERE user_id::text = $1::text AND mode = 'collection'`, [u.id]);
   r = await api('GET', '/gear', u.token);
   assert.equal(r.data.materials.points, 26, '잠금 · 효과 아이템 제외');
   r = await api('POST', '/gear/enhance', u.token, { id: b, testRoll: 0.5 });
@@ -842,7 +870,7 @@ test('퀘스트: 못 채우면 거절, 채우면 보상과 장비를 받고 다�
   assert.equal((await claimMain(3)).status, 200);
   const r5 = await claimMain(4);
   assert.deepEqual([r5.data.quests.main.stat, r5.data.quests.main.progress], ['boxes', 0]);
-  await setClaim(u.id, 'record', 'box_charges = 3');
+  await setClaim(u.id, 'collection', 'box_charges = 3');
   assert.equal((await api('POST', '/box/open-all', u.token)).status, 200);
   assert.equal((await api('GET', '/quests', u.token)).data.quests.main.progress, 3);
 });
@@ -970,7 +998,7 @@ test('보안: 비밀번호를 바꾸면 예전 로그인 토큰은 거절되고,
 test('두드리기 재미: 처음엔 5번에 1개, 두드려서 상자 8개를 열면 피버 타임(2배 빠름), 쉬면 칸이 사라짐', async () => {
   const u = await newUser();
   const fresh = "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute'";
-  await setClaim(u.id, 'record', `${fresh}, lifetime_stats = '{}', tap_fever = '{}'`);
+  await setClaim(u.id, 'collection', `${fresh}, lifetime_stats = '{}', tap_fever = '{}'`);
   let st = await api('GET', '/box/status', u.token);
   assert.equal(st.data.tapsPerBox, 5, '처음 가속');
   assert.equal(st.data.fever.gauge, 0);
@@ -980,7 +1008,7 @@ test('두드리기 재미: 처음엔 5번에 1개, 두드려서 상자 8개를 �
   assert.equal(r.data.fever.gauge, 4);
   assert.equal(r.data.fever.active, false);
   // 몰아친 몫을 다시 채우고 24번 더 → 상자 5개, 칸 4+5 ≥ 8 → 피버 시작
-  await setClaim(u.id, 'record', "last_tap_at = NOW() - interval '1 minute', box_charges = 0, last_charge_calculated_at = NOW()");
+  await setClaim(u.id, 'collection', "last_tap_at = NOW() - interval '1 minute', box_charges = 0, last_charge_calculated_at = NOW()");
   r = await api('POST', '/box/tap', u.token, { taps: 24, testJackpot: false });
   assert.equal(r.data.quantity, 5);
   assert.equal(r.data.fever.started, true);
@@ -993,32 +1021,32 @@ test('두드리기 재미: 처음엔 5번에 1개, 두드려서 상자 8개를 �
   assert.equal(st.data.fever.active, true);
   assert.equal(st.data.tapsPerBox, 3);
   // 피버가 끝나면 원래대로
-  await setClaim(u.id, 'record', `tap_fever = '{"gauge":0,"until":${Date.now() - 1000},"lastAt":${Date.now() - 2000}}'`);
+  await setClaim(u.id, 'collection', `tap_fever = '{"gauge":0,"until":${Date.now() - 1000},"lastAt":${Date.now() - 2000}}'`);
   st = await api('GET', '/box/status', u.token);
   assert.equal(st.data.fever.active, false);
   assert.equal(st.data.tapsPerBox, 5);
   // 1분 넘게 쉬면 모은 칸은 사라짐
-  await setClaim(u.id, 'record', `tap_fever = '{"gauge":6,"until":0,"lastAt":${Date.now() - 2 * 60 * 1000}}'`);
+  await setClaim(u.id, 'collection', `tap_fever = '{"gauge":6,"until":0,"lastAt":${Date.now() - 2 * 60 * 1000}}'`);
   assert.equal((await api('GET', '/box/status', u.token)).data.fever.gauge, 0);
   // 처음 가속은 연 상자 수에 따라: 30개부터 10번, 100개부터 20번
-  await setClaim(u.id, 'record', "tap_fever = '{}', lifetime_stats = '{\"boxes\":40}'");
+  await setClaim(u.id, 'collection', "tap_fever = '{}', lifetime_stats = '{\"boxes\":40}'");
   assert.equal((await api('GET', '/box/status', u.token)).data.tapsPerBox, 10);
-  await setClaim(u.id, 'record', "lifetime_stats = '{\"boxes\":100}'");
+  await setClaim(u.id, 'collection', "lifetime_stats = '{\"boxes\":100}'");
   assert.equal((await api('GET', '/box/status', u.token)).data.tapsPerBox, 20);
 });
 
 test('대박 상자: 두드려서 연 상자가 대박이면 상자 5개를 한 번에 (쌓인 상자를 연 것은 해당 없음)', async () => {
   const u = await newUser();
-  await setClaim(u.id, 'record', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute', lifetime_stats = '{}', tap_fever = '{}'");
+  await setClaim(u.id, 'collection', "box_charges = 0, last_charge_calculated_at = NOW(), tap_progress = 0, last_tap_at = NOW() - interval '1 minute', lifetime_stats = '{}', tap_fever = '{}'");
   // 시험 전용 testJackpot: 대박 확정 → 게이지로 4개 열림 → 4개 모두 대박 → 4 × 5 = 20개
   const r = await api('POST', '/box/tap', u.token, { taps: 24, testJackpot: true });
   assert.equal(r.data.jackpots, 4);
   assert.equal(r.data.quantity, 20);
   assert.equal(r.data.obtained.reduce((n, o) => n + o.count, 0), 20);
-  const c = await claim(u.id, 'record');
+  const c = await claim(u.id, 'collection');
   assert.equal(Number(c.lifetime_stats.boxes), 20);
   // 쌓인 상자 열기는 대박 없음
-  await setClaim(u.id, 'record', 'box_charges = 3, last_charge_calculated_at = NOW()');
+  await setClaim(u.id, 'collection', 'box_charges = 3, last_charge_calculated_at = NOW()');
   const r2 = await api('POST', '/box/tap', u.token, { taps: 3, testJackpot: true });
   assert.equal(r2.data.quantity, 3);
   assert.equal(r2.data.jackpots, 0);

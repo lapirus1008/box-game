@@ -5,7 +5,6 @@
   --gold:#E3B23C;
   --gold-dim:#8A6E28;
   --teal:#3A9188;
-  --race:#FF7A45; /* 기록모드(레이스) 강조색 */
   --museum:#4FD1C5; /* 수집모드(도감) 강조색 */
   --ink:#F1EAD9;
   --ink-dim:#A9AEC4;
@@ -123,66 +122,11 @@ button{
 }
 .hidden{ display:none !important; }
 
-/* 모드 표시/전환 바 */
-.mode-bar{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  margin-bottom:18px;
-  padding:10px 12px;
-  border-radius:12px;
-  background:var(--surface-2);
-  border:1px solid #2C3F6B;
-  transition:background 0.3s, border-color 0.3s;
-}
-.mode-badge{
-  font-size:13px;
-  font-weight:700;
-  color:var(--gold);
-}
-.mode-hint{
-  display:block;
-  font-size:11px;
-  font-weight:400;
-  color:var(--ink-dim);
-  margin-top:2px;
-}
-#switchModeBtn{
-  all:unset;
-  flex-shrink:0;
-  white-space:nowrap;
-  cursor:pointer;
-  font-size:12px;
-  font-weight:600;
-  color:var(--teal);
-  padding:6px 10px;
-  border:1px solid var(--teal);
-  border-radius:8px;
-}
-#switchModeBtn:hover{ background:rgba(58,145,136,0.15); }
 
-/* 수집모드일 때는 테마 색을 티얼 계열로 바꿔서 기록모드와 확연히 구분되게 함 */
 body.mode-collection{ --gold: var(--teal); --gold-dim: #2A5A54; }
-body.mode-collection .mode-badge{ color:var(--teal); }
-body.mode-collection .mode-bar{ border-color:var(--teal); background:rgba(58,145,136,0.08); }
-body.mode-collection #switchModeBtn{ color:var(--rarity-legendary); border-color:var(--rarity-legendary); }
 
 
-body.mode-collection .record-only{ display:none !important; }
 
-.collection-mode-notice{
-  background:rgba(58,145,136,0.12);
-  border:1px solid var(--teal);
-  border-radius:12px;
-  padding:12px 14px;
-  font-size:12px;
-  color:var(--ink-dim);
-  margin-bottom:16px;
-  text-align:center;
-  display:none;
-}
-body.mode-collection .collection-mode-notice{ display:block; }
 
 /* 게임 화면 */
 #gameScreen .top-row{
@@ -863,18 +807,6 @@ body.mode-collection .collection-mode-notice{ display:block; }
   border-radius:8px;
 }
 
-.rebirth-box{
-  background:var(--surface-2);
-  border-radius:12px;
-  padding:14px;
-  margin-bottom:16px;
-}
-.rebirth-box .rebirth-top{
-  font-size:13px;
-  margin:0 0 6px;
-  display:flex;
-  justify-content:space-between;
-}
 .craft-result{
   background:var(--surface-2);
   border:1px solid #2C3F6B;
@@ -956,11 +888,7 @@ body.mode-collection .collection-mode-notice{ display:block; }
 .screen-sub{ font-size:12px; color:var(--ink-dim); margin:-10px 0 12px; }
 .screen-sub strong{ color:var(--gold); }
 
-.rebirth-box{ padding:12px 14px; }
-.rebirth-box .collection-link{ margin-top:4px; }
 
-/* 환생 포인트 안내 (메인 환생 목표 칸) */
-.prestige-hint{ font-size:11px; color:var(--ink-dim); margin:6px 0 0; }
 
 /* 강화 화면 */
 .shop-heading{ font-size:14px; margin:16px 0 8px; color:var(--ink); }
@@ -993,16 +921,6 @@ body.mode-collection .collection-mode-notice{ display:block; }
 .shop-btn:disabled{ background:#2C3F6B; color:var(--ink-dim); cursor:not-allowed; }
 .shop-btn.on{ background:var(--teal); color:#0B1220; }
 .shop-btn.off{ background:transparent; border:1px solid var(--ink-dim); color:var(--ink-dim); }
-.prestige-box{
-  margin-top:16px;
-  padding:12px 14px;
-  border-radius:12px;
-  background:var(--surface-2);
-  border:1px solid var(--gold-dim);
-}
-.prestige-info{ font-size:13px; font-weight:600; color:var(--gold); margin:0 0 4px; }
-.prestige-next{ font-size:12px; color:var(--ink); margin:0 0 6px; }
-.prestige-rule{ font-size:11px; color:var(--ink-dim); margin:0; }
 
 /* 자리 비운 동안 요약 팝업 */
 #awayOverlay{
@@ -1051,8 +969,6 @@ body.mode-collection .collection-mode-notice{ display:block; }
 .shop-actions .shop-toggle{ flex:0 0 76px; }
 .time-bar-wrap{ margin-top:6px; height:6px; border-radius:4px; background:#0B1220; overflow:hidden; }
 .time-bar-fill{ height:100%; width:0%; background:var(--teal); transition:width 0.3s; }
-.perk-btn{ min-width:64px; }
-.prestige-box .shop-row{ background:var(--surface); }
 
 /* 업적 알림 배지 (메인 하단 업적 버튼) */
 .nav-tile{ position:relative; }
@@ -1266,17 +1182,6 @@ body.mode-collection .collection-mode-notice{ display:block; }
 .lock-btn.on{ opacity:1; background:rgba(227,178,60,0.15); }
 .lock-hint{ font-size:11px; color:var(--ink-dim); margin:0 0 6px; }
 
-/* 랭킹: 기록/수집 탭 + 시즌 칩 (가로 스크롤) */
-.rank-type-tabs{ margin-bottom:10px; }
-.season-chips{ display:flex; gap:6px; overflow-x:auto; margin:0 0 10px; padding-bottom:4px; scrollbar-width:none; }
-.season-chips::-webkit-scrollbar{ display:none; }
-.season-chips.hidden{ display:none; }
-.season-chip{
-  all:unset; cursor:pointer; flex-shrink:0; padding:6px 12px; border-radius:999px;
-  font-size:12px; font-weight:600; color:var(--ink-dim);
-  background:var(--surface-2); border:1px solid #2C3F6B;
-}
-.season-chip.active{ color:#1A1305; background:var(--gold); border-color:var(--gold); }
 
 /* 가방: 전 종류 고정 칸. 0개인 아이템은 흐리게, 합성 버튼은 카드 맨 아래에 고정 */
 #runInventoryGrid .item-card{ display:flex; flex-direction:column; align-items:center; }
@@ -1402,13 +1307,7 @@ img.unknown{ filter:grayscale(1) brightness(0.55) contrast(1.1); opacity:0.6; }
 /* -------------------------------
    모드별 표시 · 이번 주 규칙 · 기록모드 페이스 · 랭킹 칭호
    ------------------------------- */
-body:not(.mode-collection) .collection-only{ display:none !important; }
 .season-rule{ font-size:11px; color:var(--gold); font-weight:600; }
-.pace-line{ font-size:12px; margin:6px 0 2px; color:var(--ink); font-weight:600; }
-.pace-line.ahead{ color:#5ed6a0; }
-.pace-line.behind{ color:#ff8a7a; }
-.pace-line.hidden{ display:none; }
-.season-best{ font-size:11px; color:var(--ink-dim); margin:4px 0 0; }
 .dex-heading{ font-size:14px; margin:16px 0 8px; color:var(--ink); }
 .rank-title{ margin-right:4px; }
 
@@ -1484,8 +1383,6 @@ body:not(.mode-collection) .collection-only{ display:none !important; }
 .next-charge{ font-size:11px; color:var(--ink-dim); text-align:center; margin:4px 0 10px; }
 .pity-box .pity-hint{ font-size:11px; color:var(--ink-dim); font-weight:400; margin:0 0 0 4px; }
 .pity-box .pity-top{ margin-bottom:6px; }
-.season-best{ font-size:11px; color:var(--ink-dim); margin:4px 0 0; }
-.mode-badge{ font-size:14px; }
 #incomeOverlay .away-details li span:first-child{ text-align:left; }
 #incomeHelpCloseBtn{ background:var(--gold); color:#1A1305; font-weight:700; }
 #incomeOverlay #goldenHintBtn{ display:block; font-size:12px; color:var(--gold); }
@@ -1510,20 +1407,8 @@ body:not(.mode-collection) .collection-only{ display:none !important; }
 /* 상단: 인사 · 모드 표시(전환은 아래쪽 버튼) · 로그아웃 */
 #gameScreen .top-row{ gap:8px; margin-bottom:14px; }
 #gameScreen .greeting{ flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.mode-chip{
-  width:auto; margin:0; cursor:pointer;
-  flex-shrink:0; padding:4px 9px; border-radius:999px;
-  font-size:11px; font-weight:700; color:var(--race);
-  border:1px solid var(--race); background:rgba(255,122,69,0.1);
-}
-.mode-chip::after{ content:' ▾'; font-size:9px; opacity:0.8; }
-body.mode-collection .mode-chip{ color:var(--teal); border-color:var(--teal); background:rgba(58,145,136,0.1); }
 #gameScreen .gold-row{ margin-bottom:4px; }
 #gameScreen .chest-wrap{ margin-top:4px; }
-/* 맨 아래: 모드 전환 · 초심으로 돌아가기 */
-.bottom-actions{ display:flex; justify-content:center; align-items:center; gap:14px; margin-top:16px; }
-.bottom-actions .reset-link{ margin:0; }
-#switchModeBtn.mode-switch{ font-size:11px; padding:5px 10px; }
 
 body.in-game{ align-items:flex-start; padding:0; }
 /* 게임 화면은 바깥 테두리 상자 없이 화면 폭을 그대로 씁니다. (카드는 안쪽 내용에만 한 겹)
@@ -1532,7 +1417,6 @@ body.in-game .card{
   background:transparent; border:none; border-radius:0;
   padding:calc(14px + env(safe-area-inset-top)) 14px 8px;
 }
-.bottom-actions button{ white-space:nowrap; }
 
 /* 상단: 닉네임 + 수집가 칭호, 설정 버튼 */
 .greeting-wrap{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
@@ -1616,14 +1500,12 @@ body.in-game::before{
 body.in-game.mode-collection::before{ background:radial-gradient(120% 60% at 50% -10%, rgba(79,209,197,0.2), transparent 60%); }
 body.in-game #gameScreen{ border-color:rgba(255,122,69,0.35); }
 body.in-game.mode-collection #gameScreen{ border-color:rgba(79,209,197,0.35); }
-body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum); background:rgba(79,209,197,0.1); }
 
 .mode-hero{
   margin:0 0 10px; padding:12px 14px 10px; border-radius:14px;
   border:1px solid var(--hero); background:linear-gradient(135deg, var(--hero-bg), rgba(20,33,61,0.6));
   transition:box-shadow 0.3s;
 }
-.record-hero{ --hero:var(--race); --hero-bg:rgba(255,122,69,0.16); }
 .collection-hero{ --hero:var(--museum); --hero-bg:rgba(79,209,197,0.14); }
 .mode-hero.ready{ box-shadow:0 0 16px rgba(255,122,69,0.55); }
 .hero-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin-bottom:8px; }
@@ -1636,28 +1518,9 @@ body.mode-collection .mode-chip{ color:var(--museum); border-color:var(--museum)
 .hero-line{ display:flex; justify-content:space-between; gap:8px; margin:6px 0 0; font-size:11px; color:var(--ink-dim); }
 .hero-line span:first-child{ color:var(--ink); font-weight:600; white-space:nowrap; }
 .hero-line span:last-child{ text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
-.mode-hero .pace-line{ margin:4px 0 0; font-size:11px; }
 .hero-foot{ margin:2px 0 0; font-size:11px; color:var(--ink-dim); }
 .hero-foot:empty{ display:none; }
 
-/* 모드 선택 창 */
-.mode-picker{ text-align:left; max-width:360px; }
-.mode-picker-sub{ font-size:12px; color:var(--ink-dim); margin:0 0 12px; }
-.mode-option{
-  all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-direction:column; gap:4px;
-  width:100%; margin-bottom:10px; padding:12px 14px; border-radius:12px;
-  border:2px solid var(--opt); background:var(--opt-bg);
-}
-.mode-option.record{ --opt:var(--race); --opt-bg:rgba(255,122,69,0.1); }
-.mode-option.collection{ --opt:var(--museum); --opt-bg:rgba(79,209,197,0.08); }
-.mode-option-title{ font-size:16px; font-weight:800; color:var(--opt); }
-.mode-option-title em{ font-style:normal; font-size:11px; font-weight:600; padding:1px 6px; margin-left:4px; border-radius:999px; background:var(--opt); color:#0B1220; vertical-align:middle; }
-.mode-option-desc{ font-size:13px; color:var(--ink); }
-.mode-option-desc strong{ color:var(--opt); }
-.mode-option-list{ font-size:11px; color:var(--ink-dim); line-height:1.6; }
-.mode-option-cta{ align-self:flex-end; margin-top:4px; padding:5px 12px; border-radius:999px; font-size:12px; font-weight:700; background:var(--opt); color:#0B1220; }
-.mode-option.current .mode-option-cta{ background:transparent; color:var(--opt); border:1px solid var(--opt); }
-#modePickerCloseBtn{ display:block; margin:4px auto 0; font-size:12px; }
 
 /* 신화 선택 상자 */
 .choice-box-btn{
@@ -2765,9 +2628,6 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 #authScreen.auth-collapsed #loginForm, #authScreen.auth-collapsed #signupForm, #authScreen.auth-collapsed .switch-line,
 #authScreen.auth-collapsed .guest-divider{ display:none !important; }
 
-/* 초반(첫 환생 전)에는 환생 관련 칸을 숨기거나 한 줄로 */
-#rebirthBox.not-yet{ display:none !important; }
-#prestigeBox.early .prestige-rule, #prestigeBox.early #perkList{ display:none; }
 .settings-account .email-state{ align-self:flex-start; }
 .toggle-state{ display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:800; vertical-align:middle; }
 .toggle-state.on{ background:rgba(46,196,170,.18); color:var(--teal); }
@@ -2788,12 +2648,7 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
   .chest.has-art .chest-art{ width:260px; height:260px; }
   .chest-stage .chest-wrap{ margin:26px 0 34px; }
 }
-/* 랭킹 시즌 버튼: 옆으로 더 있다는 것이 보이게 오른쪽 끝을 흐리게 */
-.season-chips{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); padding-right:24px; }
 
-/* 기록모드에서 도감 탭: 수집모드 안내 */
-.dex-record-note{ margin:0 0 12px; padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid #2C3F6B; text-align:center; }
-.dex-record-note p{ margin:0 0 10px; font-size:13px; line-height:1.6; color:var(--ink-dim); }
 /* 가방 아이템 설명: ★이 무엇인지 */
 .tip-star-note{ margin:2px 0 6px; font-size:10.5px; line-height:1.45; color:var(--ink-dim); }
 .tip-actions button{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

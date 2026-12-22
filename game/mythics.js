@@ -23,8 +23,8 @@ const MYTHIC_EFFECT_TIERS = {
   autoOpenDiscount: [5, 8, 10, 12],    // 자동 개봉 시간 가격 -%
   chargeSpeed:      [2, 3, 4, 5],      // 충전 속도 +% (충전 시간 단축)
 };
-// 같은 신화는 1개분만 효과가 있습니다. 더 강하게 하려면 각성(수집모드, ★마다 그 신화 효과 +AWAKEN_EFFECT_PERCENT%)
-// 수집모드에서는 2개째부터 정산 때 저절로 신화 조각이 됩니다 (game/store.js settle)
+// 같은 신화는 1개분만 효과가 있습니다. 더 강하게 하려면 각성(★마다 그 신화 효과 +AWAKEN_EFFECT_PERCENT%)
+// 2개째부터 정산 때 저절로 신화 조각이 됩니다 (game/store.js settle)
 const MYTHIC_EFFECT_STACK = 1;
 const AWAKEN_EFFECT_PERCENT = 20;
 

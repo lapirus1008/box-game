@@ -25,7 +25,7 @@ const UI_SHEETS = [
   { id: 'U01', note: '아래 탭 (홈 · 가방 · 도감 · 강화)', cells: [
     ['ui/home', '홈 탭', 'a cozy small cottage house with a red roof'],
     ['ui/bag', '가방 탭', 'a brown leather adventurer backpack'],
-    ['ui/book', '도감 탭 · 수집모드', 'an ornate closed codex book with a gem on the cover'],
+    ['ui/book', '도감 탭', 'an ornate closed codex book with a gem on the cover'],
     ['ui/anvil', '강화 탭', 'a blacksmith anvil with a small hammer resting on it'],
   ] },
   { id: 'U02', note: '아래 탭 (랭킹 · 광장 · 방명록) · 설정', cells: [
@@ -47,7 +47,7 @@ const UI_SHEETS = [
     ['ui/clock', '타이머 · 남은 시간', 'a brass pocket stopwatch'],
   ] },
   { id: 'U05', note: '미션 · 잠금 · 합성', cells: [
-    ['ui/calendar', '미션 · 시즌', 'a paper page calendar with a red ring binding'],
+    ['ui/calendar', '미션 · 출석', 'a paper page calendar with a red ring binding'],
     ['ui/lock', '잠금', 'a closed golden padlock'],
     ['ui/unlock', '잠금 해제', 'an open golden padlock'],
     ['ui/hammer', '합성 · 분해 · 강화 할인', 'a crafting hammer with a wooden handle'],

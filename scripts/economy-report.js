@@ -35,52 +35,49 @@ function minutes(cost, perMin) {
 
 async function main() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DB_SSL === '0' ? false : { rejectUnauthorized: false } });
-  const claims = (await pool.query('SELECT * FROM box_claims ORDER BY user_id::text, mode')).rows;
-  const items = (await pool.query('SELECT user_id::text AS uid, mode, item_key, count FROM user_items WHERE count > 0')).rows;
+  const claims = (await pool.query("SELECT * FROM box_claims WHERE mode = 'collection' ORDER BY user_id::text")).rows;
+  const items = (await pool.query("SELECT user_id::text AS uid, item_key, count FROM user_items WHERE mode = 'collection' AND count > 0")).rows;
   const codexRows = (await pool.query("SELECT user_id::text AS uid, item_key FROM user_discoveries WHERE mode = 'collection'")).rows;
   const codexOf = new Map();
   for (const r of codexRows) { if (!codexOf.has(r.uid)) codexOf.set(r.uid, new Set()); codexOf.get(r.uid).add(r.item_key); }
   const transcends = new Map((await pool.query('SELECT id::text AS uid, transcend_count FROM users')).rows.map(r => [r.uid, Number(r.transcend_count) || 0]));
   const owned = new Map();
   for (const r of items) {
-    const k = `${r.uid}:${r.mode}`;
-    if (!owned.has(k)) owned.set(k, {});
-    owned.get(k)[r.item_key] = Number(r.count);
+    if (!owned.has(r.uid)) owned.set(r.uid, {});
+    owned.get(r.uid)[r.item_key] = Number(r.count);
   }
 
   const rows = [];
   for (const c of claims) {
     const uid = String(c.user_id);
     // game/store.js settle과 같은 순서로 능력치를 붙입니다 (오늘의 규칙 · 도감 세트·각성 · 강화·초월)
-    c.transcend_count = c.mode === 'collection' ? (transcends.get(uid) || 0) : 0;
+    c.transcend_count = transcends.get(uid) || 0;
     c.season_rule = getDailyRule(getDay());
     const codex = codexOf.get(uid) || new Set();
-    c.collection_bonus = c.mode === 'collection' ? getCollectionBonus(codex, c.mythic_awaken).effects : null;
-    if (c.collection_bonus) {
-      for (const [type, value] of Object.entries(transcendEffects(enhanceLevel(c), c.transcend_count))) {
-        c.collection_bonus[type] = (c.collection_bonus[type] || 0) + value;
-      }
+    c.collection_bonus = getCollectionBonus(codex, c.mythic_awaken).effects;
+    for (const [type, value] of Object.entries(transcendEffects(enhanceLevel(c), c.transcend_count))) {
+      c.collection_bonus[type] = (c.collection_bonus[type] || 0) + value;
     }
     let income;
-    try { income = computeIncome(owned.get(`${uid}:${c.mode}`) || {}, c); } catch (e) { continue; }
+    try { income = computeIncome(owned.get(uid) || {}, c); } catch (e) { continue; }
     const perMin = income.perMinuteIncome;
     const next = {};
     for (const u of UPGRADES) {
       const level = Number(c[u.column]) || 0;
       next[u.key] = level >= u.maxLevel ? null : getUpgradeCost(u, level);
     }
-    rows.push({ uid, mode: c.mode, perMin, gold: Number(c.total_treasure), next, research: Number(c.upgrade_research) || 0, enhance: Number(c.box_enhance) || 0, shards: Number(c.mythic_shards) || 0 });
+    rows.push({ uid, perMin, gold: Number(c.total_treasure), next, research: Number(c.upgrade_research) || 0, enhance: Number(c.box_enhance) || 0, shards: Number(c.mythic_shards) || 0 });
   }
   rows.sort((a, b) => b.perMin - a.perMin);
 
   console.log(`세이브 ${rows.length}개 (분당 수입 높은 순)\n`);
-  console.log('사용자 | 모드 | 분당 수입 | 보유 골드 | 상자 1개 | 다음 수입강화 | 다음 연구 | 연구Lv | 강화 | 조각');
+  console.log('사용자 | 분당 수입 | 보유 골드 | 상자 1개 | 다음 수입강화 | 다음 연구 | 연구Lv | 강화 | 조각');
   for (const r of rows.slice(0, 15)) {
     console.log([
-      `#${r.uid}`, r.mode === 'collection' ? '수집' : '기록', fmt(r.perMin), fmt(r.gold),
+      `#${r.uid}`, fmt(r.perMin), fmt(r.gold),
       minutes(getBoxPrice(r.perMin, 0), r.perMin),
       r.next.income == null ? 'MAX' : minutes(r.next.income, r.perMin),
-      r.mode !== 'collection' ? '-' : (r.next.research == null ? 'MAX' : minutes(r.next.research, r.perMin)),
+      r.next.research == null ? 'MAX' : minutes(r.next.research, r.perMin),
       r.research, `+${r.enhance}`, r.shards,
     ].join(' | '));
   }

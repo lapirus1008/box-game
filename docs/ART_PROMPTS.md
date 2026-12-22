@@ -68,7 +68,7 @@
 |---|---|---|
 | 왼쪽 위 | `ui/home` | 홈 탭 |
 | 오른쪽 위 | `ui/bag` | 가방 탭 |
-| 왼쪽 아래 | `ui/book` | 도감 탭 · 수집모드 |
+| 왼쪽 아래 | `ui/book` | 도감 탭 |
 | 오른쪽 아래 | `ui/anvil` | 강화 탭 |
 
 ```
@@ -118,7 +118,7 @@ A 2x2 grid of four separate objects. Style: simple game UI icon for a mobile fan
 
 | 칸 | 파일 | 쓰이는 곳 |
 |---|---|---|
-| 왼쪽 위 | `ui/calendar` | 미션 · 시즌 |
+| 왼쪽 위 | `ui/calendar` | 미션 · 출석 |
 | 오른쪽 위 | `ui/lock` | 잠금 |
 | 왼쪽 아래 | `ui/unlock` | 잠금 해제 |
 | 오른쪽 아래 | `ui/hammer` | 합성 · 분해 · 강화 할인 |

@@ -2,7 +2,7 @@
 // 광장 스킬 (game/lobbyskills.js)
 //   GET  /api/skills             내 스킬 포인트 · 스킬 레벨
 //   POST /api/skills/learn {key} 스킬 1레벨 올리기 (포인트 1)
-//   POST /api/skills/buy-point   신화 조각(수집모드)으로 스킬 포인트 1 사기 (100 · 200 · 300 … 조각, 초월 횟수까지 · 최대 10)
+//   POST /api/skills/buy-point   신화 조각으로 스킬 포인트 1 사기 (100 · 200 · 300 … 조각, 초월 횟수까지 · 최대 10)
 //   POST /api/skills/reset       배운 스킬 모두 되돌리기 (무료, 포인트 돌려받음)
 // 바꾸면 광장에 있는 내 연결에도 바로 반영합니다 (lib/lobby.js refreshPlayer)
 
@@ -68,7 +68,7 @@ router.post('/buy-point', handle('스킬 포인트를 사지 못했습니다.', 
       `UPDATE box_claims SET mythic_shards = mythic_shards - $2
        WHERE user_id::text = $1::text AND mode = 'collection' AND mythic_shards >= $2 RETURNING mythic_shards`,
       [req.user.userId, cost]);
-    if (!upd.rows[0]) throw new HttpError(400, `신화 조각이 부족합니다. (필요 ${cost} · 수집모드 조각)`);
+    if (!upd.rows[0]) throw new HttpError(400, `신화 조각이 부족합니다. (필요 ${cost})`);
     await client.query('UPDATE users SET lobby_sp_bought = $2 WHERE id = $1', [req.user.userId, bought + 1]);
     return { u: { ...u, lobby_sp_bought: bought + 1 }, shards: Number(upd.rows[0].mythic_shards), cost };
   });

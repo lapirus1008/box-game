@@ -13,6 +13,7 @@ Claude Code가 이 저장소에서 작업을 시작할 때 읽는 안내입니�
 
 ## 프로젝트 한눈에
 - 방치형 수집 게임. 프론트 `public/`(Vercel), 백엔드 Express `server.js`·`routes/`·`lib/`·`game/`(Render), DB PostgreSQL(Neon)
+- 모드는 하나뿐입니다. DB의 `mode` 칸은 늘 `collection`을 씁니다(기록모드·시즌은 2026-12-22에 없앰, 옛 데이터만 남아 있음).
 - 게임 로직은 모두 서버가 계산합니다(정산 `game/store.js` settle). 화면은 서버 응답을 보여주기만 합니다.
 - DB 구조 변경은 `migrations/NNN_*.sql`(서버 시작 시 자동 적용, 여러 번 실행해도 안전하게 IF NOT EXISTS)
 - 실시간 광장은 WebSocket `lib/lobby.js` (서버 메모리, 방 1~9)

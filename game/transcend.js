@@ -1,5 +1,5 @@
 // game/transcend.js
-// 수집모드 전용: 상자 강화(+0 ~ +20)와 초월
+// : 상자 강화(+0 ~ +20)와 초월
 //
 // [상자 강화] 신화 조각을 내고 확률로 상자를 +1 강화합니다.
 //   - 단계가 높을수록 성공 확률은 낮아지고 비용은 올라갑니다.
@@ -40,7 +40,7 @@ function rollEnhance(level, random = Math.random) {
   return { success, dropped, level: dropped ? level - 1 : level };
 }
 
-// 강화·초월이 주는 능력치 (수집모드 정산 때 세트·각성 보너스에 더해집니다)
+// 강화·초월이 주는 능력치 (정산 때 세트·각성 보너스에 더해집니다)
 function transcendEffects(enhance, transcendCount) {
   return {
     incomePercent: enhance * ENHANCE_INCOME_PERCENT + transcendCount * TRANSCEND_INCOME_PERCENT,

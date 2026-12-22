@@ -89,7 +89,7 @@ router.post('/', handle('글을 남기지 못했습니다.', async (req) => {
   );
   const row = inserted.rows[0];
   moderation.recordMessage(userId, 'guestbook', message).catch(err => console.error('[MODERATION]', err.message));
-  // 수집모드 일일 미션 '방명록에 한마디' 진행 (그날 미션이 아니어도 기록만 해 둠)
+  // 일일 미션 '방명록에 한마디' 진행 (그날 미션이 아니어도 기록만 해 둠)
   // 같은 세이브를 정산하는 다른 요청과 겹쳐도 진행이 덮어써지지 않게 잠근 뒤 읽고 씁니다.
   await withUserTransaction(userId, async (client) => {
     const claimRow = await client.query(

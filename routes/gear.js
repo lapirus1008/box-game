@@ -3,7 +3,7 @@
 //   GET  /api/gear                  사냥 레벨 · 오늘 받은 보상 · 장비 목록 · 강화 재료(가방의 일반~전설)
 //   POST /api/gear/equip {id}       착용 (같은 부위는 벗음)
 //   POST /api/gear/unequip {id}     벗기
-//   POST /api/gear/dismantle {id}   분해 → 신화 조각(수집모드) + 강화석
+//   POST /api/gear/dismantle {id}   분해 → 신화 조각 + 강화석
 //   POST /api/gear/enhance {id}     강화 시도: 강화석 + 가방 재료 점수(일반 1 · 희귀 3 · 영웅 9 · 전설 27)를 쓰고 성공률대로 +1
 //                                   실패하면 장인의 기운이 차고, 100%면 다음은 확정 (표 · 식은 game/hunt.js ENHANCE_TABLE)
 // 가방 재료는 잠근 아이템 · 효과가 있는 아이템(별의 파편 · 시간의 모래)은 쓰지 않습니다.

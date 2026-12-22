@@ -1,8 +1,8 @@
 // game/skills.js
 // 신화 스킬: 신화의 효과 종류(9가지)마다 직접 눌러 쓰는 능력이 하나씩 있습니다.
-// - 그 종류의 신화를 가지고 있으면 열립니다. (기록모드: 이번 판 보유 · 수집모드: 신화 도감)
+// - 그 종류의 신화를 가지고 있으면 열립니다. (신화 도감 기준)
 // - 가진 신화 중 가장 높은 단계(Ⅰ~Ⅳ)가 스킬 위력을 정합니다.
-// - 수집모드에서는 그 종류 신화의 가장 높은 각성 ★마다 대기시간 -10%, 도감 80종 달성 시 추가 -20%.
+// - 그 종류 신화의 가장 높은 각성 ★마다 대기시간 -10%, 도감 80종 달성 시 추가 -20%.
 
 const { MYTHICS } = require('./mythics');
 
@@ -27,7 +27,7 @@ const SKILLS = [
 const SKILL_BY_TYPE = Object.fromEntries(SKILLS.map(s => [s.type, s]));
 
 // 스킬마다 열려 있는지, 위력(단계), 대기시간, 다시 쓸 수 있는 시각
-// have(key): 이 신화를 가지고 있는지 / awaken: 각성 기록(수집모드) / cooldownBonus: 마일스톤 대기시간 감소(0~1)
+// have(key): 이 신화를 가지고 있는지 / awaken: 각성 기록 / cooldownBonus: 마일스톤 대기시간 감소(0~1)
 function getSkillStates({ have, awaken = {}, cooldowns = {}, cooldownBonus = 0, now }) {
   return SKILLS.map(skill => {
     const mine = MYTHICS.filter(m => m.effect.type === skill.type && have(m.key));
