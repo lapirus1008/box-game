@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const { Pool } = require('pg');
 
 const DB_URL = process.env.TEST_DATABASE_URL;
-const PORT = 3990 + Math.floor(Math.random() * 9);
+const PORT = 12000 + Math.floor(Math.random() * 15000); // 넓게 골라 여러 시험을 동시에 돌려도 겹치지 않게
 const BASE = `http://127.0.0.1:${PORT}`;
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -1040,7 +1040,8 @@ test('던전: 둘이 함께 깨면 보상 +20%, 대장 장비는 각자 하나�
   const wave = await a.waitFor(x => x.t === 'hwave' && x.wave === 5);
   assert.equal(wave.monsters[0].kind, 'boss');
   const half = (c, k) => wave.monsters.filter((_, i) => i % 2 === k).reduce((p, m) => p.then(() => c.kill(m)), Promise.resolve());
-  await Promise.all([half(a, 0), half(b, 1)]); // 대장은 a만 잡지만 장비는 b도 받음
+  await half(b, 1); // 한 번이라도 싸운 사람만 받으므로 b가 먼저 싸움
+  await half(a, 0); // 대장은 a만 잡지만 장비는 b도 받음
   const [ra, rb] = [await a.waitFor(x => x.t === 'hreward' && x.wave === 5), await b.waitFor(x => x.t === 'hreward' && x.wave === 5)];
   const H = require('../../game/hunt');
   for (const r of [ra, rb]) {
