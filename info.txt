@@ -86,6 +86,7 @@ box-game/                    ← GitHub 저장소 루트
 ├── test/fixtures/base_schema.sql  시험용 기본 표 (마이그레이션 이전 표를 다시 만든 것)
 ├── docs/ART_PROMPTS.md        AI 그림 요청서 (자동 생성)
 ├── docs/HUNT_DESIGN.md        사냥터 설계 · 밸런스 표 · 그래프 · 주간 랭킹
+├── docs/ENDGAME_DESIGN.md     레벨 50 이후의 성장 설계안 (사용자 확인 전, 예시 그림은 docs/endgame/)
 ├── docs/QUESTS.md             퀘스트 · 이야기 · 보상 전체 (자동 생성, 읽는 용도)
 ├── .github/workflows/backup.yml  주간 DB 백업 (암호화, Actions Artifacts 90일)
 ├── .github/workflows/check.yml  PR마다 자동 검사 (문법·이모지·버전·마이그레이션)
