@@ -36,11 +36,11 @@ const cum = Ls.map(L => { const v = acc; acc += H.xpToNext(L) / H.killXp(L, 'nor
 const chart2 = panel('레벨까지 걸리는 시간 (혼자, 누적)', [
   { name: '누적 시간', color: '#9b7bff', data: cum },
 ], 60, '시간');
-const rw = Ls.map(L => [L, H.waveReward(L, 1).boxes]);
-const chart3 = panel('웨이브 1번 깰 때 보상 상자 (사람마다, 보스 웨이브는 3배)', [
-  { name: '상자', color: '#e3b23c', data: rw },
-  { name: '신화 조각', color: '#ff8fd6', data: Ls.map(L => [L, H.waveReward(L, 1).shards]) },
-], 25, '개');
+const chart3 = panel('1층 웨이브 1번 깰 때 보상 (사람마다, 대장 웨이브는 상자 3배)', [
+  { name: '상자 (4명이 함께)', color: '#2ec4aa', data: Ls.map(L => [L, H.waveReward(L, 1, 0, 4).boxes]) },
+  { name: '상자 (혼자)', color: '#e3b23c', data: Ls.map(L => [L, H.waveReward(L, 1).boxes]) },
+  { name: '신화 조각 (대장 웨이브에서만, 혼자)', color: '#ff8fd6', data: Ls.map(L => [L, H.waveReward(L, 5).shards]) },
+], 50, '개');
 const out = path.join(__dirname, '..', 'docs');
 fs.writeFileSync(path.join(out, 'hunt_balance_ttk.svg'), chart1);
 fs.writeFileSync(path.join(out, 'hunt_balance_level.svg'), chart2);

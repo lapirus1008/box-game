@@ -247,13 +247,50 @@ test('사냥 보상: 높은 방 · 보스 웨이브일수록 크고, 부적이 �
   assert.deepEqual(H.waveMonsters(5, 2), ['boss', 'fast', 'fast']);
 });
 
-test('던전 깊이: 5웨이브마다 1층, 층마다 단단해지고 보상은 3배까지만', () => {
+test('던전 깊이: 5웨이브마다 1층, 층마다 단단해지고 보상은 4배까지만', () => {
   assert.deepEqual([1, 5, 6, 10, 11].map(H.floorOf), [1, 1, 2, 2, 3]);
   assert.ok(H.monsterHp(10, 'normal', 1, 6) > H.monsterHp(10, 'normal', 1, 5));
   assert.ok(H.waveReward(10, 6).boxes > H.waveReward(10, 1).boxes);
-  assert.equal(H.depthRewardX(500), 3);
+  assert.equal(H.depthRewardX(500), 4);
+  assert.ok(H.depthRewardX(100) < 4 && H.depthRewardX(101) === 4, '21층부터 4배');
   assert.deepEqual(H.waveReward(10, 0), { boxes: 0, shards: 0 }, '웨이브를 안 깨면 없음');
   assert.equal(H.waveStones(10, 0), 0);
+});
+
+test('던전 시작 층: 최고 기록의 절반까지, 다른 수준의 기록은 한 수준 낮을 때마다 1층씩 깎아서 셈', () => {
+  assert.equal(H.startFloorMax({}, 10), 1, '기록이 없으면 1층');
+  assert.equal(H.startFloorMax(undefined, 10), 1);
+  assert.equal(H.startFloorMax({ 10: 9 }, 10), 1);
+  assert.equal(H.startFloorMax({ 10: 10 }, 10), 2, '10웨이브면 2층(6웨이브)부터');
+  assert.equal(H.startFloorMax({ 50: 119 }, 50), 12);
+  for (const best of [10, 25, 60, 119]) { // 시작 웨이브는 늘 기록의 절반 언저리 이하
+    const from = H.floorFirstWave(H.startFloorMax({ 20: best }, 20));
+    assert.ok(from <= best / 2 + 1, `기록 ${best} → ${from}웨이브`);
+  }
+  assert.equal(H.startFloorMax({ 50: 119 }, 30), 12, '더 높은 방의 기록은 그대로');
+  assert.equal(H.startFloorMax({ 45: 89 }, 48), 8, '낮은 방의 기록은 3수준 = 15웨이브 깎음');
+  assert.equal(H.startFloorMax({ 3: 40 }, 20), 1, '너무 낮은 방의 기록은 소용없음');
+  assert.deepEqual([1, 2, 12].map(H.floorFirstWave), [1, 6, 56]);
+});
+
+test('함께 하면 이득: 한 사람마다 상자 · 강화석 · 조각 +20%, 4명까지', () => {
+  assert.deepEqual([0, 1, 2, 4, 9].map(n => Math.round(H.partyRewardX(n) * 100)), [100, 100, 120, 160, 160]);
+  assert.ok(H.waveReward(20, 5, 0, 4).boxes > H.waveReward(20, 5).boxes);
+  assert.ok(H.waveReward(20, 5, 0, 4).shards > H.waveReward(20, 5).shards);
+  assert.ok(H.waveStones(20, 5, 0, 2) > H.waveStones(20, 5));
+  const one = H.fieldKillReward(20, 'normal'), two = H.fieldKillReward(20, 'normal', 0, 2);
+  for (const k of ['boxes', 'shards', 'stones']) assert.ok(Math.abs(two[k] / one[k] - 1.2) < 1e-9, k);
+});
+
+test('신화 조각: 던전은 대장 웨이브에서만, 예전의 약 1/10 (한 달 플레이에서 각성이 보름이면 끝나던 문제)', () => {
+  for (const M of [1, 10, 20, 35, 50]) {
+    const five = [1, 2, 3, 4, 5].map(w => H.waveReward(M, w).shards);
+    assert.deepEqual(five.slice(0, 4), [0, 0, 0, 0]);
+    const old = Math.max(1, M / 4) * 7; // 예전 5웨이브 합계
+    assert.ok(five[4] >= 1 && five[4] <= Math.max(1, old * 0.12), `Lv ${M}: ${old} → ${five[4]}`);
+  }
+  assert.equal(H.dismantleShards(1, 'common'), 1, '장비 분해는 적어도 1개');
+  assert.equal(H.dismantleShards(50, 'mythic'), 6);
 });
 
 test('자유 사냥터: 구역 수준은 M · M+2 · M+4(최대 50), 같은 체력을 잡으면 던전 웨이브의 40%', () => {
