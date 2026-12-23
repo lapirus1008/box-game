@@ -24,8 +24,8 @@ const SUB = [
   { key: 'wave',   text: '던전 웨이브 깨기',   stat: 'wave',   go: 'hunt', goals: [15, 100, 500, 2000] },
   { key: 'enh',    text: '장비 강화 시도하기', stat: 'enh',    go: 'gear', goals: [10, 50, 200, 800] },
   { key: 'dis',    text: '장비 분해하기',      stat: 'dis',    go: 'gear', goals: [5, 30, 150] },
-  { key: 'golden', text: '광장 황금 상자 열기', stat: 'golden', goals: [3, 20, 100, 400] },
-  { key: 'raid',   text: '광장 레이드 성공하기', stat: 'raid',  goals: [1, 10, 50, 200] },
+  { key: 'golden', text: '광장 황금 상자 열기', stat: 'golden', goals: [3, 15, 40, 100] }, // 2026-12-23: 400번은 광장에서 30시간을 기다려야 해서 낮춤 (한 달 플레이에서 30~41번)
+  { key: 'raid',   text: '광장 레이드 성공하기', stat: 'raid',  goals: [1, 5, 15, 40] },    // 예전 200번 (한 달 플레이에서 12~17번)
 ];
 const SUB_REWARD = [{ stones: 30, boxes: 5 }, { stones: 100, boxes: 15 }, { stones: 300, shards: 40 }, { stones: 900, shards: 100 }, { stones: 2000, shards: 250 }];
 

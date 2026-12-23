@@ -3611,7 +3611,7 @@ function handleLobbyMessage(msg){
     lobbyLogEl.innerHTML = '';
     msg.chats.forEach(c => appendLobbyChat(c, false));
     if (!msg.chats.length) huntLog('아직 대화가 없습니다. 먼저 인사해 보십시오.');
-    // 화면을 껐다 켜거나 연결이 잠깐 끊겼으면 있던 자유 사냥터로 돌아감
+    // 화면을 껐다 켜거나 연결이 잠깐 끊겼으면 있던 사냥방으로 돌아감 (던전은 그 층 처음부터 이어짐)
     if (huntReturn && Date.now() - huntReturn.at < 3 * 60 * 1000) lobbySend({ t: 'hjoin', id: huntReturn.id, back: true });
     else if (huntOpenSoon) openHuntRooms(huntOpenSoon.mode, huntOpenSoon.level); // 퀘스트 "가기"로 나왔으면 던전 만들기로
     huntReturn = null;
@@ -4294,7 +4294,7 @@ document.getElementById('enhancePanel').addEventListener('click', async (event) 
     const e = lastStatus.collection.enhance;
     const confirmed = await askConfirm({
       title: `🌌 ${e.transcend.count + 1}번째 초월`,
-      text: `골드·아이템·업그레이드·연구·자동화·상자 강화·신화 조각이 사라지고 처음부터 다시 시작합니다.\n신화 도감·각성·업적은 그대로 남습니다.\n\n초월하면 영구 전체 수입 +${e.transcend.perTranscend}%가 더해지고, 이름 옆에 ✦${e.transcend.count + 1}이 표시됩니다.`,
+      text: `골드·아이템·업그레이드·연구·자동화·상자 강화·신화 조각이 사라지고 처음부터 다시 시작합니다.\n가방의 아이템은 장비 강화 재료이므로, 먼저 장비 강화에 쓰는 것이 좋습니다.\n신화 도감·각성·업적과 사냥 레벨·장비·강화석은 그대로 남습니다.\n\n초월하면 영구 전체 수입 +${e.transcend.perTranscend}%가 더해지고, 이름 옆에 ✦${e.transcend.count + 1}이 표시됩니다.`,
       ok: '초월하기', danger: true,
     });
     if (!confirmed) return;
@@ -4871,24 +4871,8 @@ if (window.ResizeObserver) {
   ro.observe(document.getElementById('lobbyChat'));
 }
 
-document.getElementById('lobbyHelpBtn').addEventListener('click', () => {
-  askConfirm({
-    title: '🎪 광장 도움말',
-    text: '· 아래 조이스틱(또는 화면 아무 곳)을 누른 채 끌면 그 방향으로 걷습니다. 손을 떼면 멈춥니다. (PC는 방향키·WASD)\n'
-      + '· 🎁 황금 상자: 가끔 나타나 돌아다닙니다. 가까이 가서 오른쪽 아래 공격 버튼으로 두드리면 보상을 받습니다.\n'
-      + '· 🐉 거대 황금 상자: 레이드입니다. 방 사람들과 90초 안에 함께 두드려 여십시오.\n'
-      + '· 레이드 때는 미믹(작은 상자)이 거대 상자를 지킵니다. 미믹이 남아 있으면 거대 상자 피해가 절반이니 먼저 잡으십시오.\n'
-      + '· 위쪽 "스킬"에서 강타 · 회오리(범위) · 얼음 결박(멈춤) · 질주를 배우고, 레이드나 사냥방에서 오른쪽 아래 버튼으로 씁니다. 강타는 황금 상자에도 쓸 수 있습니다(3번 두드린 만큼). 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.\n'
-      + '· 촌장 · 대장장이 · 의뢰인을 누르면 메인 · 서브 · 반복 퀘스트를 봅니다. 머리 위 ! 는 할 일, ? 는 받을 보상입니다.\n'
-      + '· 메인 퀘스트는 이야기로 이어집니다. 장을 하나 끝낼 때마다 시간의 조각을 얻고, 모두 끝내면 큰 보상을 받습니다.\n'
-      + '· 🏆 주간 사냥 랭킹: 던전과 사냥터에서 몬스터를 잡으면 점수가 오릅니다. 월요일 오전 9시에 순위가 정해지고 랭킹에서 보상을 받습니다.\n'
-      + '· ⚔ 사냥방: "사냥하기"에서 만들거나 들어갑니다. 걸어 다니며 몬스터에게 다가가 공격 버튼을 누르십시오.\n'
-      + '· 다른 사람이나 채팅을 누르면 🚩 신고 · 🚫 차단할 수 있습니다.\n'
-      + '· 초월할수록 이동 속도·사거리·피해가 오르고 캐릭터 효과가 화려해집니다.\n'
-      + '· 💬 채팅은 위쪽에 있고, ▾ 로 접고 ▴ 로 펼칩니다.',
-    ok: '확인', cancel: null,
-  });
-});
+document.getElementById('lobbyHelpBtn').addEventListener('click', () => document.getElementById('lobbyHelpOverlay').classList.add('show'));
+document.getElementById('lobbyHelpCloseBtn').addEventListener('click', () => document.getElementById('lobbyHelpOverlay').classList.remove('show'));
 
 // -------------------------------
 // 이메일 인증 · 변경 (서버 routes/auth.js /email/*)
@@ -6147,12 +6131,14 @@ function handleHuntMessage(msg){
     const best = (msg.obtained || []).filter(o => o.rarity === 'mythic' || o.rarity === 'legendary');
     best.forEach(o => huntLog(`${RARITY_LABEL[o.rarity]} ${o.name} 획득`, 'reward'));
     (msg.gear || []).forEach(g => huntLog(g.auto
-      ? `장비 칸이 가득 차 ${RARITY_LABEL[g.rarity]} 장비를 분해했습니다 (강화석 ${g.stones || 0} · 조각 ${g.shards})`
-      : `${RARITY_LABEL[g.rarity]} ${g.name} Lv ${g.level} 획득`, 'reward'));
-    if ((msg.gear || []).some(g => !g.auto)) {
-      // 어디서 끼는지 바로 보이게: 위쪽 "장비" 버튼에 빨간 점 · 배너를 누르면 장비 창
+      ? `장비 칸이 가득 차 ${RARITY_LABEL[g.rarity]} ${g.name} Lv ${g.level}을(를) 분해했습니다 (강화석 ${g.stones || 0} · 조각 ${g.shards})`
+      : `${RARITY_LABEL[g.rarity]} ${g.name} Lv ${g.level} 획득${g.dropped ? ` (칸이 가득 차 ${RARITY_LABEL[g.dropped.rarity]} ${g.dropped.name} Lv ${g.dropped.level} 분해)` : ''}`, 'reward'));
+    // 쓸모 있는 장비일 때만 알림: 위쪽 "장비" 버튼에 빨간 점 · 배너를 누르면 장비 창
+    // (2026-12-23: 예전에는 약한 장비가 떨어질 때마다 떠서, 한 시간에 수십 번 "새 장비 획득"이 나왔음)
+    const useful = (msg.gear || []).find(g => g.better) || (msg.gear || []).find(g => g.grow && (g.rarity === 'legendary' || g.rarity === 'mythic'));
+    if (useful) {
       document.getElementById('lobbyGearBtn').classList.add('has-new');
-      huntBanner('새 장비 획득! 눌러서 착용 (위쪽 "장비")', 3200, openGear);
+      huntBanner(useful.better ? '더 좋은 장비 획득! 눌러서 착용 (위쪽 "장비")' : `${RARITY_LABEL[useful.rarity]} ${useful.name} 획득! 강화하면 지금 장비보다 셉니다`, 3200, openGear);
     }
     if (msg.capped) huntLog('오늘 받을 수 있는 사냥 상자 · 조각을 모두 받았습니다. 경험치와 장비는 계속 얻습니다.');
   } else if (msg.t === 'hlevel') {
@@ -6705,14 +6691,21 @@ function renderGear(data){
   const list = document.getElementById('gearList');
   if (!data.gear.length) { list.innerHTML = '<p class="guestbook-empty">아직 장비가 없습니다.<br>사냥터에서 몬스터를 잡으면 떨어집니다.</p>'; return; }
   const shown = data.gear.filter(g => !gearView.slot || g.slot === gearView.slot);
-  const head = gearView.slot
+  const weak = data.weak || { count: 0 };
+  const head = (gearView.slot
     ? `<p class="gear-filter">${data.slots[gearView.slot].name}만 보는 중 · <button type="button" class="link-btn" data-slot="">전체 보기</button></p>`
-    : '<p class="gear-filter">줄을 누르면 강화·분해를 할 수 있습니다</p>';
+    : `<p class="gear-filter">장비 ${data.gear.length} / ${data.bagMax}칸 · 줄을 누르면 강화·분해를 할 수 있습니다</p>`)
+    + (weak.count > 1 ? `<button type="button" class="gear-weak-btn" data-gear="dismantle-weak" data-count="${weak.count}" data-stones="${weak.stones}" data-shards="${weak.shards}"><b>약한 장비 ${weak.count}개 한꺼번에 분해</b><small>강화석 ${formatGold(weak.stones)} · 신화 조각 ${formatGold(weak.shards)}</small></button>` : '');
   list.innerHTML = head + (shown.length ? '' : `<p class="guestbook-empty">${data.slots[gearView.slot].name} 장비가 없습니다.</p>`) + shown.map(g => {
     const unit = gearUnit(g.slot);
     const now = eq[g.slot] && !g.equipped ? eq[g.slot].stat : gearBase(g.slot);
     const diff = g.stat - now;
+    // 지금은 약해도 같은 단계까지 강화하면 더 센 장비 (강화 수치만 보고 분해하지 않게)
+    const on = eq[g.slot];
+    const grow = !g.equipped && diff <= 0 && on && g.base > on.base;
+    const same = grow ? Math.min(g.slot === 'boots' ? 40 : Infinity, g.base * on.stat / on.base) : 0;
     const cmp = g.equipped ? '<span class="gear-tag on">착용 중</span>'
+      : grow ? '<span class="gear-cmp grow">강화하면 더 강함</span>'
       : diff > 0 ? `<span class="gear-cmp up">+${gearNum(diff)}${unit}</span>` : diff < 0 ? `<span class="gear-cmp down">${gearNum(diff)}${unit}</span>` : '<span class="gear-cmp">같음</span>';
     const open = gearView.open === g.id;
     const cost = g.enhanceCost; // { rate, stones, mats }
@@ -6720,6 +6713,7 @@ function renderGear(data){
     const okMats = cost && (m.points || 0) >= cost.mats;
     const gauge = g.gauge || 0;
     const detail = !open ? '' : `<div class="gear-detail">
+      ${grow ? `<p class="gear-grow">지금 낀 장비처럼 +${on.enhance}까지 강화하면 ${g.statName} ${gearNum(same)}${unit}(지금 ${on.stat}${unit})이 됩니다.</p>` : ''}
       ${cost ? `<div class="gear-enh">
         <div class="gear-enh-head"><b>+${g.enhance} → +${g.enhance + 1}</b><span>${g.statName} ${g.stat}${unit} → <em>${g.nextStat}${unit}</em></span></div>
         <div class="gear-enh-rate"><span>성공률</span><b class="${gauge >= 100 ? 'sure' : ''}">${gauge >= 100 ? '100% (확정)' : `${cost.rate}%`}</b></div>
@@ -6800,6 +6794,11 @@ gearOverlay.addEventListener('click', async (e) => {
     const ok = await askConfirm({ title: '장비 분해', text: `이 장비를 분해해서 강화석 ${btn.dataset.stones}개와 신화 조각 ${btn.dataset.shards}개를 받습니다.`, ok: '분해' });
     if (!ok) return;
   }
+  if (action === 'dismantle-weak') {
+    const ok = await askConfirm({ title: '약한 장비 분해',
+      text: `지금 낀 장비보다 등급·레벨이 낮은 장비 ${btn.dataset.count}개를 분해해서 강화석 ${formatGold(Number(btn.dataset.stones))}개와 신화 조각 ${formatGold(Number(btn.dataset.shards))}개를 받습니다.\n착용 중인 장비와 한 번이라도 강화한 장비는 남습니다.`, ok: '모두 분해' });
+    if (!ok) return;
+  }
   btn.disabled = true;
   try {
     if (action === 'best') { // 부위마다 지금보다 좋은 것 중 가장 좋은 장비를 낌
@@ -6818,7 +6817,7 @@ gearOverlay.addEventListener('click', async (e) => {
     if (res.ok && action === 'enhance') { gearEnhanceFx(Number(btn.dataset.id), data); return; }
     showToast(data.message, !res.ok);
     if (res.ok) {
-      if (action === 'dismantle' || action === 'equip') gearView.open = 0;
+      if (action !== 'unequip') gearView.open = 0;
       renderGear(data);
     } else btn.disabled = false;
   } catch (err) { showToast('서버에 연결할 수 없습니다.', true); btn.disabled = false; }

@@ -172,6 +172,22 @@ function dismantleStones(level, rarity, enhance = 0) {
   for (let n = 1; n <= enhance; n++) spent += enhanceCost(n, level).stones;
   return Math.round((2 + level / 5) * (GEAR_RARITIES.indexOf(rarity) + 1)) + Math.floor(spent / 2);
 }
+// ── 장비 칸 정리 (2026-12-23) ──
+// 강화를 뺀 기본 능력치끼리 견줌: 지금은 약해 보여도 강화하면 더 세질 장비(전설 · 신화 · 높은 레벨)를 버리지 않게
+const gearBase = (g) => gearStat(g.slot, g.level, g.rarity);
+// 필요 없는 장비: 안 끼고 강화도 안 했는데, 같은 부위에서 지금 낀 것보다 기본 능력치가 같거나 낮은 것
+function spareGear(bag) {
+  const on = Object.fromEntries(bag.filter(g => g.equipped).map(g => [g.slot, gearBase(g)]));
+  return bag.filter(g => !g.equipped && !g.enhance && on[g.slot] !== undefined && gearBase(g) <= on[g.slot]);
+}
+// 장비 칸이 가득일 때 대신 분해할 장비: 필요 없는 것 중 가장 약한 것(낀 장비에 견준 비율). 새로 얻은 것이 가장 약하면 새 장비.
+// 강화한 장비는 고르지 않음. 단, 강화한 것만 남아 있는데 새 장비가 지금 낀 것보다 좋으면 예전에 강화해 쓰던 것 중 가장 약한 것(강화석 절반은 돌아옴)
+function weakestGear(bag, fresh) {
+  const on = Object.fromEntries(bag.filter(g => g.equipped).map(g => [g.slot, gearBase(g)]));
+  const worth = (g) => (on[g.slot] ? gearBase(g) / on[g.slot] : 10 + gearBase(g) / 1000); // 그 부위에 낀 것이 없으면 소중함
+  const loose = bag.filter(g => !g.equipped), plain = loose.filter(g => !g.enhance);
+  return [...(plain.length || worth(fresh) <= 1 ? plain : loose), fresh].reduce((a, b) => (worth(b) <= worth(a) ? b : a));
+}
 // 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 부적 +%
 function waveStones(M, wave, charmPct = 0) {
   if (wave < 1) return 0;
@@ -192,8 +208,12 @@ const FIELD_KINDS = ['normal', 'normal', 'normal', 'fast', 'tank']; // 구역마
 const FIELD_RESPAWN_MS = 8000;
 const FIELD_ANGER_MS = 10000;   // 먼저 때린 몬스터만 이 시간 동안 다가오고 반격함 (가만히 있으면 안전)
 const fieldZones = (M) => FIELD_ZONES.map(z => ({ name: z.name, x: z.x, y: z.y, radius: FIELD_ZONE_RADIUS_PX, level: Math.min(LEVEL_MAX, M + z.addLevel) }));
-// 한 마리 보상(소수, 모아서 정산). 던전 보통 웨이브(체력 합 2.7)를 체력만큼 나눈 값의 60% → 던전이 더 벌지만 편하게 모임
-const FIELD_REWARD_X = 0.6;
+// 한 마리 보상(소수, 모아서 정산). 던전 보통 웨이브(체력 합 2.7)를 체력만큼 나눈 값의 40% → 던전이 더 벌지만 편하게 모임
+// 2026-12-23: 60%였는데, 웨이브 사이 쉬는 시간이 없어서 실제로는 던전보다 상자 13~29% · 경험치 31~46%를 더 줬음(Lv 10~20, 봇으로 잼).
+// 지금 값이면 1분에 버는 양이 던전의 약 60~80%
+const FIELD_REWARD_X = 0.4;
+const FIELD_XP_X = 0.65;
+const fieldKillXp = (M, kind) => Math.max(1, Math.round(killXp(M, kind) * FIELD_XP_X));
 function fieldKillReward(M, kind, charmPct = 0) {
   const k = MONSTER_KINDS[kind].hpX / 2.7 * FIELD_REWARD_X * (1 + charmPct / 100);
   return { boxes: (1 + M * 0.4) * k, shards: Math.max(1, M / 4) * k, stones: (2 + M * 0.2) * k };
@@ -217,6 +237,7 @@ module.exports = {
   tapDamage, refDamage, MONSTER_KINDS, monsterHp, partyHpX, WAVE_TIME_MS, BOSS_WAVE_TIME_MS, waveMonsters,
   rewardX, killXp, waveReward, DAILY_CAP, gearDropChance, enhanceCost, dismantleShards, ROOM_LIMITS,
   ENHANCE_TABLE, enhanceMult, rollEnhance, dismantleStones, waveStones, MAT_VALUE,
-  floorOf, depthHpX, depthRewardX, fieldZones, fieldKillReward, FIELD_CAMP, FIELD_KINDS, FIELD_RESPAWN_MS, FIELD_ANGER_MS, FIELD_ZONE_RADIUS_PX,
+  gearBase, spareGear, weakestGear,
+  floorOf, depthHpX, depthRewardX, fieldZones, fieldKillReward, fieldKillXp, FIELD_CAMP, FIELD_KINDS, FIELD_RESPAWN_MS, FIELD_ANGER_MS, FIELD_ZONE_RADIUS_PX,
   MONSTER_SLAM, SLAM_TRIGGER_PX, SLAM_COOLDOWN_MS,
 };

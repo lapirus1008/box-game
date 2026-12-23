@@ -638,6 +638,30 @@ test('사냥 장비: 착용 · 강화석+가방 재료로 강화(성공률 · �
   assert.equal((await api('POST', '/gear/equip', v.token, { id: b })).status, 404);
 });
 
+test('장비 칸: 40칸이 차면 새 장비 대신 가장 약한 장비를 분해하고, 약한 장비는 한꺼번에 분해', async () => {
+  const u = await newUser();
+  const add = async (rarity, enhance = 0, equipped = false) => (await pool.query(
+    `INSERT INTO hunt_gear (user_id, slot, rarity, level, enhance, equipped) VALUES ($1, 'weapon', $2, 1, $3, $4) RETURNING id`, [u.id, rarity, enhance, equipped])).rows[0].id;
+  const keep = [await add('common', 0, true), await add('common', 2), await add('mythic')]; // 낀 것 · 강화한 것 · 기본 능력치가 더 센 것
+  for (let i = 0; i < 37; i++) await add('common');
+  // 퀘스트 보상으로 희귀 무기를 받음 → 예전에는 칸이 차 있으면 받은 무기가 바로 분해됐음
+  await api('POST', '/quests/visit', u.token, { key: 'talk' });
+  await api('POST', '/quests/claim', u.token, { type: 'main', key: '0' });
+  await pool.query(`UPDATE users SET quests = jsonb_set(quests, '{s,kill}', '3') WHERE id = $1`, [u.id]);
+  const { gear } = (await api('POST', '/quests/claim', u.token, { type: 'main', key: '1' })).data;
+  assert.ok(gear.id && !gear.auto && gear.better, JSON.stringify(gear));
+  assert.equal(gear.dropped.rarity, 'common');
+  let s = (await api('GET', '/gear', u.token)).data;
+  assert.deepEqual([s.gear.length, s.bagMax, s.weak.count], [40, 40, 36]);
+  const stones = s.stones;
+  const r = await api('POST', '/gear/dismantle-weak', u.token);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual([r.data.count, r.data.stones - stones, r.data.weak.count], [36, s.weak.stones, 0]);
+  assert.deepEqual(r.data.gear.map(g => g.id).sort((a, b) => a - b), [...keep, gear.id].sort((a, b) => a - b), '남길 것은 모두 남음');
+  assert.equal((await pool.query('SELECT quests FROM users WHERE id = $1', [u.id])).rows[0].quests.s.dis, 36, '분해 퀘스트도 셈');
+  assert.equal((await api('POST', '/gear/dismantle-weak', u.token)).status, 400);
+});
+
 test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 멀면 못 때리고 걸어가면 때림, 나갔다 오면 이어서 함', async () => {
   const WebSocket = require('ws');
   const u = await newUser();
@@ -747,6 +771,16 @@ test('광장: 레이드가 없어도 황금 상자에 강타를 쓰면 3번 두�
   ws.send(JSON.stringify({ t: 'skill', key: 'smash' }));
   await new Promise(r => setTimeout(r, 300));
   assert.equal(msgs.filter(x => x.t === 'ghit' && x.skill === 'smash').length, 1);
+  // 끝까지 두드려 열면 오늘의 미션 "황금 상자 열기"에도 셈
+  while (!msgs.some(x => x.t === 'greward') && Date.now() < end) {
+    const gm = msgs.filter(x => x.t === 'gmove').pop();
+    if (gm) ws.send(JSON.stringify({ t: 'move', x: gm.x, y: gm.y + 0.02 }));
+    ws.send(JSON.stringify({ t: 'gtap' }));
+    await new Promise(r => setTimeout(r, 150));
+  }
+  assert.ok(msgs.some(x => x.t === 'greward' && x.gold > 0), '보상을 받음');
+  const st = (await api('GET', '/box/status', u.token)).data;
+  assert.equal(st.collection.missions.list.find(m => m.key === 'golden').progress, 1);
   ws.close();
 });
 

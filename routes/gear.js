@@ -4,6 +4,7 @@
 //   POST /api/gear/equip {id}       착용 (같은 부위는 벗음)
 //   POST /api/gear/unequip {id}     벗기
 //   POST /api/gear/dismantle {id}   분해 → 신화 조각 + 강화석
+//   POST /api/gear/dismantle-weak   필요 없는 장비(지금 낀 것보다 기본 능력치가 낮고 강화하지 않은 것)를 한꺼번에 분해
 //   POST /api/gear/enhance {id}     강화 시도: 강화석 + 가방 재료 점수(일반 1 · 희귀 3 · 영웅 9 · 전설 27)를 쓰고 성공률대로 +1
 //                                   실패하면 장인의 기운이 차고, 100%면 다음은 확정 (표 · 식은 game/hunt.js ENHANCE_TABLE)
 // 가방 재료는 잠근 아이템 · 효과가 있는 아이템(별의 파편 · 시간의 모래)은 쓰지 않습니다.
@@ -15,6 +16,7 @@ const { HttpError, handle, withUserTransaction } = require('../lib/http');
 const H = require('../game/hunt');
 const store = require('../game/store');
 const quests = require('../lib/quests');
+const rewards = require('../lib/rewards');
 const { TREASURES, ITEM_EFFECTS } = require('../game/config');
 const { getDay } = require('../game/season');
 
@@ -24,7 +26,7 @@ router.use(verifyToken);
 function gearPublic(g) {
   const enhance = Math.min(g.enhance, H.GEAR_ENHANCE_MAX);
   return { id: g.id, slot: g.slot, slotName: H.GEAR_SLOTS[g.slot].name, statName: H.GEAR_SLOTS[g.slot].stat, rarity: g.rarity, level: g.level,
-    enhance, equipped: g.equipped, stat: H.gearStat(g.slot, g.level, g.rarity, enhance),
+    enhance, equipped: g.equipped, stat: H.gearStat(g.slot, g.level, g.rarity, enhance), base: H.gearBase(g), // base = 강화를 뺀 능력치 (장비끼리 견줄 때)
     nextStat: enhance < H.GEAR_ENHANCE_MAX ? H.gearStat(g.slot, g.level, g.rarity, enhance + 1) : null,
     enhanceCost: enhance < H.GEAR_ENHANCE_MAX ? H.enhanceCost(enhance + 1, g.level) : null, // { rate, stones, mats }
     gauge: Number(g.enhance_gauge) || 0, // 장인의 기운 %
@@ -64,7 +66,9 @@ async function state(client, userId) {
   const day = getDay();
   const daily = u.hunt_daily && u.hunt_daily.day === day ? u.hunt_daily : { boxes: 0, shards: 0 };
   const mat = await materials(client, userId);
-  return { hunter: H.levelOf(u.hunt_xp), daily: { boxes: daily.boxes, shards: daily.shards, cap: H.DAILY_CAP },
+  const spare = H.spareGear(gear);
+  const weak = { count: spare.length, stones: spare.reduce((a, g) => a + H.dismantleStones(g.level, g.rarity), 0), shards: spare.reduce((a, g) => a + H.dismantleShards(g.level, g.rarity), 0) };
+  return { weak, bagMax: rewards.GEAR_BAG_MAX, hunter: H.levelOf(u.hunt_xp), daily: { boxes: daily.boxes, shards: daily.shards, cap: H.DAILY_CAP },
     gear: gear.map(gearPublic), stones: Number(u.hunt_stones) || 0, materials: { ...mat.counts, points: mat.points }, slots: H.GEAR_SLOTS };
 }
 function refresh(userId) {
@@ -108,15 +112,24 @@ router.post('/dismantle', handle('분해하지 못했습니다.', async (req) =>
   const out = await withUserTransaction(req.user.userId, async (client) => {
     const g = await ownGear(client, req.user.userId, req.body.id);
     if (g.equipped) throw new HttpError(400, '착용 중인 장비는 분해할 수 없습니다. 먼저 벗으십시오.');
-    const shards = H.dismantleShards(g.level, g.rarity);
-    const stones = H.dismantleStones(g.level, g.rarity, Math.min(g.enhance, H.GEAR_ENHANCE_MAX));
-    await client.query('DELETE FROM hunt_gear WHERE id = $1', [g.id]);
-    await client.query(`UPDATE box_claims SET mythic_shards = mythic_shards + $2 WHERE user_id::text = $1::text AND mode = 'collection'`, [req.user.userId, shards]);
-    await client.query('UPDATE users SET hunt_stones = hunt_stones + $2 WHERE id = $1', [req.user.userId, stones]);
+    const got = await rewards.dismantle(client, req.user.userId, [g]);
     await quests.bump(client, req.user.userId, { dis: 1 });
-    return { shards, gotStones: stones, ...(await state(client, req.user.userId)) };
+    return { shards: got.shards, gotStones: got.stones, ...(await state(client, req.user.userId)) };
   });
   return { message: `분해해서 강화석 ${out.gotStones}개 · 신화 조각 ${out.shards}개를 얻었습니다.`, ...out };
+}));
+
+// 한 달 해 보면 장비가 하루 40~140개 떨어지는데 하나씩만 분해할 수 있었음 (2026-12-23)
+router.post('/dismantle-weak', handle('분해하지 못했습니다.', async (req) => {
+  const out = await withUserTransaction(req.user.userId, async (client) => {
+    const bag = (await client.query('SELECT id, slot, rarity, level, enhance, equipped FROM hunt_gear WHERE user_id = $1 FOR UPDATE', [req.user.userId])).rows;
+    const spare = H.spareGear(bag);
+    if (!spare.length) throw new HttpError(400, '분해할 약한 장비가 없습니다.');
+    const got = await rewards.dismantle(client, req.user.userId, spare);
+    await quests.bump(client, req.user.userId, { dis: spare.length });
+    return { count: spare.length, shards: got.shards, gotStones: got.stones, ...(await state(client, req.user.userId)) };
+  });
+  return { message: `장비 ${out.count}개를 분해해서 강화석 ${out.gotStones.toLocaleString('ko-KR')}개 · 신화 조각 ${out.shards.toLocaleString('ko-KR')}개를 얻었습니다.`, ...out };
 }));
 
 router.post('/enhance', handle('강화하지 못했습니다.', async (req) => {

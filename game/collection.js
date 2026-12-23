@@ -87,7 +87,7 @@ function getDismantlable(owned) {
 // 자동 개봉·자동 합성으로는 채워지지 않는 "직접 하는 행동"만 셉니다.
 // -------------------------------
 const MISSION_POOL = [
-  { key: 'golden',   emoji: '🎁', text: '황금 상자 {goal}번 터치',        goal: 3,  shards: 15 },
+  { key: 'golden',   emoji: '🎁', text: '황금 상자 {goal}번 열기 (광장·상자방)', goal: 3,  shards: 15 }, // 광장 것은 lib/lobby.js grantReward
   { key: 'tapOpen',  emoji: '📦', text: '상자를 두드려 직접 열기 {goal}개', goal: 30,  shards: 10 },
   // 합성: 직접 합성 + 접속 중에 일어난 자동 합성 (자리 비운 동안의 자동 합성은 제외)
   { key: 'craft',    emoji: '⚙️', text: '합성 {goal}번 (접속 중)',        goal: 15, shards: 10 },
