@@ -13,9 +13,8 @@ const { logRequestError } = require('./lib/http');
 // 2. express 앱 생성
 const app = express();
 
-// Render 같은 서비스는 요청이 프록시를 한 번 거쳐서 들어오기 때문에, 이 설정이 없으면
-// express-rate-limit이 모든 요청을 "프록시 서버 IP 하나"로 착각해서 한 사람이 실수해도
-// 전체 사용자가 같이 차단될 수 있습니다. 이 값을 켜야 실제 접속자의 IP를 구분합니다.
+// 요청이 Render의 프록시를 거쳐 들어오므로 바로 앞 프록시 하나를 믿습니다. (https 여부 등을 바르게 읽음)
+// 접속한 사람의 IP는 이 값만으로는 알 수 없어서 lib/rateLimit.js clientIp 를 씁니다.
 app.set('trust proxy', 1);
 app.disable('x-powered-by'); // 서버 종류(Express)를 알리지 않음
 
@@ -33,8 +32,9 @@ app.use((req, res, next) => {
 // 3. 미들웨어 설정
 // 미들웨어란 요청(request)이 실제 처리되기 전에 거치는 중간 단계입니다.
 app.use(cors()); // 다른 주소(프론트엔드)에서 오는 요청을 허용
-app.use(express.json({ limit: '10kb' })); // 요청 body를 JSON으로 자동 해석. 크기를 제한해서 일부러 거대한
-                                           // body를 보내 서버 메모리/CPU를 소모시키는 공격을 막습니다.
+// 요청 body를 JSON으로 자동 해석. 크기를 제한해서 일부러 거대한 body를 보내 서버 메모리/CPU를 소모시키는 공격을 막습니다.
+// 글자 사이의 NUL(\u0000)은 DB가 저장을 거부해 500 오류가 나므로 읽을 때 지웁니다.
+app.use(express.json({ limit: '10kb', reviver: (key, value) => (typeof value === 'string' && value.includes('\u0000') ? value.replaceAll('\u0000', '') : value) }));
 
 // 모든 API에 적용되는 기본 방어선. IP 하나가 짧은 시간에 너무 많은 요청을 보내는 걸 막습니다.
 // 모바일 통신망·같은 와이파이는 여러 사람이 IP 하나를 같이 쓰므로 넉넉하게 둡니다.

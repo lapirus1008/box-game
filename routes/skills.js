@@ -39,7 +39,7 @@ router.get('/', handle('스킬을 불러오지 못했습니다.', async (req) =>
 
 router.post('/learn', handle('스킬을 배우지 못했습니다.', async (req) => {
   const key = req.body.key;
-  if (!S.SKILLS[key]) throw new HttpError(400, '없는 스킬입니다.');
+  if (!S.SKILL_KEYS.includes(key)) throw new HttpError(400, '없는 스킬입니다.');
   const result = await withTransaction(async (client) => {
     const u = await loadUser(client, req.user.userId, true);
     const skills = S.normalizeSkills(u.lobby_skills);

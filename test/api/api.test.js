@@ -638,7 +638,7 @@ test('사냥 장비: 착용 · 강화석+가방 재료로 강화(성공률 · �
   assert.equal((await api('POST', '/gear/equip', v.token, { id: b })).status, 404);
 });
 
-test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 멀면 못 때리고 걸어가면 때림, 1분 안에 또 만들 수 없음', async () => {
+test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 멀면 못 때리고 걸어가면 때림, 나갔다 오면 이어서 함', async () => {
   const WebSocket = require('ws');
   const u = await newUser();
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/lobby?token=${encodeURIComponent(u.token)}`);
@@ -698,11 +698,15 @@ test('사냥터: 방을 만들면 들어가지고 웨이브가 시작됨, 멀면
   assert.equal(pm.id, v.id);
   assert.equal(pm.x, 0.3);
   ws2.close();
+  // 다 나가면 던전은 멈춰 있고(목록에는 안 보임), 돌아오면 웨이브가 다시 시작됨
   ws.send(JSON.stringify({ t: 'hleave' }));
   await new Promise(r => setTimeout(r, 200));
   msgs.length = 0;
-  ws.send(JSON.stringify({ t: 'hcreate', level: 1 }));
-  assert.match((await waitFor('hnotice')).text, /1분/);
+  ws.send(JSON.stringify({ t: 'hlist' }));
+  assert.ok(!(await waitFor('hrooms')).rooms.some(r => r.id === init.room.id), '빈 방은 목록에 없음');
+  ws.send(JSON.stringify({ t: 'hjoin', id: init.room.id, back: true }));
+  assert.equal((await waitFor('hinit')).room.monsters.length, 0);
+  assert.equal((await waitFor('hwave')).wave, 1);
   ws.close();
 });
 
@@ -803,7 +807,7 @@ async function huntSocket(u) {
     throw new Error('못 잡음');
   };
   await waitFor(x => x.t === 'init');
-  return { ws, msgs, waitFor, send, kill };
+  return { user: u, ws, msgs, waitFor, send, kill };
 }
 
 test('자유 사냥터: 구역마다 수준이 다른 몬스터가 바로 있고, 안 때리면 반격 없음, 잡으면 경험치 · 보상이 정산되고 다시 나옴', async () => {
@@ -1050,4 +1054,130 @@ test('대박 상자: 두드려서 연 상자가 대박이면 상자 5개를 한 
   const r2 = await api('POST', '/box/tap', u.token, { taps: 3, testJackpot: true });
   assert.equal(r2.data.quantity, 3);
   assert.equal(r2.data.jackpots, 0);
+});
+
+// ── 2026-12-23 보안 점검에서 재현한 문제들 ──
+test('보안: 방 만들기 · 들어가기를 한꺼번에 보내도 방은 하나, 다시 이어지면 유령이 남지 않음', async () => {
+  const a = await huntSocket(await newUser());
+  for (let i = 0; i < 20; i++) a.send({ t: 'hcreate', level: 1, mode: 'field' });
+  await a.waitFor(x => x.t === 'hinit');
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(a.msgs.filter(x => x.t === 'hinit').length, 1, '한 번만 들어감');
+  const b = await huntSocket(await newUser());
+  const mine = async () => {
+    await new Promise(r => setTimeout(r, 450)); // 목록은 0.4초에 한 번
+    b.msgs.length = 0;
+    b.send({ t: 'hlist' });
+    return (await b.waitFor(x => x.t === 'hrooms')).rooms.filter(r => r.host.startsWith('시험') && r.level === 1 && r.mode === 'field');
+  };
+  const list = await mine();
+  assert.equal(list.length, 1, '방도 하나');
+  // 연결이 바뀌면(와이파이 → 데이터) 예전 자리는 비고, 새 연결로 바로 다시 들어갈 수 있음
+  const again = await huntSocket(a.user);
+  again.send({ t: 'hjoin', id: list[0].id, back: true });
+  const back = await again.waitFor(x => x.t === 'hinit');
+  assert.equal(back.room.members.length, 1, '예전 자리가 남아 있지 않음');
+  b.ws.close(); again.ws.close(); a.ws.close();
+});
+
+test('보안: 새 계정 여럿이 신고해도 채팅이 막히지 않고, 사냥방 채팅도 신고할 수 있음', async () => {
+  const target = await huntSocket(await newUser());
+  target.send({ t: 'hcreate', level: 1, mode: 'field' });
+  const room = (await target.waitFor(x => x.t === 'hinit')).room;
+  const helpers = [];
+  for (let i = 0; i < 3; i++) {
+    const h = await huntSocket(await newUser());
+    h.send({ t: 'hjoin', id: room.id });
+    await h.waitFor(x => x.t === 'hinit');
+    helpers.push(h);
+  }
+  target.send({ t: 'hchat', text: '안녕\u0000하십니까' });
+  const chat = (await helpers[0].waitFor(x => x.t === 'hchat')).c;
+  assert.equal(chat.text, '안녕 하십니까', '제어 문자는 지움');
+  const reportedAt = Date.now();
+  for (const h of helpers) h.send({ t: 'report', cid: chat.cid });
+  for (const h of helpers) assert.match((await h.waitFor(x => x.t === 'notice')).text, /신고했습니다/);
+  const rows = (await pool.query('SELECT context, message FROM user_reports WHERE target_id = $1', [target.user.id])).rows;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[0], { context: 'hunt_chat', message: '안녕 하십니까' });
+  await new Promise(r => setTimeout(r, 1500)); // 채팅 간격
+  target.send({ t: 'hchat', text: '아직 말할 수 있습니다' });
+  await helpers[0].waitFor(x => x.t === 'hchat' && x.c.text === '아직 말할 수 있습니다');
+  // 만든 지 하루가 지난 계정들의 신고는 셈
+  await pool.query("UPDATE users SET created_at = (NOW() - INTERVAL '2 days')::text WHERE id = ANY($1::int[])", [helpers.map(h => h.user.id)]);
+  await new Promise(r => setTimeout(r, reportedAt + 3100 - Date.now())); // 신고는 3초에 한 번
+  helpers[0].send({ t: 'report', id: target.user.id }); // 새 신고가 오면 기억해 둔 결과를 버리고 다시 셈
+  await new Promise(r => setTimeout(r, 500));
+  target.send({ t: 'hchat', text: '이제 막힘' });
+  assert.match((await target.waitFor(x => x.t === 'hnotice')).text, /신고가 여러 번/);
+  for (const c of [target, ...helpers]) c.ws.close();
+});
+
+test('보안: 이메일은 대소문자를 가리지 않고, 너무 길거나 이상한 값에도 500이 나지 않음', async () => {
+  const name = `Case${Date.now()}@Test.invalid`;
+  const first = await api('POST', '/auth/signup', null, { email: ` ${name} `, password: 'test1234', nickname: '대문자' });
+  assert.equal(first.status, 201, JSON.stringify(first.data));
+  assert.equal(first.data.user.email, name.toLowerCase());
+  assert.equal((await api('POST', '/auth/signup', null, { email: name.toLowerCase(), password: 'test1234', nickname: '소문자' })).status, 409);
+  assert.equal((await api('POST', '/auth/login', null, { email: name.toUpperCase(), password: 'test1234' })).status, 200);
+  assert.equal((await api('POST', '/auth/signup', null, { email: `${'a'.repeat(300)}@test.invalid`, password: 'test1234', nickname: '긴주소' })).status, 400);
+  const token = first.data.token;
+  for (const [method, url, body, status] of [
+    ['POST', '/box/skill', { type: '__proto__' }, 400],
+    ['POST', '/skills/learn', { key: 'constructor' }, 400],
+    ['POST', '/auth/guest/login', { id: 99999999999, secret: 'x' }, 400],
+    ['POST', '/feedback', { message: '의견\u0000입니다' }, 200],
+  ]) assert.equal((await api(method, url, token, body)).status, status, `${url} ${JSON.stringify(body)}`);
+});
+
+test('보안: 방명록을 한꺼번에 여러 번 보내도 글은 하나, 계정을 지우면 광장 연결도 끊김', async () => {
+  const u = await newUser();
+  const posts = await Promise.all(Array.from({ length: 8 }, (_, i) => api('POST', '/guestbook', u.token, { message: `동시 ${i}` })));
+  assert.equal(posts.filter(p => p.status === 200).length, 1);
+  assert.ok(posts.filter(p => p.status !== 200).every(p => p.status === 429));
+  assert.equal(Number((await pool.query('SELECT COUNT(*) AS n FROM guestbook_entries WHERE user_id = $1', [u.id])).rows[0].n), 1);
+  const g = await api('POST', '/auth/guest', null, {});
+  const c = await huntSocket({ id: g.data.user.id, token: g.data.token });
+  const closed = new Promise(r => c.ws.on('close', r));
+  assert.equal((await api('POST', '/auth/guest/delete', g.data.token, {})).status, 200);
+  assert.equal(await Promise.race([closed, new Promise(r => setTimeout(() => r('열려 있음'), 2000))]), 4001);
+});
+
+test('보안: 이메일 인증 코드는 한꺼번에 보내도 5번까지만 시도, 첫 인증 보상은 한 번만', async () => {
+  const crypto = require('crypto');
+  const u = await newUser();
+  const email = (await pool.query('SELECT email FROM users WHERE id = $1', [u.id])).rows[0].email;
+  const putCode = (code) => pool.query("INSERT INTO email_codes (user_id, purpose, email, code_hash, expires_at) VALUES ($1, 'verify', $2, $3, NOW() + INTERVAL '10 minutes')",
+    [u.id, email, crypto.createHmac('sha256', 'test-secret').update(`verify:${u.id}:${code}`).digest('hex')]);
+  await putCode('111111');
+  const wrong = await Promise.all(Array.from({ length: 8 }, () => api('POST', '/auth/email/verify/confirm', u.token, { code: '222222' })));
+  assert.ok(wrong.every(w => w.status === 400));
+  assert.equal((await pool.query('SELECT attempts FROM email_codes WHERE user_id = $1', [u.id])).rows[0].attempts, 5);
+  assert.equal((await api('POST', '/auth/email/verify/confirm', u.token, { code: '111111' })).status, 400, '5번 틀린 코드는 맞아도 안 됨');
+  await putCode('333333');
+  const before = (await claim(u.id, 'collection')).mythic_shards;
+  await Promise.all(Array.from({ length: 3 }, () => api('POST', '/auth/email/verify/confirm', u.token, { code: '333333' })));
+  assert.equal((await claim(u.id, 'collection')).mythic_shards, before + 20);
+});
+
+test('던전: 가만히 있는 사람은 경험치 · 보상이 없고, 아무도 싸우지 않은 지 오래되면 방이 닫힘', async () => {
+  const u = await newUser();
+  await pool.query(`INSERT INTO hunt_gear (user_id, slot, rarity, level, equipped) VALUES ($1, 'weapon', 'mythic', 50, TRUE)`, [u.id]);
+  const a = await huntSocket(u);
+  a.send({ t: 'hcreate', level: 1 });
+  const room = (await a.waitFor(x => x.t === 'hinit')).room;
+  const b = await huntSocket(await newUser());
+  b.send({ t: 'hjoin', id: room.id });
+  await b.waitFor(x => x.t === 'hinit');
+  const wave = await a.waitFor(x => x.t === 'hwave');
+  b.send({ t: 'htestidle', ms: 60 * 1000 }); // 1분 동안 가만히 있었던 것으로
+  for (const m of wave.monsters) await a.kill(m);
+  assert.ok((await a.waitFor(x => x.t === 'hreward')).boxes >= 1);
+  assert.match((await b.waitFor(x => x.t === 'hnotice')).text, /싸우지 않아 보상이 없습니다/);
+  assert.ok(b.msgs.filter(x => x.t === 'hdead').every(x => x.xp === 0), '경험치도 없음');
+  assert.ok(!b.msgs.some(x => x.t === 'hreward'));
+  for (const c of [a, b]) c.send({ t: 'htestidle', ms: 10 * 60 * 1000 });
+  await a.waitFor(x => x.t === 'hclosed');
+  assert.ok(a.msgs.some(x => x.t === 'hnotice' && /싸우는 사람이 없어/.test(x.text)));
+  a.ws.close(); b.ws.close();
 });

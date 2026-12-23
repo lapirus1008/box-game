@@ -449,3 +449,40 @@ test('장비 강화: 성공률 표 · 장인의 기운 · 합성해도 재료 �
   assert.equal(H.dismantleStones(20, 'rare', 5) - H.dismantleStones(20, 'rare', 0), Math.floor(spent / 2));
   assert.ok(H.waveStones(10, 5) === 3 * H.waveStones(10, 4), '보스 웨이브 3배');
 });
+
+test('접속한 사람의 IP: Render에서는 Cloudflare가 붙인 값만 믿고, 없으면 모르는 것으로 봄', () => {
+  const { realIp, ipKey } = require('../../lib/rateLimit');
+  const req = (ip, cf) => ({ ip, headers: cf === undefined ? {} : { 'cf-connecting-ip': cf } });
+  const before = process.env.RENDER;
+  try {
+    delete process.env.RENDER;
+    assert.equal(realIp(req('10.0.0.1', '1.2.3.4')), '10.0.0.1', '로컬에서는 보내는 사람이 지어낼 수 있어 안 믿음');
+    process.env.RENDER = 'true';
+    assert.equal(realIp(req('10.0.0.1', '1.2.3.4')), '1.2.3.4');
+    assert.equal(realIp(req('10.0.0.1')), null);
+    assert.equal(realIp(req('10.0.0.1', 'abc')), null);
+    assert.notEqual(ipKey(req('10.0.0.1', '1.2.3.4')), ipKey(req('10.0.0.1', '1.2.3.5')), '중간 서버가 같아도 사람마다 따로 셈');
+    assert.equal(ipKey(req('10.0.0.1', '2001:db8:1:2::1')), ipKey(req('10.0.0.1', '2001:db8:1:2::ffff')), 'IPv6는 한 집을 한 사람으로');
+  } finally {
+    if (before === undefined) delete process.env.RENDER; else process.env.RENDER = before;
+  }
+});
+
+test('사용자 글 정리: 제어 문자 · 방향 뒤집기 · 겹친 부호를 지우고, 안 보이는 글은 빈 글', () => {
+  const { cleanText } = require('../../lib/text');
+  assert.equal(cleanText('  안녕\u0000\n하십니까 '), '안녕 하십니까');
+  assert.equal(cleanText('a\u202Ebc'), 'abc');
+  assert.equal(cleanText('시'.normalize('NFD')), '시', '풀어 쓴 글자는 합침');
+  assert.ok(cleanText(`a${'\u0301'.repeat(50)}`).length <= 4);
+  assert.equal(cleanText('\u200B\u3164 '), '');
+  assert.equal(cleanText('첫 줄\r\n둘째 줄', { multiline: true }), '첫 줄\n둘째 줄');
+  for (const x of [null, undefined, 5, {}, ['a']]) assert.equal(cleanText(x), '');
+});
+
+test('제재 추천: 만든 지 하루가 안 된 계정의 신고는 아무리 많아도 낮게 셈', () => {
+  const { recommend } = require('../../lib/moderation');
+  const none = { score_day: 0, reporters_week: 0, severe_week: 0, past_sanctions: 0 };
+  const fake = recommend({ ...none, new_reporters_week: 50 });
+  assert.equal(fake.score, 3);
+  assert.ok(fake.score < recommend({ ...none, reporters_week: 3 }).score);
+});

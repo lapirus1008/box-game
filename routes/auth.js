@@ -7,7 +7,7 @@ const db = require('../db');
 const verifyToken = require('../middleware/auth');
 const { signToken, forgetTokenVersion } = require('../lib/token');
 const { createLimiter } = require('../lib/rateLimit');
-const { HttpError, withTransaction, handle } = require('../lib/http');
+const { HttpError, withTransaction, withUserTransaction, handle } = require('../lib/http');
 const { isAdminEmail } = require('../lib/admin');
 const { INITIAL_GOLD } = require('../game/config');
 const crypto = require('crypto');
@@ -25,9 +25,8 @@ const BCRYPT_ROUNDS = 10; // "얼마나 강하게 암호화할지"를 정하는 
 // -------------------------------
 // 무차별 대입/계정 대량 생성 방지 (rate limiting)
 // -------------------------------
-// 둘 다 "같은 IP 기준"으로 셉니다. 사무실/공용 와이파이처럼 IP를 공유하는 경우
-// 여러 명이 겹치면 조금 빡빡할 수 있는데, 그럴 땐 max 값을 올리면 됩니다.
-// Render 등 프록시 뒤에서 실제 클라이언트 IP를 인식하려면 server.js에 app.set('trust proxy', 1)이 필요합니다.
+// 둘 다 "같은 IP 기준"으로 셉니다. (접속한 사람의 IP를 찾는 방법은 lib/rateLimit.js clientIp)
+// 사무실/공용 와이파이처럼 IP를 공유하는 경우 여러 명이 겹치면 조금 빡빡할 수 있는데, 그럴 땐 max 값을 올리면 됩니다.
 const signupLimiter = createLimiter({
   name: 'signup',
   windowMs: 60 * 60 * 1000, // 1시간
@@ -47,6 +46,23 @@ const loginLimiter = createLimiter({
 
 // 이메일 형식이 올바른지 확인하는 정규식
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_MAX = 254; // 이메일 주소의 최대 길이 (국제 표준)
+// 이메일은 대소문자를 가리지 않습니다: 소문자로 바꿔 저장하고, 찾을 때도 소문자로 비교합니다.
+// (예전에는 휴대폰 자판이 첫 글자를 대문자로 바꾸면 로그인이 안 되고, 같은 이메일로 두 번 가입할 수도 있었음)
+// 형식이 틀리면 null
+function cleanEmail(raw) {
+  if (typeof raw !== 'string' || raw.length > EMAIL_MAX + 10) return null;
+  const email = raw.trim().toLowerCase();
+  return email.length <= EMAIL_MAX && EMAIL_REGEX.test(email) ? email : null;
+}
+// 이메일로 계정 찾기. 예전에 대소문자만 다르게 가입한 계정이 둘이면 입력한 그대로인 계정을 먼저 고름
+async function findByEmail(email, typed, columns) {
+  const result = await db.query(
+    `SELECT ${columns} FROM users WHERE LOWER(email) = $1 ORDER BY (email = $2) DESC, id LIMIT 1`,
+    [email, String(typed).trim()]
+  );
+  return result.rows[0];
+}
 // 닉네임 허용 문자: 한글, 영문, 숫자, 공백, 밑줄, 하이픈, 점
 const NICKNAME_REGEX = /^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 _.\-]+$/;
 
@@ -71,7 +87,7 @@ function validateSignupInput({ email, password, nickname }) {
   if (typeof nickname !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
     return '입력 형식이 올바르지 않습니다.';
   }
-  if (!EMAIL_REGEX.test(email)) {
+  if (!cleanEmail(email)) {
     return '올바른 이메일 형식이 아닙니다.';
   }
   if (password.length < 4) {
@@ -105,15 +121,15 @@ const DUPLICATE_EMAIL_MESSAGE = '이미 가입된 이메일입니다.';
 const UNIQUE_VIOLATION = '23505'; // PostgreSQL UNIQUE 제약 위반 에러 코드
 
 router.post('/signup', signupLimiter, handle('서버 오류로 회원가입에 실패했습니다.', async (req, res) => {
-  const { email, password, nickname } = req.body;
+  const { password, nickname } = req.body;
 
   // 1. 입력값 검증 (형식, 길이까지 확인)
-  const validationError = validateSignupInput({ email, password, nickname });
+  const validationError = validateSignupInput({ email: req.body.email, password, nickname });
   if (validationError) throw new HttpError(400, validationError);
+  const email = cleanEmail(req.body.email);
 
   // 2. 이미 가입된 이메일인지 확인
-  const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
-  if (existing.rows.length > 0) throw new HttpError(409, DUPLICATE_EMAIL_MESSAGE);
+  if (await findByEmail(email, email, 'id')) throw new HttpError(409, DUPLICATE_EMAIL_MESSAGE);
 
   // 3. 비밀번호 암호화
   // 절대로 비밀번호를 그대로 DB에 저장하면 안 됩니다. bcrypt로 해시(암호화)합니다.
@@ -158,21 +174,19 @@ router.post('/signup', signupLimiter, handle('서버 오류로 회원가입에 �
 // -------------------------------
 // 요청 형태: { "email": "test@test.com", "password": "1234" }
 router.post('/login', loginLimiter, handle('서버 오류로 로그인에 실패했습니다.', async (req) => {
-  const { email, password } = req.body;
+  const { password } = req.body;
 
-  if (!email || !password) {
+  if (!req.body.email || !password) {
     throw new HttpError(400, '이메일과 비밀번호를 입력해 주십시오.');
   }
-  if (typeof email !== 'string' || typeof password !== 'string') {
+  if (typeof req.body.email !== 'string' || typeof password !== 'string') {
     throw new HttpError(400, '입력 형식이 올바르지 않습니다.');
   }
-  if (!EMAIL_REGEX.test(email)) {
-    throw new HttpError(400, '올바른 이메일 형식이 아닙니다.');
-  }
+  const email = cleanEmail(req.body.email);
+  if (!email) throw new HttpError(400, '올바른 이메일 형식이 아닙니다.');
 
   // 1. 이메일로 사용자 찾기
-  const result = await db.query('SELECT id, email, nickname, password_hash, token_version, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE email = $1', [email]);
-  const user = result.rows[0];
+  const user = await findByEmail(email, req.body.email, 'id, email, nickname, password_hash, token_version, (email_verified_at IS NOT NULL) AS email_verified');
 
   // 2. 입력한 비밀번호와 저장된 해시를 비교
   // 존재하지 않는 이메일이면 즉시 401을 반환하지 않고, 가짜 해시로라도 bcrypt.compare를 실행합니다.
@@ -235,7 +249,7 @@ router.post('/guest', guestLimiter, handle('서버 오류로 시작하지 못했
 router.post('/guest/login', guestLoginLimiter, handle('서버 오류로 이어하지 못했습니다.', async (req) => {
   const id = Number(req.body.id);
   const secret = typeof req.body.secret === 'string' ? req.body.secret : '';
-  if (!Number.isInteger(id) || !secret) throw new HttpError(400, '게스트 정보가 올바르지 않습니다.');
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647 || !secret) throw new HttpError(400, '게스트 정보가 올바르지 않습니다.');
   const row = (await db.query('SELECT id, email, nickname, is_guest, guest_secret_hash, token_version FROM users WHERE id = $1', [id])).rows[0];
   const expected = row && row.guest_secret_hash ? Buffer.from(row.guest_secret_hash, 'hex') : Buffer.alloc(32);
   const given = Buffer.from(hashGuestSecret(secret), 'hex');
@@ -247,13 +261,15 @@ router.post('/guest/login', guestLoginLimiter, handle('서버 오류로 이어�
 }));
 
 router.post('/guest/upgrade', verifyToken, signupLimiter, handle('서버 오류로 계정을 저장하지 못했습니다.', async (req) => {
-  const { email, password } = req.body;
+  const { password } = req.body;
   const me = (await db.query('SELECT id, nickname, is_guest FROM users WHERE id = $1', [req.user.userId])).rows[0];
   if (!me) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
   if (!me.is_guest) throw new HttpError(400, '이미 저장된 계정입니다.');
   const nickname = typeof req.body.nickname === 'string' && req.body.nickname.trim() ? req.body.nickname : me.nickname;
-  const validationError = validateSignupInput({ email, password, nickname });
+  const validationError = validateSignupInput({ email: req.body.email, password, nickname });
   if (validationError) throw new HttpError(400, validationError);
+  const email = cleanEmail(req.body.email);
+  if (await findByEmail(email, email, 'id')) throw new HttpError(409, DUPLICATE_EMAIL_MESSAGE);
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   let user;
   try {
@@ -293,19 +309,19 @@ router.post('/nickname', verifyToken, handle('서버 오류로 닉네임을 바�
   const error = validateNickname(req.body.nickname);
   if (error) throw new HttpError(400, error);
   const nickname = req.body.nickname.trim();
-  const cur = await db.query('SELECT nickname, nickname_changed_at FROM users WHERE id = $1', [req.user.userId]);
-  if (cur.rows.length === 0) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
-  if (cur.rows[0].nickname === nickname) throw new HttpError(400, '지금과 같은 닉네임입니다.');
-  const last = cur.rows[0].nickname_changed_at ? new Date(cur.rows[0].nickname_changed_at).getTime() : 0;
-  const waitMs = last + NICKNAME_CHANGE_GAP_MS - Date.now();
-  if (waitMs > 0) {
-    const hours = Math.ceil(waitMs / 3600000);
-    throw new HttpError(400, `닉네임은 하루에 한 번 바꿀 수 있습니다. (${hours}시간 뒤 가능)`);
-  }
-  await withTransaction(async (client) => {
+  await withUserTransaction(req.user.userId, async (client) => {
+    const cur = (await client.query('SELECT nickname, nickname_changed_at FROM users WHERE id = $1 FOR UPDATE', [req.user.userId])).rows[0];
+    if (!cur) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
+    if (cur.nickname === nickname) throw new HttpError(400, '지금과 같은 닉네임입니다.');
+    const last = cur.nickname_changed_at ? new Date(cur.nickname_changed_at).getTime() : 0;
+    const waitMs = last + NICKNAME_CHANGE_GAP_MS - Date.now();
+    if (waitMs > 0) {
+      const hours = Math.ceil(waitMs / 3600000);
+      throw new HttpError(400, `닉네임은 하루에 한 번 바꿀 수 있습니다. (${hours}시간 뒤 가능)`);
+    }
     await client.query('UPDATE users SET nickname = $2, nickname_changed_at = NOW() WHERE id = $1', [req.user.userId, nickname]);
     await client.query('INSERT INTO nickname_history (user_id, old_nickname, new_nickname) VALUES ($1, $2, $3)',
-      [req.user.userId, cur.rows[0].nickname, nickname]);
+      [req.user.userId, cur.nickname, nickname]);
   });
   return { message: `닉네임을 "${nickname}"(으)로 바꿨습니다.`, nickname };
 }));
@@ -356,15 +372,15 @@ function hashResetCode(userId, code) {
 }
 
 router.post('/forgot', forgotLimiter, handle('서버 오류로 인증 코드를 보내지 못했습니다.', async (req) => {
-  const { email } = req.body;
-  if (typeof email !== 'string' || !EMAIL_REGEX.test(email)) throw new HttpError(400, '올바른 이메일 형식이 아닙니다.');
+  const typed = cleanEmail(req.body.email);
+  if (!typed) throw new HttpError(400, '올바른 이메일 형식이 아닙니다.');
   if (!isMailConfigured()) {
     console.error('[MAIL] 비밀번호 찾기 요청이 왔지만 메일 발송 설정(BREVO_API_KEY, MAIL_FROM)이 없습니다');
     throw new HttpError(503, '지금은 비밀번호 찾기를 쓸 수 없습니다. 개인정보처리방침의 문의처로 연락해 주십시오.');
   }
 
-  const result = await db.query('SELECT id, nickname FROM users WHERE email = $1', [email]);
-  const user = result.rows[0];
+  const user = await findByEmail(typed, req.body.email, 'id, nickname, email');
+  const email = user ? user.email : typed;
   // 메일이 안 왔다는 문의를 확인할 수 있도록, 보낸 경우·건너뛴 경우 모두 로그로 남깁니다 (주소는 가림)
   if (!user) {
     console.log(`[MAIL] 비밀번호 찾기: 가입되지 않은 이메일 ${maskEmail(email)} → 발송 안 함`);
@@ -415,28 +431,28 @@ router.post('/forgot', forgotLimiter, handle('서버 오류로 인증 코드를 
 }));
 
 router.post('/reset', resetLimiter, handle('서버 오류로 비밀번호를 바꾸지 못했습니다.', async (req) => {
-  const { email, code, newPassword } = req.body;
-  if (typeof email !== 'string' || typeof code !== 'string' || typeof newPassword !== 'string') {
+  const { code, newPassword } = req.body;
+  if (typeof req.body.email !== 'string' || typeof code !== 'string' || typeof newPassword !== 'string') {
     throw new HttpError(400, '입력 형식이 올바르지 않습니다.');
   }
   if (!/^\d{6}$/.test(code.trim())) throw new HttpError(400, '인증 코드는 숫자 6자리입니다.');
   if (newPassword.length < 4) throw new HttpError(400, '비밀번호는 4자 이상이어야 합니다.');
   if (Buffer.byteLength(newPassword, 'utf8') > 72) throw new HttpError(400, '비밀번호는 72바이트(영문 기준 72자) 이하로 입력해 주십시오.');
 
-  const userResult = await db.query('SELECT id, email, nickname, (email_verified_at IS NOT NULL) AS email_verified FROM users WHERE email = $1', [email]);
-  const user = userResult.rows[0];
+  const user = await findByEmail(cleanEmail(req.body.email), req.body.email, 'id, email, nickname, (email_verified_at IS NOT NULL) AS email_verified');
   if (!user) throw new HttpError(400, RESET_INVALID_MESSAGE);
 
   const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
   return withTransaction(async (client) => {
     const resetResult = await client.query(
       `SELECT id, code_hash, attempts FROM password_resets
-       WHERE user_id = $1 AND expires_at > NOW() AND attempts < $2
+       WHERE user_id = $1 AND expires_at > NOW()
        ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-      [user.id, RESET_MAX_ATTEMPTS]
+      [user.id]
     );
+    // 가장 최근에 보낸 코드만 씀 (여러 번 틀린 뒤 그 전에 받은 코드로 넘어가 시도 횟수가 늘지 않게)
     const reset = resetResult.rows[0];
-    if (!reset) throw new HttpError(400, RESET_INVALID_MESSAGE);
+    if (!reset || reset.attempts >= RESET_MAX_ATTEMPTS) throw new HttpError(400, RESET_INVALID_MESSAGE);
 
     const expected = Buffer.from(reset.code_hash, 'hex');
     const given = Buffer.from(hashResetCode(user.id, code.trim()), 'hex');
@@ -458,7 +474,7 @@ router.post('/reset', resetLimiter, handle('서버 오류로 비밀번호를 바
       token: signToken(user),
     };
   }).then((result) => {
-    if (!result.wrongCode) forgetTokenVersion(user.id);
+    if (!result.wrongCode) dropSessions(user.id);
     if (result.wrongCode) {
       throw new HttpError(400, result.left > 0
         ? `인증 코드가 맞지 않습니다. (남은 시도 ${result.left}번)`
@@ -536,14 +552,15 @@ async function issueEmailCode(user, purpose, toEmail, { subject, lead, tail }) {
   }
 }
 
-// 코드 확인 (틀리면 횟수 증가). 반환: 맞은 코드 행 { id, email }. 틀리거나 없으면 HttpError
+// 코드 확인 (시도 횟수를 먼저 올리고 비교 → 한꺼번에 여러 번 보내도 5번까지만). 반환: 맞은 코드 행 { id, email }. 틀리거나 없으면 HttpError
 async function checkEmailCode(userId, purpose, rawCode) {
   const code = typeof rawCode === 'string' ? rawCode.trim() : '';
   if (!/^\d{6}$/.test(code)) throw new HttpError(400, '인증 코드는 숫자 6자리입니다.');
   const result = await db.query(
-    `SELECT id, email, code_hash, attempts FROM email_codes
-     WHERE user_id = $1 AND purpose = $2 AND expires_at > NOW() AND attempts < $3
-     ORDER BY created_at DESC LIMIT 1`,
+    `UPDATE email_codes SET attempts = attempts + 1
+     WHERE attempts < $3 AND id = (
+       SELECT id FROM email_codes WHERE user_id = $1 AND purpose = $2 AND expires_at > NOW() ORDER BY created_at DESC LIMIT 1)
+     RETURNING id, email, code_hash, attempts`,
     [userId, purpose, EMAIL_CODE_MAX_ATTEMPTS]
   );
   const row = result.rows[0];
@@ -551,8 +568,7 @@ async function checkEmailCode(userId, purpose, rawCode) {
   const expected = Buffer.from(row.code_hash, 'hex');
   const given = Buffer.from(hashEmailCode(purpose, userId, code), 'hex');
   if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
-    await db.query('UPDATE email_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
-    const left = EMAIL_CODE_MAX_ATTEMPTS - row.attempts - 1;
+    const left = EMAIL_CODE_MAX_ATTEMPTS - row.attempts;
     throw new HttpError(400, left > 0
       ? `인증 코드가 맞지 않습니다. (남은 시도 ${left}번)`
       : '인증 코드를 여러 번 틀려 무효가 되었습니다. 코드를 다시 받아 주십시오.');
@@ -562,7 +578,7 @@ async function checkEmailCode(userId, purpose, rawCode) {
 
 async function loadMe(userId) {
   const result = await db.query(
-    'SELECT id, email, nickname, password_hash, email_verified_at, email_verify_rewarded FROM users WHERE id = $1',
+    'SELECT id, email, nickname, password_hash, email_verified_at FROM users WHERE id = $1',
     [userId]
   );
   if (!result.rows[0]) throw new HttpError(404, '사용자를 찾을 수 없습니다.');
@@ -591,9 +607,9 @@ router.post('/email/verify/confirm', verifyToken, emailLimiter, handle('서버 �
     await client.query('UPDATE users SET email_verified_at = NOW() WHERE id = $1', [me.id]);
     await client.query("DELETE FROM email_codes WHERE user_id = $1 AND purpose = 'verify'", [me.id]);
     let reward = 0;
-    if (!me.email_verify_rewarded) {
-      // 첫 인증 보상: 신화 조각 (계정당 1번, 이메일을 바꿔 다시 인증해도 다시 주지 않음)
-      await client.query('UPDATE users SET email_verify_rewarded = TRUE WHERE id = $1', [me.id]);
+    // 첫 인증 보상: 신화 조각 (계정당 1번, 이메일을 바꿔 다시 인증해도 다시 주지 않음)
+    const first = await client.query('UPDATE users SET email_verify_rewarded = TRUE WHERE id = $1 AND NOT email_verify_rewarded', [me.id]);
+    if (first.rowCount > 0) {
       const updated = await client.query(
         "UPDATE box_claims SET mythic_shards = mythic_shards + $2 WHERE user_id = $1 AND mode = 'collection'",
         [me.id, EMAIL_VERIFY_REWARD_SHARDS]
@@ -612,12 +628,12 @@ router.post('/email/verify/confirm', verifyToken, emailLimiter, handle('서버 �
 router.post('/email/change/send', verifyToken, emailLimiter, handle('서버 오류로 인증 코드를 보내지 못했습니다.', async (req) => {
   const { newEmail, password } = req.body;
   if (typeof newEmail !== 'string' || typeof password !== 'string') throw new HttpError(400, '입력 형식이 올바르지 않습니다.');
-  const email = newEmail.trim();
-  if (!EMAIL_REGEX.test(email) || email.length > 254) throw new HttpError(400, '올바른 이메일 형식이 아닙니다.');
+  const email = cleanEmail(newEmail);
+  if (!email) throw new HttpError(400, '올바른 이메일 형식이 아닙니다.');
   const me = await loadMe(req.user.userId);
   // 남의 기기에서 몰래 바꾸지 못하도록 현재 비밀번호 확인
   if (!(await bcrypt.compare(password, me.password_hash))) throw new HttpError(401, '현재 비밀번호가 올바르지 않습니다.');
-  if (email.toLowerCase() === me.email.toLowerCase()) throw new HttpError(400, '지금 쓰는 이메일과 같습니다.');
+  if (email === me.email.toLowerCase()) throw new HttpError(400, '지금 쓰는 이메일과 같습니다.');
   const taken = await db.query('SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) AND id <> $2', [email, me.id]);
   if (taken.rows[0]) throw new HttpError(409, DUPLICATE_EMAIL_MESSAGE);
   // 한 계정이 이메일 변경으로 여러 주소에 메일을 보내지 못하게
@@ -672,6 +688,12 @@ function escapeHtmlText(str) {
 }
 
 // -------------------------------
+// 예전에 나간 로그인 토큰을 바로 거절하고, 열려 있던 실시간 연결도 끊음 (비밀번호를 바꿨을 때 · 계정을 지웠을 때)
+function dropSessions(userId) {
+  forgetTokenVersion(userId);
+  require('../lib/lobby').disconnectUser(userId);
+}
+
 // 계정과 모든 게임 데이터 삭제 (일반 · 게스트 공통)
 async function deleteUserData(userId) {
   await withTransaction(async (client) => {
@@ -681,7 +703,7 @@ async function deleteUserData(userId) {
     }
     await client.query('DELETE FROM users WHERE id = $1', [userId]);
   });
-  forgetTokenVersion(userId); // 지운 계정의 토큰은 바로 거절
+  dropSessions(userId);
 }
 
 // 계정 삭제: POST /api/auth/delete-account
@@ -698,13 +720,12 @@ const deleteLimiter = createLimiter({
 });
 
 router.post('/delete-account', deleteLimiter, handle('서버 오류로 계정을 삭제하지 못했습니다.', async (req) => {
-  const { email, password } = req.body;
-  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+  const { password } = req.body;
+  if (typeof req.body.email !== 'string' || typeof password !== 'string' || !req.body.email || !password) {
     throw new HttpError(400, '이메일과 비밀번호를 입력해 주십시오.');
   }
 
-  const result = await db.query('SELECT id, password_hash FROM users WHERE email = $1', [email]);
-  const user = result.rows[0];
+  const user = await findByEmail(cleanEmail(req.body.email), req.body.email, 'id, password_hash');
   const isMatch = await bcrypt.compare(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
   if (!user || !isMatch) throw new HttpError(401, '이메일 또는 비밀번호가 올바르지 않습니다.');
 

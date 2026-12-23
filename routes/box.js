@@ -528,7 +528,7 @@ function skillsResponse(save) {
 router.post('/skill', handle('서버 오류로 스킬을 쓰지 못했습니다.', async (req) => {
   const userId = req.user.userId;
   const type = req.body.type;
-  const def = skills.SKILL_BY_TYPE[type];
+  const def = typeof type === 'string' && Object.hasOwn(skills.SKILL_BY_TYPE, type) ? skills.SKILL_BY_TYPE[type] : null;
   if (!def) throw new HttpError(400, '없는 스킬입니다.');
 
   return withSave(userId, async (client, mode, save) => {
