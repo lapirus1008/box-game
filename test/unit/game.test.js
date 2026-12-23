@@ -2,6 +2,9 @@
 // 상자 뽑기·천장 · 상자 강화 확률·하락 · 출석 · 날짜(오전 9시) · 가격 공식
 const test = require('node:test');
 const assert = require('node:assert/strict');
+// 계산 시험은 DB를 쓰지 않습니다. db.js는 불러오기만 해도 접속을 시도해 CI에서 1분을 기다리게 되므로 빈 것으로 바꿔 둡니다.
+const dbPath = require.resolve('../../db');
+require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {} };
 const { rollBoxes, makeRollContext, getBoxPrice, getUpgradeCost } = require('../../game/logic');
 const { TREASURE_BY_KEY, MYTHIC_PITY_LIMIT, UPGRADES } = require('../../game/config');
 const transcend = require('../../game/transcend');
@@ -253,11 +256,31 @@ test('던전 깊이: 5웨이브마다 1층, 층마다 단단해지고 보상은 
   assert.equal(H.waveStones(10, 0), 0);
 });
 
-test('자유 사냥터: 구역 수준은 M · M+2 · M+4(최대 50), 같은 체력을 잡으면 던전 웨이브의 60%', () => {
+test('자유 사냥터: 구역 수준은 M · M+2 · M+4(최대 50), 같은 체력을 잡으면 던전 웨이브의 40%', () => {
   assert.deepEqual(H.fieldZones(10).map(z => z.level), [10, 12, 14]);
   assert.deepEqual(H.fieldZones(49).map(z => z.level), [49, 50, 50]);
   const sum = H.waveMonsters(1, 1).reduce((a, k) => a + H.fieldKillReward(10, k).boxes, 0);
-  assert.ok(Math.abs(sum - 5 * 0.6) < 0.01);
+  assert.ok(Math.abs(sum - 5 * 0.4) < 0.01);
+  assert.ok(H.fieldKillXp(10, 'normal') < H.killXp(10, 'normal') && H.fieldKillXp(1, 'normal') >= 1, '경험치도 던전보다 적게');
+});
+
+test('장비 칸 정리: 지금 낀 것보다 기본 능력치가 낮고 강화하지 않은 것만 골라냄', () => {
+  const g = (id, slot, rarity, level, more = {}) => ({ id, slot, rarity, level, enhance: 0, equipped: false, ...more });
+  const bag = [
+    g(1, 'weapon', 'epic', 20, { equipped: true, enhance: 10 }),
+    g(2, 'weapon', 'common', 20),
+    g(3, 'weapon', 'common', 10, { enhance: 3 }), // 강화한 것은 남김
+    g(4, 'weapon', 'mythic', 20),                 // 지금은 약해도 강화하면 더 셈
+    g(5, 'charm', 'common', 1),                   // 낀 부적이 없음
+  ];
+  assert.deepEqual(H.spareGear(bag).map(x => x.id), [2]);
+  assert.equal(H.weakestGear(bag, g(0, 'weapon', 'mythic', 30)).id, 2);
+  const junk = g(0, 'weapon', 'common', 1);
+  assert.equal(H.weakestGear(bag, junk), junk, '새 장비가 가장 약하면 새 장비를 분해');
+  // 강화해 둔 것만 남아 있으면: 평범한 새 장비는 새 장비를, 지금 낀 것보다 좋은 새 장비는 예전 장비를 분해
+  const kept = [bag[0], bag[2]], plain = g(0, 'weapon', 'common', 20);
+  assert.equal(H.weakestGear(kept, plain), plain);
+  assert.equal(H.weakestGear(kept, g(0, 'weapon', 'mythic', 20)).id, 3);
 });
 
 const Q = require('../../game/quests');

@@ -74,6 +74,8 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── check-emoji.js         화면에 나갈 이모지가 icons.js에 모두 등록됐는지 검사
 │   ├── retention-report.js    재미 지표 (잔존율·진행 도달률, 주간 백업 때 자동 출력)
 │   ├── economy-report.js      경제 밸런스 표 (분당 수입 대비 가격·보상, 주간 백업 때 자동 출력)
+│   ├── month-sim/             한 달 플레이 봇: 진짜 서버를 가상 시계로 돌려 30일을 몇 분에 플레이 (밸런스 확인용, 로컬 DB만)
+│   │                          play.js 한 달 플레이 · report.js 결과 표 · compare.js 던전/자유 사냥터 1분당 보상
 │   ├── bump-version.js        화면 버전 올리기 (index.html ?v= · version.json · sw.js)
 │   ├── render-store-assets.js 앱 아이콘 PNG · 스토어 그래픽 생성 (Playwright 필요)
 │   └── store-screenshots.js   스토어 스크린샷 7장 (로컬 서버 + 꾸민 데모 계정, Playwright 필요)
