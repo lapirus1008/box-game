@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://box-game-6y1g.onrender.com wss://box-game-6y1g.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 저장된 로그인이 있으면 처음부터 "자동 로그인 중"만 보이게 + 서비스 워커 등록 -->
-<script src="boot.js?v=20261223b"></script>
+<script src="boot.js?v=20261224a"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="광장에 모여 던전을 사냥하고, 상자를 열어 신화 100종을 모으는 게임.">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261223b">
+<link rel="stylesheet" href="style.css?v=20261224a">
 </head>
 <body>
 
@@ -433,7 +433,8 @@
       <h4>방</h4>
       <p>광장의 "사냥하기"에서 방을 만들거나 열린 방에 들어갑니다. 최대 4명이 함께합니다.</p>
       <h4>던전</h4>
-      <p>웨이브를 깨며 내려갑니다. 5웨이브가 1층이고, 층마다 몬스터가 강해지고 보상이 커집니다. 5웨이브마다 상자 대장이 나오고 보상이 3배입니다. 제한 시간을 넘기면 마지막 대장 다음 웨이브부터 다시 합니다.</p>
+      <p>웨이브를 깨며 내려갑니다. 5웨이브가 1층이고, 층마다 몬스터가 강해지고 보상이 커집니다. 5웨이브마다 상자 대장이 나옵니다. 보상이 3배이고 신화 조각과 장비도 줍니다. 제한 시간을 넘기면 마지막 대장 다음 웨이브부터 다시 합니다.</p>
+      <p>방을 만들 때 시작 층을 고를 수 있습니다. 내 최고 기록의 절반까지 바로 내려갑니다.</p>
       <h4>자유 사냥터</h4>
       <p>구역마다 수준이 다른 몬스터가 계속 나옵니다. 시간 제한이 없고, 먼저 때리지 않으면 공격받지 않습니다. 보상은 던전보다 적고, 준 피해만큼 10초마다 받습니다.</p>
       <h4>싸우기</h4>
@@ -441,7 +442,7 @@
       <h4>반격 피하기</h4>
       <p>바닥에 빨간 범위가 차오르면 그 밖으로 피하십시오. 범위 안에 있으면 잠깐 기절합니다(피해는 없습니다). 얼음 결박으로 멈추면 반격도 취소됩니다.</p>
       <h4>함께 사냥</h4>
-      <p>던전에서는 누가 잡아도 모두 경험치를 받습니다. 40초 동안 싸우지 않은 사람은 보상을 받지 못합니다.</p>
+      <p>함께 싸우는 사람이 한 명 늘 때마다 상자 · 강화석 · 신화 조각을 20%씩 더 받습니다. 던전에서는 누가 잡아도 모두 경험치와 장비를 각자 받습니다. 자유 사냥터에서는 사람이 많을수록 몬스터가 빨리 다시 나옵니다. 40초 동안 싸우지 않은 사람은 보상을 받지 못합니다.</p>
       <h4>다시 들어오기</h4>
       <p>화면을 껐다 켜거나 연결이 끊겨도 3분 안이면 같은 방으로 돌아옵니다.</p>
       <h4>장비 · 레벨</h4>
@@ -872,9 +873,14 @@
               <input type="range" id="huntLevel" min="1" max="3" value="1">
               <span class="hunt-level-val" id="huntLevelVal">Lv 1</span>
               <button class="btn-primary hunt-create-btn" id="huntCreateBtn">방 만들기</button>
+              <!-- 던전 시작 층: 최고 기록의 절반까지 (고를 층이 1층뿐이면 숨김) -->
+              <label for="huntFloor" class="hunt-floor-row">시작 층</label>
+              <input type="range" id="huntFloor" class="hunt-floor-row" min="1" max="1" value="1">
+              <span class="hunt-level-val hunt-floor-row" id="huntFloorVal">1층</span>
             </div>
             <p class="hunt-hint" id="huntCreateHint"></p>
             <p class="hunt-hint" id="huntBest"></p>
+            <p class="hunt-hint hunt-together" id="huntTogether"></p>
             <div class="hunt-room-list" id="huntRoomList"></div>
             <div class="hunt-sec-foot">
               <button class="link-btn hunt-refresh" id="huntRefreshBtn">새로고침</button>
@@ -909,7 +915,7 @@
       <!-- 늘 보이는 조이스틱 (아래 가운데) · 오른쪽 아래 공격(광장 · 사냥방) · 배운 스킬 버튼 (강타 · 회오리 · 얼음 결박, game/lobbyskills.js) -->
       <!-- 광장에서만: 사냥하기(방 목록 열기) -->
       <div class="lobby-dock" id="lobbyDock">
-        <button class="dock-btn hunt" id="goHuntBtn"><span class="dock-ic">⚔</span><span class="dock-text"><b>사냥하기</b><small>던전 · 사냥터</small></span></button>
+        <button class="dock-btn hunt" id="goHuntBtn"><span class="dock-ic">⚔</span><span class="dock-text"><b>사냥하기</b><small id="goHuntSub">던전 · 사냥터</small></span></button>
       </div>
       <div class="lobby-joy hidden" id="lobbyJoy"><span class="ls-knob"></span></div>
       <div class="lobby-actions hidden" id="lobbyActions">
@@ -942,11 +948,11 @@
 
 <!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
 
-<script src="art/manifest.js?v=20261223b"></script>
-<script src="profanity.js?v=20261223b"></script>
-<script src="fx.js?v=20261223b"></script>
-<script src="icons.js?v=20261223b"></script>
-<script src="app.js?v=20261223b"></script>
+<script src="art/manifest.js?v=20261224a"></script>
+<script src="profanity.js?v=20261224a"></script>
+<script src="fx.js?v=20261224a"></script>
+<script src="icons.js?v=20261224a"></script>
+<script src="app.js?v=20261224a"></script>
 
 </body>
 </html>

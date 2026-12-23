@@ -2775,9 +2775,12 @@ body.in-game > .card::-webkit-scrollbar{ display:none; }
 .hunt-sec-head{ display:flex; align-items:center; gap:8px; }
 .hunt-sec-head .lobby-rooms-sec{ margin:0; color:#ffb48a; }
 .hunt-me{ flex:1; min-width:0; text-align:right; font-size:11px; color:var(--gold); white-space:nowrap; }
-.hunt-create{ display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,0.06); }
-.hunt-create label{ font-size:12px; color:var(--ink-dim); white-space:nowrap; }
-.hunt-create input[type=range]{ flex:1; min-width:0; accent-color:var(--gold); }
+.hunt-create{ display:grid; grid-template-columns:auto minmax(0,1fr) 44px auto; align-items:center; gap:6px 8px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,0.06); }
+.hunt-create .hunt-floor-row{ display:none; }
+.hunt-create.with-floor .hunt-floor-row{ display:block; }
+.hunt-create.with-floor .hunt-create-btn{ grid-column:4; grid-row:1 / span 2; align-self:stretch; }
+.hunt-create label{ margin:0; font-size:12px; color:var(--ink-dim); white-space:nowrap; }
+.hunt-create input[type=range]{ width:100%; min-width:0; height:30px; margin:0; padding:0; border:0; background:none; accent-color:var(--gold); } /* padding 이 있으면 손잡이가 끝까지 안 감 */
 .hunt-level-val{ width:44px; text-align:center; font-weight:800; color:var(--gold); }
 .hunt-create-btn{ margin:0; padding:8px 12px; width:auto; font-size:13px; white-space:nowrap; }
 .hunt-hint{ margin:0 4px; font-size:11px; color:var(--ink-dim); }
@@ -3054,6 +3057,10 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 .hunt-mode.active{ border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
 .hunt-mode.active b{ color:var(--gold); }
 #huntBest{ color:var(--gold); }
+.hunt-together{ color:#9be0b0; }
+.dock-text small.on{ color:#9be0b0; font-weight:700; }
+.hunt-bonus{ flex:0 0 auto; display:flex; flex-direction:column; justify-content:center; padding:3px 8px; border-radius:8px; background:rgba(60,140,90,0.45); font-size:11px; line-height:1.3; text-align:center; }
+.hunt-bonus small{ font-size:10px; color:#c9f3d5; }
 /* 자유 사냥터 구역 */
 .hunt-zone{ position:absolute; border-radius:50%; border:3px dashed rgba(255,255,255,.35); pointer-events:none; }
 .hunt-zone span{ position:absolute; left:50%; top:-14px; transform:translateX(-50%); padding:3px 10px; border-radius:8px; background:#7a4f2a; color:#ffe9c2; font-size:13px; font-weight:800; white-space:nowrap; }
@@ -3066,7 +3073,6 @@ button.settings-version{ display:block; margin:4px auto 8px; font-size:11px; col
 #lobbyView.rooms-open .lobby-actions, #lobbyView.rooms-open .lobby-move-hint, #lobbyView.rooms-open .lobby-perks{ display:none !important; }
 #lobbyView.rooms-open .lobby-rooms{ max-height:calc(100vh - env(safe-area-inset-bottom, 0px) - 80px); }
 #lobbyView.hunting #lobbyRoomsBtn{ display:none; }
-.hunt-create input[type=range]{ margin:0; }
 
 /* ── 탭 바 없이 이동 (2026-12-22): 광장 오른쪽 위 상자방 · 가방, 광장 안 상자방 표지판, 각 화면의 돌아가기 ── */
 .lobby-nav{ align-self:flex-end; display:flex; gap:6px; height:30px; margin-bottom:-36px; position:relative; z-index:21; } /* 채팅 접기 단추와 같은 줄 */

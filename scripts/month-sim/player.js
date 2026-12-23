@@ -103,7 +103,7 @@ class Player {
     if (this.room) await this.leaveRoom();
     level = Math.max(1, Math.min(level, this.level + 2, 50));
     this.roomClosed = false;
-    for (let k = 0; k < 4 && !this.room; k++) { this.send({ t: 'hcreate', level, mode }); for (let i = 0; i < 25 && !this.room; i++) await sleep(20); if (!this.room) await sleep(4000); }
+    for (let k = 0; k < 4 && !this.room; k++) { this.send({ t: 'hcreate', level, mode, floor: 999 }); for (let i = 0; i < 25 && !this.room; i++) await sleep(20); if (!this.room) await sleep(4000); }
     if (!this.room) return false;
     this.run = { mode, level, t0: Date.now(), top: 0, clears: 0, clearMs: 0, fails: 0, myLevel: this.level };
     return true;

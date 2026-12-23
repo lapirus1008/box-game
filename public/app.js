@@ -3576,8 +3576,12 @@ function handleLobbyMessage(msg){
   if (typeof msg.t === 'string' && msg.t[0] === 'h' && typeof handleHuntMessage === 'function') { handleHuntMessage(msg); return; }
   if (msg.t === 'rooms') {
     lobbyRoomList = msg.rooms;
-    if (!lobbyRoomsEl.classList.contains('hidden')) renderLobbyRooms();
+    if (!lobbyRoomsEl.classList.contains('hidden')) {
+      renderLobbyRooms();
+      if ((msg.hunt || 0) !== hunt.open) lobbySend({ t: 'hlist' }); // 목록을 보는 동안 사냥방이 생기거나 사라지면 새로 받음
+    }
     updateLobbyCount();
+    renderHuntOpen(msg.hunt || 0);
   } else if (msg.t === 'allfull') {
     // 모든 방이 가득: 지형 대신 목록만 보여주고 기다림
     lobbyRetry = 0;
@@ -5680,7 +5684,7 @@ const huntHudEl = document.getElementById('huntHud');
 const huntAttackBtn = document.getElementById('huntAttackBtn');
 const hunt = { room: null, me: null, hunter: null, members: new Map(), monsters: new Map(), skills: {}, perks: { rangePx: 0 },
   range: { hitPx: 120, bossBonusPx: 60 }, target: null, endsAt: 0, timer: null, myLevel: 1, lastTapAt: 0, lastFarAt: 0,
-  dirty: false, bannerTimer: null, rooms: [], best: {}, createMode: 'dungeon', stunUntil: 0 };
+  dirty: false, bannerTimer: null, rooms: [], best: {}, starts: [], open: 0, partyPct: 20, createMode: 'dungeon', stunUntil: 0 };
 
 function huntMonArt(kind){
   return (window.GameIcons && (GameIcons.artSrc(HUNT_MON_ART[kind]) || GameIcons.artSrc('lobby/mimic'))) || lobbyArt('lobby/mimic', 'gold_chest');
@@ -5709,6 +5713,13 @@ function huntNearest(){
   return best;
 }
 
+// "사냥하기" 단추 아래 글: 지금 들어갈 수 있는 사냥방이 있으면 그 수 (함께 할 사람이 있는지 광장에서 바로 보이게)
+function renderHuntOpen(n){
+  hunt.open = n;
+  const el = document.getElementById('goHuntSub');
+  el.textContent = n > 0 ? `열린 방 ${n}개` : '던전 · 사냥터';
+  el.classList.toggle('on', n > 0);
+}
 // ── 방 목록 (광장 "사냥하기" 목록 안) ──
 function renderHuntRooms(){
   const list = document.getElementById('huntRoomList');
@@ -5741,9 +5752,19 @@ function updateHuntLevelPicker(){
   });
   const best = Number(hunt.best[input.value]) || 0;
   const lv = Number(input.value);
+  // 던전 시작 층: 최고 기록의 절반까지 (서버가 수준마다 계산해 보냄). 직접 고르지 않으면 고를 수 있는 가장 깊은 층
+  const floorInput = document.getElementById('huntFloor');
+  const floorMax = field ? 1 : Math.max(1, Number(hunt.starts[lv - 1]) || 1);
+  floorInput.max = String(floorMax);
+  floorInput.value = String(floorInput.dataset.touched ? Math.min(floorMax, Number(floorInput.dataset.touched)) : floorMax);
+  document.getElementById('huntFloorVal').textContent = `${floorInput.value}층`;
+  document.querySelector('.hunt-create').classList.toggle('with-floor', floorMax > 1);
+  const from = (Number(floorInput.value) - 1) * 5 + 1;
   document.getElementById('huntBest').textContent = field
     ? `Lv ${lv} · ${Math.min(50, lv + 2)} · ${Math.min(50, lv + 4)} 몬스터가 구역마다 나옵니다.`
+    : floorMax > 1 ? `${best ? `최고 기록 ${best}웨이브` : '다른 수준의 기록으로'} · ${from}웨이브부터 시작`
     : best ? `이 수준 최고 기록 ${best}웨이브` : '이 수준은 아직 기록이 없습니다.';
+  document.getElementById('huntTogether').textContent = `함께 싸우면 한 사람마다 상자 · 강화석 · 조각을 ${hunt.partyPct}%씩 더 받습니다. 장비도 각자 받습니다.`;
   const diff = lv - hunt.myLevel;
   document.getElementById('huntCreateHint').textContent = diff > 0 ? '내 레벨보다 높은 방입니다. 보상이 크지만 몬스터가 단단합니다.'
     : diff < -3 ? '쉬운 방입니다. 보상과 경험치가 적습니다.' : '내 레벨에 맞는 방입니다.';
@@ -5773,11 +5794,12 @@ function renderHuntParty(){
   if (!room) return;
   document.getElementById('huntParty').classList.toggle('hidden', hunt.members.size < 2); // 혼자면 파티 줄을 숨겨 화면을 넓게
   const field = room.mode === 'field'; // 자유 사냥터는 웨이브가 없어 피해 합계를 보여 주지 않음
+  const bonus = (hunt.members.size - 1) * hunt.partyPct; // 함께 싸우는 사람 수만큼 보상 +% (서버 game/hunt.js partyRewardX)
   document.getElementById('huntParty').innerHTML = [...hunt.members.values()].map(m => `
     <span class="hunt-member ${m.id === hunt.me ? 'me' : ''}">
       <b>${room.hostId === m.id ? '<i class="hunt-host">방장</i> ' : ''}${escapeHtml(m.nickname)}</b>
       <small>Lv ${m.level}${field ? '' : ` · ${formatGold(Math.round(m.dmg || 0))}`}</small>
-    </span>`).join('');
+    </span>`).join('') + (bonus > 0 ? `<span class="hunt-bonus"><small>보상</small><b>+${bonus}%</b></span>` : '');
   lobbyStatusEl.textContent = `⚔ 사냥 ${hunt.members.size}/4명`;
 }
 function renderHuntXp(){
@@ -5933,6 +5955,7 @@ function enterHuntRoom(msg){
   hunt.room = msg.room; hunt.me = msg.me; hunt.hunter = msg.hunter; hunt.skills = msg.skills || {};
   hunt.perks = msg.perks || { rangePx: 0 }; hunt.range = msg.range || hunt.range;
   hunt.myLevel = msg.hunter.level;
+  hunt.partyPct = msg.partyPct || hunt.partyPct;
   hunt.best = msg.hunter.best || {};
   const field = msg.room.mode === 'field';
   msg.room.members.forEach(m => hunt.members.set(m.id, m));
@@ -6011,6 +6034,9 @@ function handleHuntMessage(msg){
     hunt.myLevel = msg.myLevel || hunt.myLevel || 1;
     hunt.rooms = msg.rooms || [];
     hunt.best = msg.best || {};
+    hunt.starts = msg.starts || [];
+    hunt.open = hunt.rooms.filter(r => r.count < r.max).length;
+    renderHuntOpen(hunt.open);
     updateHuntLevelPicker();
     renderHuntRooms();
     return;
@@ -6032,7 +6058,7 @@ function handleHuntMessage(msg){
     hunt.members.set(msg.member.id, msg.member);
     if (!lobbyPlayers.has(msg.member.id)) addLobbyPlayer(msg.member);
     renderHuntParty();
-    if (msg.member.id !== hunt.me) huntLog(`${msg.member.nickname}님이 들어왔습니다.`);
+    if (msg.member.id !== hunt.me) huntLog(`${msg.member.nickname}님이 들어왔습니다. 함께 싸우면 상자 · 강화석 · 조각을 ${(hunt.members.size - 1) * hunt.partyPct}% 더 받습니다.`);
   } else if (msg.t === 'hleave') {
     const m = hunt.members.get(msg.id);
     hunt.members.delete(msg.id);
@@ -6118,7 +6144,7 @@ function handleHuntMessage(msg){
     hunt.hunter = { ...hunt.hunter, ...msg.level };
     renderHuntXp();
     const got = [huntRewardText(msg), msg.week ? `랭킹 +${formatGold(msg.week.gain)}점` : ''].filter(Boolean).join(' · ');
-    if (got) huntLog(`${msg.wave ? `${msg.wave}웨이브 보상` : '사냥 보상'} · ${got}`, 'reward');
+    if (got) huntLog(`${msg.wave ? `${msg.wave}웨이브 보상` : '사냥 보상'}${msg.party > 1 ? ` (함께 +${(msg.party - 1) * hunt.partyPct}%)` : ''} · ${got}`, 'reward');
     if (msg.week) {
       if (msg.week.rank < (hunt.weekRank || 0)) huntLog(`주간 사냥 랭킹 ${formatGold(msg.week.rank)}위로 올라섰습니다.`, 'reward');
       hunt.weekRank = msg.week.rank;
@@ -6158,7 +6184,9 @@ function handleHuntMessage(msg){
 // ── 입력 ──
 document.getElementById('huntRefreshBtn').addEventListener('click', () => lobbySend({ t: 'hlist' }));
 document.getElementById('huntLevel').addEventListener('input', function(){ this.dataset.touched = '1'; updateHuntLevelPicker(); });
-document.getElementById('huntCreateBtn').addEventListener('click', () => lobbySend({ t: 'hcreate', mode: hunt.createMode, level: Number(document.getElementById('huntLevel').value) }));
+// 끝까지 밀면 "가장 깊은 층"으로 두어, 기록이 늘면 시작 층도 함께 깊어짐
+document.getElementById('huntFloor').addEventListener('input', function(){ this.dataset.touched = this.value === this.max ? '' : this.value; updateHuntLevelPicker(); });
+document.getElementById('huntCreateBtn').addEventListener('click', () => lobbySend({ t: 'hcreate', mode: hunt.createMode, level: Number(document.getElementById('huntLevel').value), floor: Number(document.getElementById('huntFloor').value) }));
 document.querySelectorAll('[data-hunt-mode]').forEach(b => b.addEventListener('click', () => { hunt.createMode = b.dataset.huntMode; updateHuntLevelPicker(); }));
 document.getElementById('huntRoomList').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-hunt-join]');

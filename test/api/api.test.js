@@ -38,7 +38,7 @@ test.before(async () => {
   if (!exists.rows[0].t) await pool.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'base_schema.sql'), 'utf8'));
   server = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid',
+    env: { ...process.env, DATABASE_URL: DB_URL, PORT: String(PORT), JWT_SECRET: 'test-secret', MAIL_DEV_LOG: '1', NODE_ENV: 'test', HUNT_WAVE_GAP_MS: '600', APP_ONLY: '1', ADMIN_EMAIL: 'Admin@Test.invalid',
       EVENT_FORCE: 'off', // 주말 이벤트(두드리기 피버 등)가 열린 날에도 같은 결과가 나오도록
       HUNT_SETTLE_MS: '1500', // 자유 사냥터 보상을 금방 정산
       LOBBY_GOLDEN_GAP_MS: '1500' }, // 광장 황금 상자가 금방 나오게 (강타 시험)
@@ -1003,6 +1003,55 @@ test('던전: 웨이브를 깨면 수준별 최고 기록이 남고, 깨지 않�
   assert.ok(out.xp > 0);
   assert.deepEqual([out.boxes, out.shards, out.stones], [0, 0, 0]);
   c.ws.close();
+});
+
+test('던전 시작 층: 최고 기록의 절반까지 고를 수 있고, 넘게 보내면 그 끝으로', async () => {
+  // 방 만들기는 10초에 한 번이라 사람마다 하나씩 동시에
+  const enter = async (msg) => {
+    const u = await newUser();
+    await pool.query(`UPDATE users SET hunt_best = '{"1": 34}' WHERE id = $1`, [u.id]);
+    const c = await huntSocket(u);
+    c.send({ t: 'hlist' });
+    assert.deepEqual((await c.waitFor(x => x.t === 'hrooms')).starts, [4, 3, 3], '수준 1 · 2 · 3: 34 → 29 → 24웨이브의 절반');
+    c.send({ t: 'hcreate', level: 1, ...msg });
+    const { wave } = (await c.waitFor(x => x.t === 'hinit')).room;
+    if (msg.floor === 3) assert.equal((await c.waitFor(x => x.t === 'hwave')).wave, 11, '첫 웨이브도 고른 층에서');
+    c.ws.close();
+    return wave;
+  };
+  const waves = await Promise.all([{ floor: 3 }, { floor: 999 }, { floor: 'x' }, { floor: -5 }, {}, { mode: 'field', floor: 4 }].map(enter));
+  assert.deepEqual(waves, [11, 16, 1, 1, 1, 1], '3층 · 끝을 넘으면 4층 · 이상한 값과 안 보낸 예전 화면은 1층 · 자유 사냥터에는 층이 없음');
+});
+
+test('던전: 둘이 함께 깨면 보상 +20%, 대장 장비는 각자 하나씩, 광장에는 열린 방 수가 보임', async () => {
+  const people = [await newUser(), await newUser()];
+  for (const u of people) await pool.query(`INSERT INTO hunt_gear (user_id, slot, rarity, level, equipped) VALUES ($1, 'weapon', 'mythic', 50, TRUE)`, [u.id]);
+  const [a, b] = [await huntSocket(people[0]), await huntSocket(people[1])];
+  const watcher = await huntSocket(await newUser());
+  const before = (await watcher.waitFor(x => x.t === 'rooms')).hunt;
+  watcher.msgs.length = 0;
+  a.send({ t: 'hcreate', level: 1 });
+  const room = (await a.waitFor(x => x.t === 'hinit')).room;
+  await watcher.waitFor(x => x.t === 'rooms' && x.hunt === before + 1);
+  b.send({ t: 'hjoin', id: room.id });
+  await b.waitFor(x => x.t === 'hinit');
+  await a.waitFor(x => x.t === 'hwave');
+  a.send({ t: 'htestwave', wave: 5 }); // 대장 웨이브로 건너뜀
+  const wave = await a.waitFor(x => x.t === 'hwave' && x.wave === 5);
+  assert.equal(wave.monsters[0].kind, 'boss');
+  const half = (c, k) => wave.monsters.filter((_, i) => i % 2 === k).reduce((p, m) => p.then(() => c.kill(m)), Promise.resolve());
+  await Promise.all([half(a, 0), half(b, 1)]); // 대장은 a만 잡지만 장비는 b도 받음
+  const [ra, rb] = [await a.waitFor(x => x.t === 'hreward' && x.wave === 5), await b.waitFor(x => x.t === 'hreward' && x.wave === 5)];
+  const H = require('../../game/hunt');
+  for (const r of [ra, rb]) {
+    assert.equal(r.party, 2);
+    assert.deepEqual([r.boxes, r.shards, r.stones], [H.waveReward(1, 5, 0, 2).boxes, H.waveReward(1, 5, 0, 2).shards, H.waveStones(1, 5, 0, 2)]);
+    assert.ok(r.gear.length >= 1, '대장 장비를 각자 받음');
+  }
+  watcher.msgs.length = 0;
+  a.ws.close(); b.ws.close(); // 사냥방에서 바로 끊겨도 광장의 열린 방 수가 줄어듦
+  await watcher.waitFor(x => x.t === 'rooms' && x.hunt === before);
+  watcher.ws.close();
 });
 
 test('보안: 비밀번호를 바꾸면 예전 로그인 토큰은 거절되고, 지운 계정 · 다른 용도 서명은 로그인으로 못 씀', async () => {

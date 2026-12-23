@@ -79,7 +79,7 @@
   }
 
   // 문장 끝(. ! ? …) 뒤에 띄어쓰고 새 문장이 이어지는 자리. "_ - . 만"처럼 기호 앞이 빈칸이면 문장 끝으로 보지 않음
-  const SENTENCE_RE = /(?<=[^\s.])[.!?…]+\s+(?=[가-힣(“"'A-Z])/g;
+  const SENTENCE_RE = /(?<=[^\s.])[.!?…]+\s+(?=[가-힣(“"'A-Z])|(?<=[가-힣])[.!?…]+\s+(?=\d)/g; // 뒤쪽: 숫자로 시작하는 문장 ("…입니다. 5웨이브마다…")
   function hasSentenceBreak(text) {
     SENTENCE_RE.lastIndex = 0;
     return SENTENCE_RE.test(text);

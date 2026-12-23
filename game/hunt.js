@@ -6,7 +6,7 @@
 //  - 기준: 레벨 L 사람이 레벨 L 무기를 들고 레벨 L 방에서 혼자 초당 5번 두드리면 보통 몬스터를 약 4초에 잡도록
 //    몬스터 체력과 사람 피해가 같은 속도로 커집니다 (hp(M) = 20 × dmg(M)). 장비가 모자라면 느리고, 좋으면 빠름.
 //  - 높은 수준 방일수록 보상이 커져서(1.1배씩) 파티를 꾸려 높은 방에 가는 것이 이득. 파티 인원만큼 체력도 늘지만 덜 늘어남(0.7배씩).
-//  - 보상: 상자(세이브에서 바로 열림) · 신화 조각 · 사냥 장비. 하루 받을 수 있는 양에 상한 (경제가 터지지 않게)
+//  - 보상: 상자(세이브에서 바로 열림) · 강화석 · 신화 조각(대장만) · 사냥 장비. 함께 싸우면 사람마다 더 받음
 
 const LEVEL_MAX = 50;
 const TAP_RATE_REF = 5;      // 기준 두드리기 속도 (초당)
@@ -82,11 +82,28 @@ function monsterHp(M, kind, partySize, wave = 1) {
   return Math.max(5, Math.round(TTK_REF_SEC * TAP_RATE_REF * refDamage(M) * MONSTER_KINDS[kind].hpX * partyHpX(partySize) * depthHpX(wave)));
 }
 
-// 던전 깊이 (2026-12-22): 5웨이브 = 1층. 층마다 몬스터 체력 ×1.12, 보상 +15%(최대 3배)
+// 던전 깊이 (2026-12-22): 5웨이브 = 1층. 층마다 몬스터 체력 ×1.12, 보상 +15%(최대 4배)
 // 체력은 끝없이 늘어 언젠가 막히고(= 내 최고 기록), 강화할수록 더 깊이 내려감. 보상은 상한을 둬서 낮은 방에서 오래 버티는 것이 높은 방보다 이득이 되지 않게
 const floorOf = (wave) => Math.floor((Math.max(1, wave) - 1) / 5) + 1;
 const depthHpX = (wave) => Math.pow(1.12, floorOf(wave) - 1);
-const depthRewardX = (wave) => Math.min(3, 1 + 0.15 * (floorOf(wave) - 1));
+const DEPTH_REWARD_MAX = 4; // 21층부터. 3배(14층)였을 때는 깊이 시작할수록 몬스터만 단단해져서 1웨이브부터 하는 것보다 덜 벌었음 (2026-12-23 봇으로 재서 올림)
+const depthRewardX = (wave) => Math.min(DEPTH_REWARD_MAX, 1 + 0.15 * (floorOf(wave) - 1));
+
+// 시작 층 고르기 (2026-12-23 사용자 확인): 늘 1웨이브부터라 레벨 50은 처음 10분 동안 85웨이브를 의미 없이 지나갔음 → 최고 기록의 절반까지 골라 시작
+// 이 수준의 기록이 낮거나 없으면 다른 수준의 기록으로도 셈: 더 높은 방의 기록은 그대로, 낮은 방의 기록은 수준이 1 낮을 때마다 1층(5웨이브)씩 깎음
+// (레벨이 오를 때마다 새 방에서 처음부터 다시 하지 않게. 수준 1 = 몬스터 체력 약 1.08배, 1층 = 1.12배)
+const floorFirstWave = (floor) => (floor - 1) * 5 + 1;
+function startFloorMax(best, M) {
+  let wave = 0;
+  for (const [lv, w] of Object.entries(best || {})) wave = Math.max(wave, (Number(w) || 0) - 5 * Math.max(0, M - Number(lv)));
+  return Math.floor(wave / 10) + 1;
+}
+
+// 함께 하면 이득 (2026-12-23 사용자 확인): 함께 싸우는 사람이 1명 늘 때마다 상자 · 조각 · 강화석 +20% (4명 = +60%, 자유 사냥터는 경험치도)
+// 장비는 사람마다 따로 뽑음(lib/hunt.js killMonster)
+// 전에는 넷이 하면 혼자보다 상자가 9% 적고 장비는 1/3, 자유 사냥터는 같은 몬스터를 나눠 잡아 절반도 못 벌었음. +10%로는 둘이 해도 1%밖에 안 늘어 20%로 정함
+const PARTY_REWARD_PCT = 20;
+const partyRewardX = (n) => 1 + PARTY_REWARD_PCT / 100 * (Math.min(PARTY_MAX, Math.max(1, n)) - 1);
 
 // 웨이브: 몬스터 수 = 2 + 파티 인원, 5웨이브마다 보스 한 마리. 웨이브마다 제한 시간
 const WAVE_TIME_MS = 35 * 1000;
@@ -102,14 +119,17 @@ function waveMonsters(wave, partySize) {
 // 보상
 const rewardX = (M) => Math.pow(1.1, M - 1);
 const killXp = (M, kind) => Math.round(6 * Math.pow(1.08, M - 1) * MONSTER_KINDS[kind].xpX);
-// 웨이브를 깨면 (사람마다): 상자 · 신화 조각. 부적이 있으면 +%
-function waveReward(M, wave, charmPct = 0) {
+// 신화 조각은 예전의 약 1/10 (2026-12-23 사용자 확인): 하루 80~100개로 생각했는데 실제로는 5천~12만 개라 각성 · 도감이 보름이면 끝났음
+// 던전은 대장 웨이브에서만(예전 5웨이브 합계 = 보통 4 + 대장 3 = 7 → 0.7), 자유 사냥터와 장비 분해는 1/10
+const SHARD_X = 0.1;
+// 웨이브를 깨면 (사람마다): 상자, 대장 웨이브면 신화 조각도. 부적이 있으면 +%, party = 함께 싸운 사람 수
+function waveReward(M, wave, charmPct = 0, party = 1) {
   if (wave < 1) return { boxes: 0, shards: 0 }; // 웨이브를 깨지 않고 나감
   const boss = wave % 5 === 0;
-  const k = (1 + charmPct / 100) * (boss ? 3 : 1) * depthRewardX(wave);
+  const k = (1 + charmPct / 100) * depthRewardX(wave) * partyRewardX(party);
   return {
-    boxes: Math.round((1 + M * 0.4) * k),
-    shards: Math.round(Math.max(1, M / 4) * k),
+    boxes: Math.round((1 + M * 0.4) * (boss ? 3 : 1) * k),
+    shards: boss ? Math.max(1, Math.round(Math.max(1, M / 4) * 7 * SHARD_X * k)) : 0,
   };
 }
 // 하루 상한 (사람마다, 한국 시간 오전 9시 기준 하루)
@@ -166,7 +186,7 @@ function rollEnhance(next, gauge = 0, rand = Math.random) {
   return { ok: false, gauge: Math.min(100, Math.round((gauge + row.rate * ENHANCE_GAUGE_PER_FAIL) * 10) / 10), guaranteed: false };
 }
 // 분해: 신화 조각 + 강화석 (기본 + 지금까지 강화에 든 강화석의 절반을 돌려줌 → 더 좋은 장비로 갈아타도 덜 아까움)
-const dismantleShards = (level, rarity) => Math.max(1, Math.round((1 + level / 5) * (GEAR_RARITIES.indexOf(rarity) + 1)));
+const dismantleShards = (level, rarity) => Math.max(1, Math.round((1 + level / 5) * (GEAR_RARITIES.indexOf(rarity) + 1) * SHARD_X));
 function dismantleStones(level, rarity, enhance = 0) {
   let spent = 0;
   for (let n = 1; n <= enhance; n++) spent += enhanceCost(n, level).stones;
@@ -188,11 +208,11 @@ function weakestGear(bag, fresh) {
   const loose = bag.filter(g => !g.equipped), plain = loose.filter(g => !g.enhance);
   return [...(plain.length || worth(fresh) <= 1 ? plain : loose), fresh].reduce((a, b) => (worth(b) <= worth(a) ? b : a));
 }
-// 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 부적 +%
-function waveStones(M, wave, charmPct = 0) {
+// 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 부적 +%, 함께 싸우면 +%
+function waveStones(M, wave, charmPct = 0, party = 1) {
   if (wave < 1) return 0;
   const boss = wave % 5 === 0;
-  return Math.round((2 + M * 0.2) * (1 + charmPct / 100) * (boss ? 3 : 1) * depthRewardX(wave));
+  return Math.round((2 + M * 0.2) * (1 + charmPct / 100) * (boss ? 3 : 1) * depthRewardX(wave) * partyRewardX(party));
 }
 
 // ── 자유 사냥터 (2026-12-22 사용자 요청): 웨이브 · 제한 시간 · 실패 없이 구역마다 다시 나오는 몬스터를 잡는 방 ──
@@ -205,18 +225,18 @@ const FIELD_ZONES = [
 const FIELD_ZONE_RADIUS_PX = 180;
 const FIELD_CAMP = { x: 0.5, y: 0.78 };
 const FIELD_KINDS = ['normal', 'normal', 'normal', 'fast', 'tank']; // 구역마다 항상 이만큼
-const FIELD_RESPAWN_MS = 8000;
+const FIELD_RESPAWN_MS = 8000;  // 잡으면 이 시간 뒤 같은 구역에 다시 나옴. 함께 싸우는 사람 수만큼 빨라짐 (같은 몬스터를 나눠 잡느라 혼자보다 못 벌지 않게)
 const FIELD_ANGER_MS = 10000;   // 먼저 때린 몬스터만 이 시간 동안 다가오고 반격함 (가만히 있으면 안전)
 const fieldZones = (M) => FIELD_ZONES.map(z => ({ name: z.name, x: z.x, y: z.y, radius: FIELD_ZONE_RADIUS_PX, level: Math.min(LEVEL_MAX, M + z.addLevel) }));
 // 한 마리 보상(소수, 모아서 정산). 던전 보통 웨이브(체력 합 2.7)를 체력만큼 나눈 값의 40% → 던전이 더 벌지만 편하게 모임
 // 2026-12-23: 60%였는데, 웨이브 사이 쉬는 시간이 없어서 실제로는 던전보다 상자 13~29% · 경험치 31~46%를 더 줬음(Lv 10~20, 봇으로 잼).
-// 지금 값이면 1분에 버는 양이 던전의 약 60~80%
+// 지금 값이면 1분에 버는 양이 던전의 약 45~75% (레벨이 높을수록 던전의 깊은 층이 유리)
 const FIELD_REWARD_X = 0.4;
 const FIELD_XP_X = 0.65;
-const fieldKillXp = (M, kind) => Math.max(1, Math.round(killXp(M, kind) * FIELD_XP_X));
-function fieldKillReward(M, kind, charmPct = 0) {
-  const k = MONSTER_KINDS[kind].hpX / 2.7 * FIELD_REWARD_X * (1 + charmPct / 100);
-  return { boxes: (1 + M * 0.4) * k, shards: Math.max(1, M / 4) * k, stones: (2 + M * 0.2) * k };
+const fieldKillXp = (M, kind, party = 1) => Math.max(1, Math.round(killXp(M, kind) * FIELD_XP_X * partyRewardX(party))); // 던전은 모두가 경험치를 그대로 받지만 여기서는 나누므로 +%
+function fieldKillReward(M, kind, charmPct = 0, party = 1) {
+  const k = MONSTER_KINDS[kind].hpX / 2.7 * FIELD_REWARD_X * (1 + charmPct / 100) * partyRewardX(party);
+  return { boxes: (1 + M * 0.4) * k, shards: Math.max(1, M / 4) * k * SHARD_X, stones: (2 + M * 0.2) * k };
 }
 
 // 방 만들기 · 들어가기 제한
@@ -238,6 +258,6 @@ module.exports = {
   rewardX, killXp, waveReward, DAILY_CAP, gearDropChance, enhanceCost, dismantleShards, ROOM_LIMITS,
   ENHANCE_TABLE, enhanceMult, rollEnhance, dismantleStones, waveStones, MAT_VALUE,
   gearBase, spareGear, weakestGear,
-  floorOf, depthHpX, depthRewardX, fieldZones, fieldKillReward, fieldKillXp, FIELD_CAMP, FIELD_KINDS, FIELD_RESPAWN_MS, FIELD_ANGER_MS, FIELD_ZONE_RADIUS_PX,
+  floorOf, floorFirstWave, startFloorMax, depthHpX, depthRewardX, PARTY_REWARD_PCT, partyRewardX, fieldZones, fieldKillReward, fieldKillXp, FIELD_CAMP, FIELD_KINDS, FIELD_RESPAWN_MS, FIELD_ANGER_MS, FIELD_ZONE_RADIUS_PX,
   MONSTER_SLAM, SLAM_TRIGGER_PX, SLAM_COOLDOWN_MS,
 };
