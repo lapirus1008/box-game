@@ -186,7 +186,7 @@ function rollEnhance(next, gauge = 0, rand = Math.random) {
   if (rand() * 100 < row.rate) return { ok: true, gauge: 0, guaranteed: false };
   return { ok: false, gauge: Math.min(100, Math.round((gauge + row.rate * ENHANCE_GAUGE_PER_FAIL) * 10) / 10), guaranteed: false };
 }
-// 분해: 신화 조각 + 강화석 (기본 + 지금까지 강화에 든 강화석의 절반을 돌려줌 → 더 좋은 장비로 갈아타도 덜 아까움)
+// 분해: 신화 조각 + 강화석 (기본 + 강화 단계마다 한 번 값의 절반 → 더 좋은 장비로 갈아타도 덜 아까움. 실패에 쓴 강화석은 돌아오지 않음)
 const dismantleShards = (level, rarity) => Math.max(1, Math.round((1 + level / 5) * (GEAR_RARITIES.indexOf(rarity) + 1) * SHARD_X));
 function dismantleStones(level, rarity, enhance = 0) {
   let spent = 0;
@@ -202,7 +202,7 @@ function spareGear(bag) {
   return bag.filter(g => !g.equipped && !g.enhance && on[g.slot] !== undefined && gearBase(g) <= on[g.slot]);
 }
 // 장비 칸이 가득일 때 대신 분해할 장비: 필요 없는 것 중 가장 약한 것(낀 장비에 견준 비율). 새로 얻은 것이 가장 약하면 새 장비.
-// 강화한 장비는 고르지 않음. 단, 강화한 것만 남아 있는데 새 장비가 지금 낀 것보다 좋으면 예전에 강화해 쓰던 것 중 가장 약한 것(강화석 절반은 돌아옴)
+// 강화한 장비는 고르지 않음. 단, 강화한 것만 남아 있는데 새 장비가 지금 낀 것보다 좋으면 예전에 강화해 쓰던 것 중 가장 약한 것(강화석 일부는 돌아옴)
 function weakestGear(bag, fresh) {
   const on = Object.fromEntries(bag.filter(g => g.equipped).map(g => [g.slot, gearBase(g)]));
   const worth = (g) => (on[g.slot] ? gearBase(g) / on[g.slot] : 10 + gearBase(g) / 1000); // 그 부위에 낀 것이 없으면 소중함
