@@ -86,10 +86,10 @@ function monsterHp(M, kind, partySize, wave = 1) {
 // 체력은 끝없이 늘어 언젠가 막히고(= 내 최고 기록), 강화할수록 더 깊이 내려감. 보상은 상한을 둬서 낮은 방에서 오래 버티는 것이 높은 방보다 이득이 되지 않게
 const floorOf = (wave) => Math.floor((Math.max(1, wave) - 1) / 5) + 1;
 const depthHpX = (wave) => Math.pow(1.12, floorOf(wave) - 1);
-const DEPTH_REWARD_MAX = 4; // 21층부터. 3배(14층)였을 때는 깊이 시작할수록 몬스터만 단단해져서 1웨이브부터 하는 것보다 덜 벌었음 (2026-12-23 봇으로 재서 올림)
+const DEPTH_REWARD_MAX = 4; // 21층부터. 3배(14층)면 강한 사람은 시작 층부터 거의 상한이라 더 내려가도 보상이 그대로였음 (2026-12-24)
 const depthRewardX = (wave) => Math.min(DEPTH_REWARD_MAX, 1 + 0.15 * (floorOf(wave) - 1));
 
-// 시작 층 고르기 (2026-12-23 사용자 확인): 늘 1웨이브부터라 레벨 50은 처음 10분 동안 85웨이브를 의미 없이 지나갔음 → 최고 기록의 절반까지 골라 시작
+// 시작 층 고르기 (2026-12-23 사용자 확인): 늘 1웨이브부터라 레벨 50은 처음 10분 동안 쉬운 50웨이브를 지나가기만 했음 → 최고 기록의 절반까지 골라 시작
 // 이 수준의 기록이 낮거나 없으면 다른 수준의 기록으로도 셈: 더 높은 방의 기록은 그대로, 낮은 방의 기록은 수준이 1 낮을 때마다 1층(5웨이브)씩 깎음
 // (레벨이 오를 때마다 새 방에서 처음부터 다시 하지 않게. 수준 1 = 몬스터 체력 약 1.08배, 1층 = 1.12배)
 const floorFirstWave = (floor) => (floor - 1) * 5 + 1;
@@ -101,7 +101,8 @@ function startFloorMax(best, M) {
 
 // 함께 하면 이득 (2026-12-23 사용자 확인): 함께 싸우는 사람이 1명 늘 때마다 상자 · 조각 · 강화석 +20% (4명 = +60%, 자유 사냥터는 경험치도)
 // 장비는 사람마다 따로 뽑음(lib/hunt.js killMonster)
-// 전에는 넷이 하면 혼자보다 상자가 9% 적고 장비는 1/3, 자유 사냥터는 같은 몬스터를 나눠 잡아 절반도 못 벌었음. +10%로는 둘이 해도 1%밖에 안 늘어 20%로 정함
+// 전에는 넷이 하면 혼자보다 던전 상자가 6~14% 적고 장비는 1/3, 자유 사냥터는 같은 몬스터를 나눠 잡아 절반쯤 벌었음
+// 봇으로 재서 20%로 정함: 던전 상자가 둘이면 +12~21%, 넷이면 +37~51% (+10%로는 둘이 해도 0~9%라 티가 안 남)
 const PARTY_REWARD_PCT = 20;
 const partyRewardX = (n) => 1 + PARTY_REWARD_PCT / 100 * (Math.min(PARTY_MAX, Math.max(1, n)) - 1);
 
@@ -229,8 +230,8 @@ const FIELD_RESPAWN_MS = 8000;  // 잡으면 이 시간 뒤 같은 구역에 다
 const FIELD_ANGER_MS = 10000;   // 먼저 때린 몬스터만 이 시간 동안 다가오고 반격함 (가만히 있으면 안전)
 const fieldZones = (M) => FIELD_ZONES.map(z => ({ name: z.name, x: z.x, y: z.y, radius: FIELD_ZONE_RADIUS_PX, level: Math.min(LEVEL_MAX, M + z.addLevel) }));
 // 한 마리 보상(소수, 모아서 정산). 던전 보통 웨이브(체력 합 2.7)를 체력만큼 나눈 값의 40% → 던전이 더 벌지만 편하게 모임
-// 2026-12-23: 60%였는데, 웨이브 사이 쉬는 시간이 없어서 실제로는 던전보다 상자 13~29% · 경험치 31~46%를 더 줬음(Lv 10~20, 봇으로 잼).
-// 지금 값이면 1분에 버는 양이 던전의 약 45~75% (레벨이 높을수록 던전의 깊은 층이 유리)
+// 2026-12-23: 60%(경험치 100%)였는데, 웨이브 사이 쉬는 시간이 없어서 경험치는 던전보다 20~45% 더, 상자는 비슷하게 줬음(설명과 반대)
+// 지금 값이면 1분에 버는 상자가 던전의 59~69%, 경험치가 78~95% (Lv 10~50 봇으로 잼, docs/HUNT_DESIGN.md 3번)
 const FIELD_REWARD_X = 0.4;
 const FIELD_XP_X = 0.65;
 const fieldKillXp = (M, kind, party = 1) => Math.max(1, Math.round(killXp(M, kind) * FIELD_XP_X * partyRewardX(party))); // 던전은 모두가 경험치를 그대로 받지만 여기서는 나누므로 +%

@@ -16,6 +16,8 @@ async function person(db, [lv, rar, en, room]) {
   await db.query('UPDATE users SET hunt_xp = $2, lobby_skills = $3, hunt_best = $4 WHERE id = $1', [me.id, xp, JSON.stringify({ smash: 3, whirl: 2, freeze: 1 }), JSON.stringify(BEST ? { [room || lv]: BEST } : {})]);
   for (const slot of H.SLOT_KEYS) await db.query('INSERT INTO hunt_gear (user_id, slot, rarity, level, enhance, equipped) VALUES ($1,$2,$3,$4,$5,TRUE)', [me.id, slot, rar, LV, Number(en)]);
   await me.connect(); await me.refreshQuests();
+  me.gearAtk = H.gearStat('weapon', LV, rar, Number(en)); // 자유 사냥터에서 장비에 맞는 구역을 고름
+  me.level = LV; // 봇은 처음에 자기를 레벨 1로 알고 있어서, 안 적으면 방 수준이 3으로 낮춰짐 (2026-12-24에 찾은 버그)
   return me;
 }
 (async () => {
@@ -25,6 +27,7 @@ async function person(db, [lv, rar, en, room]) {
       const [lv, rar, en, room] = set, ROOM = Number(room || lv);
       const party = []; for (let i = 0; i < size; i++) party.push(await person(db, set));
       const me = party[0]; await me.openRoom(mode, ROOM); const from = me.room.wave;
+      if (me.room.level !== ROOM) throw new Error(`방 수준이 다름: ${ROOM} → ${me.room.level}`);
       for (const x of party.slice(1)) { x.send({ t: 'hjoin', id: me.room.id }); for (let i = 0; i < 100 && !x.room; i++) await sleep(20); }
       if (mode === 'field') for (const x of party) x.zoneLevel = x.bestZone(ROOM);
       const t0 = Date.now(); await Promise.all(party.map(x => x.fight(t0 + minutes * MIN))); await sleep(12000);
