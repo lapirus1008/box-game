@@ -6007,9 +6007,9 @@ function huntResetRoom(clearStage = true){
   if (was && clearStage) clearLobbyStage();
   if (was && hunt.dirty) { hunt.dirty = false; refreshStatus().catch(() => {}); }
 }
-let huntReturn = null; // 연결이 끊길 때 있던 자유 사냥터 { id, at }
+let huntReturn = null; // 연결이 끊기거나 다른 화면에 갈 때 있던 사냥방 { id, at }. 3분 안에 돌아오면 다시 들어감 (빈 던전은 그 층 처음부터)
 function huntOnDisconnect(){
-  if (hunt.room && hunt.room.mode === 'field') huntReturn = { id: hunt.room.id, at: Date.now() };
+  if (hunt.room) huntReturn = { id: hunt.room.id, at: Date.now() };
   huntResetRoom(false);
 }
 // 방이 닫히면 광장으로 (자리가 있는 방)

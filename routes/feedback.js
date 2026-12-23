@@ -5,6 +5,7 @@ const express = require('express');
 const db = require('../db');
 const verifyToken = require('../middleware/auth');
 const { HttpError, handle } = require('../lib/http');
+const { cleanText } = require('../lib/text');
 const mail = require('../lib/mail');
 
 const router = express.Router();
@@ -31,7 +32,7 @@ function deviceOf(ua) {
 
 router.post('/', handle('의견을 보내지 못했습니다.', async (req) => {
   const userId = req.user.userId;
-  const message = typeof req.body.message === 'string' ? req.body.message.replace(/\r\n?/g, '\n').trim() : '';
+  const message = cleanText(req.body.message, { multiline: true });
   if (message.length < 2) throw new HttpError(400, '내용을 입력해 주십시오.');
   if ([...message].length > MAX_LENGTH) throw new HttpError(400, `${MAX_LENGTH}자까지 보낼 수 있습니다.`);
   const today = await db.query("SELECT COUNT(*) AS n FROM feedback WHERE user_id = $1 AND created_at > NOW() - INTERVAL '1 day'", [userId]);

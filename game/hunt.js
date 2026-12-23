@@ -201,11 +201,11 @@ function fieldKillReward(M, kind, charmPct = 0) {
 
 // 방 만들기 · 들어가기 제한
 const ROOM_LIMITS = {
-  maxRooms: 40,                 // 서버 전체 사냥방 수
-  createCooldownMs: 60 * 1000,  // 한 사람이 방을 다시 만들려면
-  emptyCloseMs: 20 * 1000,      // 아무도 없으면 닫힘
-  fieldEmptyCloseMs: 3 * 60 * 1000, // 자유 사냥터는 화면을 잠깐 껐다 켜도 돌아올 수 있게 (public/app.js huntReturn)
-  maxLifeMs: 40 * 60 * 1000,    // 던전은 최대 40분
+  maxRooms: 100,                // 서버 전체 사냥방 수
+  createCooldownMs: 10 * 1000,  // 한 사람이 방을 다시 만들려면
+  emptyCloseMs: 3 * 60 * 1000,  // 아무도 없으면 닫힘. 화면을 잠깐 껐다 켜도 돌아올 수 있게 (public/app.js huntReturn)
+  idleCloseMs: 5 * 60 * 1000,   // 던전: 아무도 싸우지 않고 이만큼 지나면 닫힘 (2026-12-23: 예전에는 40분이면 싸우는 중에도 닫혀서 깊은 층에서 끊겼음)
+  maxLifeMs: 3 * 60 * 60 * 1000, // 던전은 최대 3시간
   fieldLifeMs: 6 * 60 * 60 * 1000, // 자유 사냥터는 최대 6시간 (사람이 있는 동안)
   joinBelow: 5,                 // 내 사냥 레벨보다 이만큼 높은 방까지 들어갈 수 있음
   createAbove: 2,               // 내 사냥 레벨 + 2 까지의 방을 만들 수 있음
