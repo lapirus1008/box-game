@@ -34,7 +34,9 @@ function build() {
   });
   const v = Q.view(Q.normalize({}), { level: 10, best: {} });
   out.push('## 서브 (대장장이)', '단계마다 보상이 커집니다. 횟수는 처음부터 모두 셉니다.',
-    ['| 목표 | 단계별 횟수 |', '|---|---|', ...Q.SUB.map(d => `| ${d.text} | ${d.goals.map(n).join(' → ')} |`)].join('\n'),
+    ['| 목표 | 단계별 횟수 |', '|---|---|', ...Q.SUB.filter(d => !d.apart).map(d => `| ${d.text} | ${d.goals.map(n).join(' → ')} |`)].join('\n'),
+    ...Q.SUB.filter(d => d.apart).flatMap(d => [`**${d.text}**: 사냥 레벨 ${d.from}부터 보입니다. 층마다 한 번 받고, 서브를 모두 끝내는 조건에는 들어가지 않습니다.`,
+      [`| 목표 | 보상 | 이름표 |`, '|---|---|---|', ...d.goals.map((g, i) => `| ${g}${d.unit} (${g * 5}웨이브) | ${reward(d.rewards[i])} | ${d.titles[i] || ''} |`)].join('\n')]),
     '## 반복 (의뢰인)', '보상은 내 사냥 레벨에 맞춰 커집니다. 아래는 레벨 10일 때입니다. 매일 · 매주 의뢰는 오전 9시(주간은 월요일)에 새로 열립니다.',
     ['| 종류 | 목표 | 보상 (레벨 10) |', '|---|---|---|', ...v.repeat.map(c => `| ${{ day: '매일', week: '매주', loop: '계속' }[c.type]} | ${c.text} | ${reward(c.reward)} |`)].join('\n'),
     '## 주간 사냥 랭킹', `몬스터를 잡으면 점수가 쌓이고, 월요일 오전 9시에 순위가 정해집니다. ${n(R.MIN_SCORE)}점부터 보상을 받습니다. 점수 계산은 \`game/huntrank.js\`에 있습니다.`,

@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://box-game-6y1g.onrender.com wss://box-game-6y1g.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- 저장된 로그인이 있으면 처음부터 "자동 로그인 중"만 보이게 + 서비스 워커 등록 -->
-<script src="boot.js?v=20261224a"></script>
+<script src="boot.js?v=20261224b"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>시간의 상자</title>
 <meta name="description" content="광장에 모여 던전을 사냥하고, 상자를 열어 신화 100종을 모으는 게임.">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/app/icon-192.png">
 <!-- 한글 글꼴 Pretendard (OFL, 저장소에 함께 둠). 화면에 쓰인 글자 조각만 내려받습니다 -->
 <link rel="stylesheet" href="fonts/pretendard/pretendard.css">
-<link rel="stylesheet" href="style.css?v=20261224a">
+<link rel="stylesheet" href="style.css?v=20261224b">
 </head>
 <body>
 
@@ -341,14 +341,15 @@
   </div>
 </div>
 
-<!-- 광장 스킬 배우기 (routes/skills.js, game/lobbyskills.js) -->
+<!-- 스킬 배우기 · 숙련 (routes/skills.js, game/lobbyskills.js · game/mastery.js) -->
 <div id="skillTreeOverlay" class="info-overlay">
   <div class="away-card skill-tree-card">
-    <p class="away-eyebrow">✨ 광장 스킬</p>
+    <p class="away-eyebrow">✨ 스킬</p>
+    <div id="masteryBox"></div>
     <p class="skill-points" id="skillPoints"></p>
     <div class="skill-tree" id="skillTree"></div>
     <button class="btn-secondary" id="skillBuyBtn"></button>
-    <p class="skill-tree-note">스킬 포인트 = 기본 1 + 초월 횟수 + 사냥 레벨 5마다 1 + 신화 조각으로 산 포인트.<br>조각으로는 초월 횟수만큼만 살 수 있습니다.<br>배운 스킬은 언제든 무료로 되돌릴 수 있습니다.</p>
+    <p class="skill-tree-note">스킬 포인트 = 기본 1 + 초월 횟수 + 사냥 레벨 5마다 1 + 숙련 5레벨마다 1 + 신화 조각으로 산 포인트.<br>6단계부터는 2 · 3 · 4 · 5 · 6포인트가 듭니다.<br>조각으로는 초월 횟수만큼만 살 수 있습니다.<br>배운 스킬은 언제든 무료로 되돌릴 수 있습니다.</p>
     <button class="link-btn" id="skillResetBtn" style="margin:0 auto 10px; display:block; font-size:12px;">스킬 모두 되돌리기</button>
     <button id="skillTreeCloseBtn">닫기</button>
   </div>
@@ -361,7 +362,7 @@
     <div class="gear-equipped" id="gearEquipped"></div>
     <div class="gear-mats" id="gearMats"></div>
     <div class="gear-list" id="gearList"></div>
-    <p class="skill-tree-note">강화석은 사냥에서, 재료는 상자에서 모읍니다.<br>실패하면 장인의 기운이 차고, 100%면 다음 강화는 확정입니다.</p>
+    <p class="skill-tree-note" id="gearNote">강화석은 사냥에서, 재료는 상자에서 모읍니다.<br>실패하면 장인의 기운이 차고, 100%면 다음 강화는 확정입니다.</p>
     <button id="gearCloseBtn">닫기</button>
   </div>
 </div>
@@ -411,11 +412,11 @@
       <h4>퀘스트</h4>
       <p>촌장은 메인, 대장장이는 서브, 의뢰인은 반복 퀘스트를 줍니다. 머리 위 ! 는 할 일, ? 는 받을 보상입니다.</p>
       <h4>황금 상자</h4>
-      <p>가끔 나타나 돌아다닙니다. 가까이 가서 공격 버튼으로 두드려 열면, 함께 두드린 사람이 모두 보상을 받습니다.</p>
+      <p>가끔 나타나 돌아다닙니다. 가까이 가서 공격 버튼으로 두드려 열면, 함께 두드린 사람이 모두 보상을 받습니다. 공격 버튼은 꾹 누르고 있으면 계속 공격합니다.</p>
       <h4>레이드</h4>
       <p>거대 황금 상자가 나오면 방 사람들과 90초 안에 두드려 여십시오. 지키는 미믹이 남아 있으면 피해가 절반이므로 미믹을 먼저 잡으십시오.</p>
       <h4>스킬</h4>
-      <p>위쪽 "스킬"에서 강타 · 회오리 · 얼음 결박 · 질주를 배웁니다. 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다.</p>
+      <p>위쪽 "스킬"에서 강타 · 회오리 · 얼음 결박 · 질주를 배웁니다. 포인트는 초월 · 사냥 레벨 · 신화 조각으로 얻습니다. 10단계가 되면 스킬마다 특별한 효과가 붙습니다.</p>
       <h4>주간 사냥 랭킹</h4>
       <p>몬스터를 잡으면 점수가 오릅니다. 월요일 오전 9시에 순위가 정해지고, 랭킹에서 보상을 받습니다.</p>
       <h4>상자방 · 초월</h4>
@@ -438,7 +439,7 @@
       <h4>자유 사냥터</h4>
       <p>구역마다 수준이 다른 몬스터가 계속 나옵니다. 시간 제한이 없고, 먼저 때리지 않으면 공격받지 않습니다. 보상은 던전보다 적고, 준 피해만큼 10초마다 받습니다.</p>
       <h4>싸우기</h4>
-      <p>조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오. 몬스터를 직접 눌러도 됩니다. 스킬(강타 · 회오리 · 얼음)은 가까이 있는 몬스터에게 닿습니다.</p>
+      <p>조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오. 꾹 누르고 있으면 계속 공격하고, 빠르게 두드리면 더 빨리 때립니다. 몬스터를 직접 눌러도 됩니다. 스킬(강타 · 회오리 · 얼음)은 가까이 있는 몬스터에게 닿습니다.</p>
       <h4>반격 피하기</h4>
       <p>바닥에 빨간 범위가 차오르면 그 밖으로 피하십시오. 범위 안에 있으면 잠깐 기절합니다(피해는 없습니다). 얼음 결박으로 멈추면 반격도 취소됩니다.</p>
       <h4>함께 사냥</h4>
@@ -447,6 +448,10 @@
       <p>화면을 껐다 켜거나 연결이 끊겨도 3분 안이면 같은 방으로 돌아옵니다.</p>
       <h4>장비 · 레벨</h4>
       <p>장비는 위쪽 "장비" 버튼에서 착용하고 강화합니다. 사냥 레벨이 오르면 더 높은 방을 만들 수 있고, 5레벨마다 스킬 포인트가 1 늘어납니다.</p>
+      <h4>레벨 40부터</h4>
+      <p>장비 창에서 부위를 누르면 강화석으로 추가 능력을 뽑습니다. 레벨 40 · 45 · 50에 한 줄씩 열립니다. 더 좋은 등급이 나올 때만 바뀌고, 장비를 바꿔도 남습니다.</p>
+      <h4>레벨 50부터</h4>
+      <p>경험치로 숙련 레벨이 끝없이 오릅니다. 스킬 창에서 숙련 포인트를 공격력 · 사냥 보상 · 이동 속도에 씁니다. 숙련 5레벨마다 스킬 포인트도 1 늘어납니다. 레벨 50 던전에서 깊은 층에 처음 닿으면 대장장이가 큰 보상과 이름표를 줍니다.</p>
     </div>
     <button id="huntHelpCloseBtn">닫기</button>
   </div>
@@ -948,11 +953,11 @@
 
 <!-- ?v= 값은 scripts/bump-version.js가 바꿉니다 (화면 파일을 고친 뒤 실행 → 브라우저·앱이 새 파일을 받고, 켜 둔 앱엔 새 버전 안내) -->
 
-<script src="art/manifest.js?v=20261224a"></script>
-<script src="profanity.js?v=20261224a"></script>
-<script src="fx.js?v=20261224a"></script>
-<script src="icons.js?v=20261224a"></script>
-<script src="app.js?v=20261224a"></script>
+<script src="art/manifest.js?v=20261224b"></script>
+<script src="profanity.js?v=20261224b"></script>
+<script src="fx.js?v=20261224b"></script>
+<script src="icons.js?v=20261224b"></script>
+<script src="app.js?v=20261224b"></script>
 
 </body>
 </html>

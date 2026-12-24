@@ -62,6 +62,7 @@ class Player {
         this.room = m.room; this.plaza = null; this.hunter = m.hunter; this.level = m.hunter.level; this.skills = m.skills; this.hperks = m.perks; this.range = m.range; this.skillReady = {}; this.dangers = []; this.stunUntil = 0;
         { const me = m.room.members.find(x => x.id === m.me); this.id = m.me; this.me.motion = { x0: me.x, y0: me.y, x1: me.tx, y1: me.ty, t0: now, dur: me.dur }; this.me.speed = me.speed; }
         this.monsters = new Map(m.room.monsters.map(x => [x.id, this.mon(x, now)])); this.target = null; break;
+      case 'hstat': this.hunter = m.hunter; this.skills = m.skills; this.hperks = m.perks; this.me.speed = m.speed; break; // 방 안에서 장비 · 능력 · 스킬이 바뀜
       case 'hwave': this.monsters = new Map(m.monsters.map(x => [x.id, this.mon(x, now)])); this.target = null; this.dangers = []; this.room.wave = m.wave; this.waveBoss = m.boss; this.waveEnds = now + m.endsInMs; this.waveStart = now; break;
       case 'hspawn': this.monsters.set(m.monster.id, this.mon(m.monster, now)); break;
       case 'hmove': { const x = this.monsters.get(m.id); if (x) this.moveObj(x, m); break; }
@@ -72,6 +73,7 @@ class Player {
       case 'hreward': if (m.quests) this.setQuests(m.quests);
         this.c.boxes += m.boxes; this.c.shards += m.shards; this.c.stones += m.stones; { const f = this.c.shardFrom = this.c.shardFrom || {}, k = m.wave > 0 ? '던전' : '자유 사냥터'; f[k] = (f[k] || 0) + m.shards; f['장비 분해'] = (f['장비 분해'] || 0) + m.gear.filter(g => g.auto).reduce((a, g) => a + (g.shards || 0), 0); } this.c.gear += m.gear.length; this.c.autoGear += m.gear.filter(g => g.auto).length; this.newGear = (this.newGear || 0) + m.gear.length;
         if (m.newBest && this.run) this.run.newBest = m.best;
+        if (m.level && m.level.mastery) this.mastery = m.level.mastery.level;
         if (m.level && m.level.level > this.level) { this.level = m.level.level; if (this.level % 5 === 0 || this.level <= 5) this.event(`사냥 레벨 ${this.level}`); this.lvAt = this.lvAt || {}; this.lvAt[this.level] = Math.round(this.minutes()); } break;
       case 'hwarn': { this.c.warns++; const x = this.monsters.get(m.id); if (x) Object.assign(x.motion, { x0: m.x, y0: m.y, x1: m.x, y1: m.y, t0: now, dur: 0 }); this.dangers.push({ id: m.id, x: m.x, y: m.y, r: m.radius, until: now + m.ms, seenAt: now + rnd(...this.p.reactMs), dodge: Math.random() < this.p.dodge }); break; }
       case 'hslam': { this.dangers = this.dangers.filter(d => d.id !== m.id); const s = (m.stunned || []).find(v => v.id === this.id); if (s) { this.stunUntil = now + m.ms; this.c.stuns++; this.me.motion = { x0: s.x, y0: s.y, x1: s.x, y1: s.y, t0: now, dur: 0 }; } break; }
@@ -135,7 +137,7 @@ class Player {
       const reach = this.range.hitPx + (this.hperks.rangePx || 0) + (m.kind === 'boss' ? this.range.bossBonusPx : 0);
       if (d > reach - 25 && !danger) { const k = Math.max(0, d - (reach - 60)) / d; this.walk(me.x + (mp.x - me.x) * k, me.y + (mp.y - me.y) * k, 'hwalk'); }
       if (d > reach + 8) { await sleep(130); continue; }
-      const dmg = H.tapDamage(this.level, this.hunter.weaponAtk);
+      const dmg = this.hunter.tapDmg || H.tapDamage(this.level, this.hunter.weaponAtk);
       const near = [...this.monsters.values()].filter(x => distPx(me, posAt(x.motion, now)) <= this.skills.whirl.radiusPx).length;
       if (this.skills.whirl.lv > 0 && now >= (this.skillReady.whirl || 0) && (near >= 2 || m.kind === 'boss')) { this.useSkill('whirl'); await sleep(rnd(120, 200)); continue; }
       if (now >= (this.skillReady.smash || 0) && m.hp > dmg * 2.5) { this.useSkill('smash', m.id); await sleep(rnd(120, 200)); continue; }
@@ -163,7 +165,7 @@ class Player {
     this.act('던전', Date.now() - t0);
   }
   bestZone(level) { // 보통 몬스터를 5초 안에 잡을 수 있는 가장 높은 구역
-    const dps = H.tapDamage(this.level, this.gearAtk || 10) * 1000 / this.p.tapMs;
+    const dps = Math.max((this.hunter && this.hunter.tapDmg) || 0, H.tapDamage(this.level, this.gearAtk || 10)) * 1000 / this.p.tapMs;
     let z = level; for (const a of [2, 4]) if (H.monsterHp(Math.min(50, level + a), 'normal', 1) / dps < 5) z = Math.min(50, level + a); return z;
   }
   async field(minutes, level, stop, prefer) {
@@ -246,17 +248,37 @@ class Player {
         await sleep(900);
       }
     }
+    if (g.extra) g = await this.rollExtra(g);
     const w = g.gear.find(x => x.equipped && x.slot === 'weapon'); this.gearAtk = w ? w.stat : 10; this.weapon = w; this.gear = g.gear.filter(x => x.equipped); this.stones = g.stones; this.mats = g.materials.points;
     this.act('장비', Date.now() - t0);
+  }
+  // 추가 능력 (레벨 40부터): 빈 줄은 뽑기만 하면 오르므로 바로, 다시 뽑기는 강화할 것이 없거나 재료에 막혔을 때 남는 강화석으로 (낮은 등급 줄부터, 같으면 싼 줄부터)
+  async rollExtra(g, limit = 60) {
+    for (let n = 0; n < limit; n++) {
+      const lines = Object.entries(g.extra.slots).flatMap(([slot, list]) => list.map((l, line) => ({ ...l, slot, line }))).filter(l => l.open && !l.done && l.cost <= g.stones)
+        .filter(l => !l.step || this.enhBlocked !== 'stones').sort((a, b) => a.step - b.step || a.cost - b.cost);
+      if (!lines.length) break;
+      const l = lines[0], r = await this.call('POST', '/gear/extra', { slot: l.slot, line: l.line, times: l.step ? 10 : 1 }); if (r.status !== 200) break;
+      g = r.data; this.c.rolls = (this.c.rolls || 0) + g.rolls.length; this.c.rollStones = (this.c.rollStones || 0) + g.used;
+      if (g.up && g.extra.slots[l.slot][l.line].done) this.event(`추가 능력 신화: ${l.name} ${l.best}`);
+      await sleep(1200);
+    }
+    return g;
   }
   async learnSkills() {
     let s = (await this.call('GET', '/skills')).data; if (!s.points) return;
     const order = ['whirl', 'smash', 'smash', 'freeze', 'smash', 'smash', 'whirl', 'whirl', 'haste', 'whirl', 'whirl', 'freeze', 'freeze', 'haste', 'haste', 'haste', 'freeze', 'haste', 'freeze'];
     while (s.points.free > 0) {
-      const lv = Object.fromEntries(s.skills.map(x => [x.key, x.level])); const want = { smash: 1, whirl: 0, freeze: 0, haste: 0 }; let pick = null;
-      for (const k of order) { want[k]++; if (lv[k] < want[k]) { pick = k; break; } }
-      if (!pick) break;
-      const r = await this.call('POST', '/skills/learn', { key: pick }); if (r.status !== 200) break; s = r.data; await sleep(500);
+      const of = k => s.skills.find(x => x.key === k); const want = { smash: 1, whirl: 0, freeze: 0, haste: 0 }; let pick = null;
+      for (const k of order) { want[k]++; if (of(k).level < want[k]) { pick = k; break; } }
+      pick = pick || ['whirl', 'smash', 'freeze', 'haste'].find(k => of(k).level < of(k).max); // 6단계부터는 하나씩 10단계까지
+      if (!pick || (of(pick).cost || 1) > s.points.free) break;
+      const r = await this.call('POST', '/skills/learn', { key: pick }); if (r.status !== 200) break; s = r.data; if (of(pick).level === 10) this.event(`${of(pick).name} 10단계`); await sleep(500);
+    }
+    // 숙련 포인트: 공격력 두 번에 사냥 보상 한 번
+    while (s.mastery && s.mastery.free > 0) {
+      const used = Object.fromEntries(s.mastery.perks.map(x => [x.key, x.used]));
+      const r = await this.call('POST', '/skills/mastery', { key: used.reward * 2 < used.atk && used.reward < 50 ? 'reward' : 'atk' }); if (r.status !== 200) break; s = r.data; await sleep(500);
     }
     this.skillState = s;
   }

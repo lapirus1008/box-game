@@ -12,6 +12,7 @@ for (const name of names) {
   console.log(`== ${name} (${rows.length}일, ${(last.min / 60).toFixed(0)}시간)`);
   console.log(`  이야기 끝 ${when(r => r.main >= 41)} · 도감 100종 ${when(r => r.codex >= 100)} · 사냥 Lv 50 ${when(r => r.level >= 50)} · 신화 무기 +15 ${when(r => r.weapon.endsWith('m+15'))} · 각성 모두 ${when(r => r.stars >= 1000)}`);
   console.log(`  마지막 날: Lv ${last.level} · 도감 ${last.codex} · 각성 ★${last.stars} · 초월 ${last.transcend}회 · 무기 ${last.weapon} · 최고 ${last.best}웨이브 · 강화석 ${last.stones.toLocaleString('ko-KR')} · 서브 ${last.sub}단계`);
+  if (last.lines) console.log(`  레벨 50 뒤: 숙련 ${last.mastery} · 추가 능력 신화 ${last.lines[2]}줄 · 전설 이상 ${last.lines[1]}줄 (첫 신화 ${when(r => r.lines[2] > 0)} · 모두 전설 이상 ${when(r => r.lines[1] >= 12)} · 모두 신화 ${when(r => r.lines[2] >= 12)}) · 스킬 ${Object.entries(last.skills).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
   console.log(`  하루 평균: 조각 ${avg('shards')} · 상자 ${avg('boxes')} · 강화석 ${avg('stones')} · 장비 ${avg('gear')} · 두드림 ${avg('taps')} · 강화 시도 ${avg('enhTry')}`);
   if (Object.keys(j.errors).length) console.log('  요청 오류', j.errors);
   if (process.env.DAYS) {

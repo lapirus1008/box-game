@@ -123,14 +123,16 @@ const killXp = (M, kind) => Math.round(6 * Math.pow(1.08, M - 1) * MONSTER_KINDS
 // 신화 조각은 예전의 약 1/10 (2026-12-23 사용자 확인): 하루 80~100개로 생각했는데 실제로는 5천~12만 개라 각성 · 도감이 보름이면 끝났음
 // 던전은 대장 웨이브에서만(예전 5웨이브 합계 = 보통 4 + 대장 3 = 7 → 0.7), 자유 사냥터와 장비 분해는 1/10
 const SHARD_X = 0.1;
-// 웨이브를 깨면 (사람마다): 상자, 대장 웨이브면 신화 조각도. 부적이 있으면 +%, party = 함께 싸운 사람 수
-function waveReward(M, wave, charmPct = 0, party = 1) {
+// 보상 +%: 숫자 하나면 모두에, { boxes, shards, stones } 면 각각 (부적 + 추가 능력 + 숙련, lib/hunt.js loadHunter)
+const pctX = (pct, key) => 1 + ((pct && typeof pct === 'object' ? pct[key] : pct) || 0) / 100;
+// 웨이브를 깨면 (사람마다): 상자, 대장 웨이브면 신화 조각도. pct = 보상 +%, party = 함께 싸운 사람 수
+function waveReward(M, wave, pct = 0, party = 1) {
   if (wave < 1) return { boxes: 0, shards: 0 }; // 웨이브를 깨지 않고 나감
   const boss = wave % 5 === 0;
-  const k = (1 + charmPct / 100) * depthRewardX(wave) * partyRewardX(party);
+  const k = depthRewardX(wave) * partyRewardX(party);
   return {
-    boxes: Math.round((1 + M * 0.4) * (boss ? 3 : 1) * k),
-    shards: boss ? Math.max(1, Math.round(Math.max(1, M / 4) * 7 * SHARD_X * k)) : 0,
+    boxes: Math.round((1 + M * 0.4) * (boss ? 3 : 1) * k * pctX(pct, 'boxes')),
+    shards: boss ? Math.max(1, Math.round(Math.max(1, M / 4) * 7 * SHARD_X * k * pctX(pct, 'shards'))) : 0,
   };
 }
 // 하루 상한 (사람마다, 한국 시간 오전 9시 기준 하루)
@@ -209,11 +211,11 @@ function weakestGear(bag, fresh) {
   const loose = bag.filter(g => !g.equipped), plain = loose.filter(g => !g.enhance);
   return [...(plain.length || worth(fresh) <= 1 ? plain : loose), fresh].reduce((a, b) => (worth(b) <= worth(a) ? b : a));
 }
-// 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 부적 +%, 함께 싸우면 +%
-function waveStones(M, wave, charmPct = 0, party = 1) {
+// 웨이브 강화석 (사람마다): 방 수준이 높을수록 많이, 보스 웨이브 3배, 보상 +%, 함께 싸우면 +%
+function waveStones(M, wave, pct = 0, party = 1) {
   if (wave < 1) return 0;
   const boss = wave % 5 === 0;
-  return Math.round((2 + M * 0.2) * (1 + charmPct / 100) * (boss ? 3 : 1) * depthRewardX(wave) * partyRewardX(party));
+  return Math.round((2 + M * 0.2) * pctX(pct, 'stones') * (boss ? 3 : 1) * depthRewardX(wave) * partyRewardX(party));
 }
 
 // ── 자유 사냥터 (2026-12-22 사용자 요청): 웨이브 · 제한 시간 · 실패 없이 구역마다 다시 나오는 몬스터를 잡는 방 ──
@@ -235,9 +237,9 @@ const fieldZones = (M) => FIELD_ZONES.map(z => ({ name: z.name, x: z.x, y: z.y, 
 const FIELD_REWARD_X = 0.4;
 const FIELD_XP_X = 0.65;
 const fieldKillXp = (M, kind, party = 1) => Math.max(1, Math.round(killXp(M, kind) * FIELD_XP_X * partyRewardX(party))); // 던전은 모두가 경험치를 그대로 받지만 여기서는 나누므로 +%
-function fieldKillReward(M, kind, charmPct = 0, party = 1) {
-  const k = MONSTER_KINDS[kind].hpX / 2.7 * FIELD_REWARD_X * (1 + charmPct / 100) * partyRewardX(party);
-  return { boxes: (1 + M * 0.4) * k, shards: Math.max(1, M / 4) * k * SHARD_X, stones: (2 + M * 0.2) * k };
+function fieldKillReward(M, kind, pct = 0, party = 1) {
+  const k = MONSTER_KINDS[kind].hpX / 2.7 * FIELD_REWARD_X * partyRewardX(party);
+  return { boxes: (1 + M * 0.4) * k * pctX(pct, 'boxes'), shards: Math.max(1, M / 4) * k * SHARD_X * pctX(pct, 'shards'), stones: (2 + M * 0.2) * k * pctX(pct, 'stones') };
 }
 
 // 방 만들기 · 들어가기 제한

@@ -3735,8 +3735,8 @@ function lobbyNameHtml(p){
   const title = p.title ? `<span class="rank-title" title="${escapeHtml(p.title.name)}">${p.title.emoji}</span>` : '';
   return `${title}<span class="lp-nick">${escapeHtml(p.nickname)}</span>${transcendBadgeHtml(p.transcend)}`;
 }
-// 이름 아래 이름표: 지난주 사냥 랭킹 1위 · 메인 이야기를 모두 끝낸 사람 (lib/lobby.js loadProfile)
-const NAME_TAGS = { king: '사냥왕', guardian: '시간의 수호자' };
+// 이름 아래 이름표: 지난주 사냥 랭킹 1위 · 메인 이야기를 모두 끝낸 사람 · 레벨 50 던전 30층 / 40층 (lib/lobby.js loadProfile)
+const NAME_TAGS = { king: '사냥왕', guardian: '시간의 수호자', explorer: '깊은 층의 탐험가', abyss: '심연의 정복자' };
 const nameTagsHtml = (p) => (p.tags || []).filter(t => NAME_TAGS[t]).map(t => `<span class="name-tag ${t}">${NAME_TAGS[t]}</span>`).join('');
 // 지형 위 (x, y) 자리로 요소를 옮깁니다. 아래쪽에 있을수록 앞으로 보이게 z-index
 function placeLobbyEl(el, x, y, durationMs){
@@ -3999,7 +3999,7 @@ function showLobbyControls(on){
   lobbyJoyEl.classList.toggle('hidden', !on);
   document.getElementById('lobbyActions').classList.toggle('hidden', !on);
   huntAttackBtn.classList.toggle('hidden', !on); // 공격 버튼: 광장(황금 상자 · 레이드)과 사냥방 모두
-  if (!on) resetLobbySteering();
+  if (!on) { resetLobbySteering(); stopAttackHold(); }
 }
 
 // 짧게 누르기(탭): 다른 사람을 누르면 신고·차단 창 (바닥 탭으로는 걷지 않음 — 이동은 드래그)
@@ -4192,7 +4192,7 @@ function updateLobbyGoldenHint(){
   if (lobbyRaid) {
     const near = lobbyDistPx(mePos, box) <= lobbyTapRange(true);
     lobbyRaid.el.classList.toggle('near', near);
-    lobbyRaid.el.querySelector('.lr-hint').textContent = near ? '공격 버튼 연타! 다 같이' : '🐉 거대 황금 상자';
+    lobbyRaid.el.querySelector('.lr-hint').textContent = near ? '공격 버튼을 꾹! 다 같이' : '🐉 거대 황금 상자';
   }
   pointLobbyArrow(arrow, mePos, box);
 }
@@ -4566,10 +4566,12 @@ function onLobbyMinionDead(msg){
   if (msg.left === 0) showToast('미믹을 모두 잡았습니다! 이제 거대 상자에 피해가 그대로 들어갑니다');
   updateLobbyRaidHud();
 }
-function setLobbyFrozen(el, ms){
+// weak = 얼음 결박 10단계: 멈춘 동안 받는 피해가 커짐
+function setLobbyFrozen(el, ms, weak){
   el.classList.add('frozen');
+  el.classList.toggle('weak', Boolean(weak));
   clearTimeout(el._frozenTimer);
-  el._frozenTimer = setTimeout(() => el.classList.remove('frozen'), ms);
+  el._frozenTimer = setTimeout(() => el.classList.remove('frozen', 'weak'), ms);
 }
 function onLobbyFreeze(msg){
   if (!lobbyRaid) return;
@@ -4579,14 +4581,14 @@ function onLobbyFreeze(msg){
       const cur = lobbyPosAt(lobbyRaid.motion);
       lobbyRaid.motion = { x0: cur.x, y0: cur.y, x1: cur.x, y1: cur.y, t0: performance.now(), dur: 0 };
       placeLobbyEl(lobbyRaid.el, cur.x, cur.y, 0);
-      setLobbyFrozen(lobbyRaid.el, msg.ms);
+      setLobbyFrozen(lobbyRaid.el, msg.ms, msg.weak);
     } else {
       const m = lobbyRaid.minions.get(t);
       if (!m) continue;
       const cur = lobbyPosAt(m.motion);
       m.motion = { x0: cur.x, y0: cur.y, x1: cur.x, y1: cur.y, t0: performance.now(), dur: 0 };
       placeLobbyEl(m.el, cur.x, cur.y, 0);
-      setLobbyFrozen(m.el, msg.ms);
+      setLobbyFrozen(m.el, msg.ms, msg.weak);
     }
   }
 }
@@ -4608,18 +4610,37 @@ function removeLobbyRaid(){
   document.getElementById('lobbyRaidHud')?.classList.add('hidden');
 }
 
-// ── 광장 스킬 배우기 창 (routes/skills.js) ──
+// ── 스킬 배우기 · 숙련 창 (routes/skills.js) ──
 const skillTreeOverlay = document.getElementById('skillTreeOverlay');
+// 숙련 카드 (game/mastery.js): 사냥 레벨 50부터. 40~49는 무엇이 열리는지 한 줄, 그 전에는 숨김
+function masteryHtml(m){
+  if (!m || m.huntLevel < 40) return '';
+  if (!m.open) return `<p class="mast-soon">사냥 레벨 50이 되면 숙련 레벨이 열립니다.<br>그 뒤의 경험치로 끝없이 오르고, 공격력 · 사냥 보상 · 이동 속도를 올립니다.</p>`;
+  const ten = m.free >= 10; // 많이 쌓였으면 10점씩도
+  return `<div class="mast">
+    <div class="mast-head"><b>숙련 레벨 ${formatGold(m.level)}</b><span>남은 숙련 포인트 <strong>${formatGold(m.free)}</strong></span></div>
+    <div class="gear-gauge"><i style="width:${Math.min(100, m.into / m.next * 100)}%"></i><span>${formatGold(m.into)} / ${formatGold(m.next)}</span></div>
+    <div class="mast-cards">${m.perks.map(k => {
+      const full = k.max !== null && k.used >= k.max;
+      const add = (n, text) => `<button type="button" data-mastery="${k.key}" data-n="${n}" ${full || m.free < 1 ? 'disabled' : ''}>${text}</button>`;
+      return `<div class="mast-card"><span>${escapeHtml(k.name)}</span><b>+${k.now}%</b><small>${full ? '끝까지 올림' : `1점 +${k.per}%`}</small><div class="mast-btns">${add(1, ten && !full ? '1점' : '올리기')}${ten && !full ? add(10, '10점') : ''}</div></div>`;
+    }).join('')}</div>
+    ${m.spent ? '<button type="button" class="link-btn mast-reset" data-mastery-reset>숙련 포인트 되돌리기</button>' : ''}
+  </div>`;
+}
 function renderSkillTree(data){
   const p = data.points;
-  document.getElementById('skillPoints').innerHTML = `남은 포인트 <strong>${p.free}</strong> / ${p.total}<br><small>초월 ${p.fromTranscend || 0} · 사냥 ${p.fromHunt || 0} · 조각 ${p.bought || 0}</small>`;
+  document.getElementById('masteryBox').innerHTML = masteryHtml(data.mastery);
+  const from = [['초월', p.fromTranscend], ['사냥', p.fromHunt], ['숙련', p.fromMastery], ['조각', p.bought]].filter(([k, n]) => n || k !== '숙련');
+  document.getElementById('skillPoints').innerHTML = `남은 스킬 포인트 <strong>${p.free}</strong> / ${p.total}<br><small>${from.map(([k, n]) => `${k} ${n || 0}`).join(' · ')}</small>`;
   document.getElementById('skillTree').innerHTML = data.skills.map(sk => `
     <div class="skill-node${sk.level > 0 ? ' learned' : ''}">
       <div class="sn-head"><strong>${escapeHtml(sk.name)}</strong><span class="sn-type">${sk.type === 'active' ? '스킬 버튼' : '항상 적용'}</span><span class="sn-lv">Lv.${sk.level}/${sk.max}</span></div>
       <p class="sn-desc">${escapeHtml(sk.desc)}</p>
       <p class="sn-now">${sk.now ? `지금: ${escapeHtml(sk.now)}` : '아직 배우지 않음'}</p>
       ${sk.next ? `<p class="sn-next">다음: ${escapeHtml(sk.next)}</p>` : ''}
-      <button class="shop-btn sn-learn" data-learn="${sk.key}" ${sk.level >= sk.max || p.free < 1 ? 'disabled' : ''}>${sk.level >= sk.max ? '최고 레벨' : sk.level === 0 ? '배우기 (1포인트)' : '올리기 (1포인트)'}</button>
+      ${sk.top && sk.level ? `<p class="sn-top${sk.level >= sk.max ? ' on' : ''}">${sk.max}단계 효과: ${escapeHtml(sk.top)}</p>` : ''}
+      <button class="shop-btn sn-learn" data-learn="${sk.key}" ${sk.level >= sk.max || p.free < sk.cost ? 'disabled' : ''}>${sk.level >= sk.max ? '최고 레벨' : `${sk.level === 0 ? '배우기' : '올리기'} (${sk.cost}포인트)`}</button>
     </div>`).join('');
   const buy = document.getElementById('skillBuyBtn');
   buy.textContent = p.buyCost ? `신화 조각 ${p.buyCost}개로 포인트 +1 (보유 ${formatGold(data.shards)})`
@@ -4629,6 +4650,7 @@ function renderSkillTree(data){
 }
 async function openSkillTree(){
   skillTreeOverlay.classList.add('show');
+  document.getElementById('lobbySkillTreeBtn').classList.remove('has-new');
   document.getElementById('skillTree').innerHTML = '<p class="guestbook-empty">불러오는 중...</p>';
   try {
     const res = await authFetch('/api/skills');
@@ -4647,6 +4669,18 @@ document.getElementById('skillTreeCloseBtn').addEventListener('click', () => ski
 document.getElementById('skillTree').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-learn]');
   if (btn && !btn.disabled) { btn.disabled = true; skillAction('/api/skills/learn', { key: btn.dataset.learn }); }
+});
+document.getElementById('masteryBox').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-mastery]');
+  if (btn && !btn.disabled) {
+    document.querySelectorAll('[data-mastery]').forEach(b => { b.disabled = true; }); // 답이 오면 다시 그려짐
+    try { await skillAction('/api/skills/mastery', { key: btn.dataset.mastery, n: Number(btn.dataset.n) }); }
+    catch (err) { showToast('서버에 연결할 수 없습니다.', true); openSkillTree(); }
+  }
+  if (e.target.closest('[data-mastery-reset]')) {
+    const ok = await askConfirm({ title: '숙련 되돌리기', text: '숙련 포인트를 모두 되돌리고 다시 나눠 씁니다. (무료)', ok: '되돌리기' });
+    if (ok) skillAction('/api/skills/mastery-reset');
+  }
 });
 document.getElementById('skillBuyBtn').addEventListener('click', function(){ this.disabled = true; skillAction('/api/skills/buy-point'); });
 document.getElementById('skillResetBtn').addEventListener('click', async () => {
@@ -4748,7 +4782,7 @@ function updateLobbyRaidHud(){
   hud.querySelector('.lrh-time').textContent = `⏱ ${left}초`;
   hud.classList.toggle('hurry', left <= 15);
   hud.querySelector(".lrh-party").textContent = `${lobbyRaid.party}명`;
-  hud.querySelector('.lrh-mine').textContent = lobbyRaid.myDmg ? `내 피해 ${lobbyRaid.myDmg}` : '가서 연타!';
+  hud.querySelector('.lrh-mine').textContent = lobbyRaid.myDmg ? `내 피해 ${lobbyRaid.myDmg}` : '가서 공격!';
   const n = lobbyRaid.minions ? lobbyRaid.minions.size : 0;
   const guard = hud.querySelector('.lrh-guard');
   guard.textContent = n > 0 ? `미믹 ${n}마리가 지키는 중 · 거대 상자 피해 절반` : '';
@@ -5684,7 +5718,7 @@ const huntHudEl = document.getElementById('huntHud');
 const huntAttackBtn = document.getElementById('huntAttackBtn');
 const hunt = { room: null, me: null, hunter: null, members: new Map(), monsters: new Map(), skills: {}, perks: { rangePx: 0 },
   range: { hitPx: 120, bossBonusPx: 60 }, target: null, endsAt: 0, timer: null, myLevel: 1, lastTapAt: 0, lastFarAt: 0,
-  dirty: false, bannerTimer: null, rooms: [], best: {}, starts: [], open: 0, partyPct: 20, createMode: 'dungeon', stunUntil: 0 };
+  dirty: false, bannerTimer: null, rooms: [], best: {}, starts: [], open: 0, partyPct: 20, createMode: 'dungeon', stunUntil: 0, mastery: 0 };
 
 function huntMonArt(kind){
   return (window.GameIcons && (GameIcons.artSrc(HUNT_MON_ART[kind]) || GameIcons.artSrc('lobby/mimic'))) || lobbyArt('lobby/mimic', 'gold_chest');
@@ -5743,7 +5777,7 @@ function updateHuntLevelPicker(){
   if (Number(input.value) > max) input.value = String(max);
   if (!input.dataset.touched) input.value = String(Math.max(1, hunt.myLevel));
   document.getElementById('huntLevelVal').textContent = `Lv ${input.value}`;
-  document.getElementById('huntMe').textContent = `내 사냥 Lv ${hunt.myLevel}`;
+  document.getElementById('huntMe').textContent = `내 사냥 Lv ${hunt.myLevel}${hunt.mastery ? ` · 숙련 ${formatGold(hunt.mastery)}` : ''}`;
   const field = hunt.createMode === 'field';
   document.querySelectorAll('[data-hunt-mode]').forEach(b => {
     const on = b.dataset.huntMode === hunt.createMode;
@@ -5798,16 +5832,16 @@ function renderHuntParty(){
   document.getElementById('huntParty').innerHTML = [...hunt.members.values()].map(m => `
     <span class="hunt-member ${m.id === hunt.me ? 'me' : ''}">
       <b>${room.hostId === m.id ? '<i class="hunt-host">방장</i> ' : ''}${escapeHtml(m.nickname)}</b>
-      <small>Lv ${m.level}${field ? '' : ` · ${formatGold(Math.round(m.dmg || 0))}`}</small>
+      <small>${m.mastery ? `숙련 ${formatGold(m.mastery)}` : `Lv ${m.level}`}${field ? '' : ` · ${formatGold(Math.round(m.dmg || 0))}`}</small>
     </span>`).join('') + (bonus > 0 ? `<span class="hunt-bonus"><small>보상</small><b>+${bonus}%</b></span>` : '');
   lobbyStatusEl.textContent = `⚔ 사냥 ${hunt.members.size}/4명`;
 }
 function renderHuntXp(){
   const h = hunt.hunter;
   if (!h) return;
-  const pct = h.next ? Math.min(100, (h.into / h.next) * 100) : 100;
-  document.getElementById('huntXpFill').style.width = `${pct}%`;
-  document.getElementById('huntXpText').textContent = h.next ? `사냥 Lv ${h.level} · ${formatGold(h.into)} / ${formatGold(h.next)}` : `사냥 Lv ${h.level} (최고)`;
+  const bar = h.next ? h : h.mastery; // 레벨 50부터는 숙련 (game/mastery.js)
+  document.getElementById('huntXpFill').style.width = `${bar ? Math.min(100, (bar.into / bar.next) * 100) : 100}%`;
+  document.getElementById('huntXpText').textContent = `사냥 Lv ${h.level}${h.next ? '' : ` · 숙련 ${formatGold(bar ? bar.level : 0)}`}${bar ? ` · ${formatGold(bar.into)} / ${formatGold(bar.next)}` : ''}`;
 }
 function renderHuntHead(){
   const r = hunt.room;
@@ -5925,21 +5959,43 @@ function huntDoSlam(msg){
     else walkLobbyPlayer(st.id, st.x, st.y, 200);
     p.el.classList.add('stunned');
     clearTimeout(p.stunTimer);
-    p.stunTimer = setTimeout(() => p.el.classList.remove('stunned'), msg.ms);
+    const ms = st.ms || msg.ms; // 장화 추가 능력이 있으면 짧음
+    p.stunTimer = setTimeout(() => p.el.classList.remove('stunned'), ms);
     if (st.id === lobbyMe) {
-      hunt.stunUntil = Date.now() + msg.ms;
+      hunt.stunUntil = Date.now() + ms;
       lobbyAutoTarget = null;
       if (window.FX) FX.vibrate([60, 40, 60]);
     }
   }
+  for (const id of msg.guarded || []) { const p = lobbyPlayers.get(id); if (p) huntFloat('기절 막음', lobbyPosAt(p.motion), 'guard'); } // 질주 10단계
 }
-function huntAttack(m){
+// 지형 위에 떠오르는 글자 (경험치 · 기절 막음)
+function huntFloat(text, pos, cls){
+  if (!lobbyWorld) return;
+  const el = document.createElement('div');
+  el.className = `dmg-float ${cls}`;
+  el.textContent = text;
+  el.style.transform = `translate3d(${pos.x * LOBBY_WORLD_W}px, ${pos.y * LOBBY_WORLD_H - 80}px, 0)`;
+  lobbyWorld.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+// 내 능력치 (들어올 때 hinit · 방 안에서 장비 · 능력 · 스킬 · 숙련이 바뀌면 hstat)
+function huntSetStats(msg){
+  hunt.hunter = msg.hunter;
+  hunt.skills = msg.skills || {};
+  hunt.perks = msg.perks || { rangePx: 0 };
+  hunt.myLevel = msg.hunter.level;
+  hunt.mastery = msg.hunter.mastery ? msg.hunter.mastery.level : 0;
+  const me = lobbyPlayers.get(lobbyMe);
+  if (me && msg.speed) me.p.speed = msg.speed;
+}
+function huntAttack(m, held = false){
   const now = Date.now();
   if (huntStunned()) return;
   if (now - hunt.lastTapAt < 110) return;
   hunt.lastTapAt = now;
   lobbySend({ t: 'htap', mid: m.id });
-  if (window.FX) FX.vibrate(10);
+  if (window.FX && !held) FX.vibrate(10);
 }
 function huntTooFar(text){
   if (Date.now() - hunt.lastFarAt < 1500) return;
@@ -5952,9 +6008,8 @@ function enterHuntRoom(msg){
   huntResetRoom(false);
   lobbyMe = msg.me;
   lobbyRoomNo = null;
-  hunt.room = msg.room; hunt.me = msg.me; hunt.hunter = msg.hunter; hunt.skills = msg.skills || {};
-  hunt.perks = msg.perks || { rangePx: 0 }; hunt.range = msg.range || hunt.range;
-  hunt.myLevel = msg.hunter.level;
+  hunt.room = msg.room; hunt.me = msg.me; hunt.range = msg.range || hunt.range;
+  huntSetStats(msg);
   hunt.partyPct = msg.partyPct || hunt.partyPct;
   hunt.best = msg.hunter.best || {};
   const field = msg.room.mode === 'field';
@@ -5975,7 +6030,7 @@ function enterHuntRoom(msg){
   lobbyLogEl.innerHTML = '';
   (msg.room.chats || []).forEach(c => appendLobbyChat(c, false));
   huntLog(field ? '자유 사냥터에 들어왔습니다. 몬스터는 먼저 공격하지 않습니다. 원하는 구역에서 편하게 잡으십시오.'
-    : '던전에 들어왔습니다. 조이스틱으로 몬스터에게 다가가 공격 버튼을 누르십시오.');
+    : '던전에 들어왔습니다. 조이스틱으로 몬스터에게 다가가 공격 버튼을 꾹 누르십시오.');
   huntHudEl.classList.remove('hidden');
   huntAttackBtn.classList.remove('hidden');
   document.getElementById('huntLeaveBtn').classList.remove('hidden');
@@ -6029,9 +6084,26 @@ function huntRewardText(msg){
   return [[msg.boxes, '상자'], [msg.shards, '신화 조각'], [msg.stones, '강화석']].filter(([n]) => n).map(([n, name]) => `${name} ${n}개`).join(' · ');
 }
 
+// 내 레벨이 올랐을 때: 새로 열린 것이 있으면 그 창으로 바로 가는 알림
+const GEAR_EXTRA_LEVELS = [40, 45, 50]; // 장비 추가 능력이 한 줄씩 열리는 레벨 (game/extra.js LINE_LEVELS)
+function huntLevelUp(msg, up){
+  const before = hunt.myLevel;
+  hunt.myLevel = msg.level;
+  hunt.mastery = msg.mastery || 0;
+  const opened = GEAR_EXTRA_LEVELS.filter(lv => before < lv && msg.level >= lv);
+  if (opened.length) {
+    document.getElementById('lobbyGearBtn').classList.add('has-new');
+    huntLog(`장비 추가 능력이 부위마다 한 줄씩 열렸습니다. 위쪽 "장비"에서 부위를 눌러 강화석으로 뽑으십시오.${msg.level >= 50 ? ' 이제 경험치로 숙련 레벨이 오릅니다.' : ''}`, 'reward');
+    huntBanner(`${up} · 장비 추가 능력 열림! 눌러서 보기`, 3600, openGear);
+  } else if (msg.mastery) {
+    document.getElementById('lobbySkillTreeBtn').classList.add('has-new');
+    huntBanner(`${up} 달성! 눌러서 숙련 포인트 쓰기`, 3200, openSkillTree);
+  } else huntBanner(`${up} 달성`, 2200);
+}
 function handleHuntMessage(msg){
   if (msg.t === 'hrooms') {
     hunt.myLevel = msg.myLevel || hunt.myLevel || 1;
+    hunt.mastery = msg.mastery || 0;
     hunt.rooms = msg.rooms || [];
     hunt.best = msg.best || {};
     hunt.starts = msg.starts || [];
@@ -6097,18 +6169,12 @@ function handleHuntMessage(msg){
     if (hunt.target === msg.id) hunt.target = null;
     if (m) {
       const pos = lobbyPosAt(m.motion);
-      if (msg.xp > 0) {
-      const xp = document.createElement('div');
-      xp.className = 'dmg-float xp';
-      xp.textContent = `+${msg.xp} 경험치`;
-      xp.style.transform = `translate3d(${pos.x * LOBBY_WORLD_W}px, ${pos.y * LOBBY_WORLD_H - 80}px, 0)`;
-      lobbyWorld.appendChild(xp);
-      setTimeout(() => xp.remove(), 900);
-      }
+      if (msg.xp > 0) huntFloat(`+${msg.xp} 경험치`, pos, 'xp');
       m.el.classList.add('dead');
       setTimeout(() => m.el.remove(), 500);
     }
-    if (hunt.hunter && hunt.hunter.next) { hunt.hunter.into += msg.xp; renderHuntXp(); }
+    const bar = hunt.hunter && (hunt.hunter.next ? hunt.hunter : hunt.hunter.mastery);
+    if (bar && msg.xp > 0) { bar.into += msg.xp; renderHuntXp(); }
     if (m && msg.xp > 0) bumpQuestLocal({ kill: 1, [m.kind]: 1, fit: m.level >= hunt.myLevel - 5 ? 1 : 0 }); // 메인 퀘스트 숫자를 바로 올림
   } else if (msg.t === 'hfreeze') {
     msg.ids.forEach(id => {
@@ -6117,8 +6183,12 @@ function handleHuntMessage(msg){
       const cur = lobbyPosAt(m.motion);
       m.motion = { x0: cur.x, y0: cur.y, x1: cur.x, y1: cur.y, t0: performance.now(), dur: 0 };
       placeLobbyEl(m.el, cur.x, cur.y, 0);
-      setLobbyFrozen(m.el, msg.ms);
+      setLobbyFrozen(m.el, msg.ms, msg.weak);
     });
+  } else if (msg.t === 'hstat') {
+    huntSetStats(msg);
+    showLobbySkill(true);
+    renderHuntXp();
   } else if (msg.t === 'hwarn') {
     huntShowWarn(msg);
   } else if (msg.t === 'hslam') {
@@ -6169,9 +6239,10 @@ function handleHuntMessage(msg){
     if (msg.capped) huntLog('오늘 받을 수 있는 사냥 상자 · 조각을 모두 받았습니다. 경험치와 장비는 계속 얻습니다.');
   } else if (msg.t === 'hlevel') {
     const m = hunt.members.get(msg.id);
-    if (m) { m.level = msg.level; renderHuntParty(); }
-    if (msg.id === hunt.me) { hunt.myLevel = msg.level; huntBanner(`사냥 레벨 ${msg.level} 달성`, 2200); }
-    huntLog(`${m ? m.nickname : ''}님 사냥 레벨 ${msg.level}`);
+    const up = msg.mastery ? `숙련 레벨 ${formatGold(msg.mastery)}` : `사냥 레벨 ${msg.level}`;
+    if (m) { m.level = msg.level; m.mastery = msg.mastery; renderHuntParty(); }
+    if (msg.id === hunt.me) huntLevelUp(msg, up);
+    huntLog(`${m ? m.nickname : ''}님 ${up}`);
   } else if (msg.t === 'hchat') {
     appendLobbyChat(msg.c, true);
   } else if (msg.t === 'hclosed') {
@@ -6215,10 +6286,11 @@ function lobbyAttackTarget(){
   if (lobbyGolden && lobbyDistPx(mp, lobbyPosAt(lobbyGolden.motion)) <= lobbyTapRange(false)) return { kind: 'golden' };
   return null;
 }
-function lobbyAttack(){
+// held = 꾹 누르고 있어서 저절로 나가는 공격: 안내 문구 · 진동 없이 조용히
+function lobbyAttack(held = false){
   const t = lobbyAttackTarget();
   if (!t) {
-    if (Date.now() - hunt.lastFarAt < 1500) return;
+    if (held || Date.now() - hunt.lastFarAt < 1500) return;
     hunt.lastFarAt = Date.now();
     showToast(lobbyRaid || lobbyGolden ? '상자에 더 가까이 가서 공격하십시오' : '지금은 공격할 상자가 없습니다');
     return;
@@ -6226,17 +6298,42 @@ function lobbyAttack(){
   if (t.kind === 'minion') lobbySend({ t: 'mtap', id: t.m.id });
   else if (t.kind === 'raid') lobbySend({ t: 'rtap' });
   else lobbySend({ t: 'gtap' });
-  if (window.FX) FX.vibrate(15);
-  huntAttackBtn.classList.remove('hit'); void huntAttackBtn.offsetWidth; huntAttackBtn.classList.add('hit');
+  if (window.FX && !held) FX.vibrate(15);
+  attackBtnHit();
 }
-// 공격 버튼: 닿는 몬스터(고른 것 → 가장 가까운 것)를 때림. 없으면 가장 가까운 몬스터 쪽으로 안내
-huntAttackBtn.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  if (!hunt.room) { lobbyAttack(); return; }
+function attackBtnHit(){ huntAttackBtn.classList.remove('hit'); void huntAttackBtn.offsetWidth; huntAttackBtn.classList.add('hit'); }
+// 공격 버튼: 닿는 몬스터(고른 것 → 가장 가까운 것)를 때림. 없으면 가까이 가라고 안내
+function attackOnce(held){
+  if (!hunt.room) { lobbyAttack(held); return; }
   const t = huntPickTarget();
-  if (t) { huntAttack(t); huntAttackBtn.classList.remove('hit'); void huntAttackBtn.offsetWidth; huntAttackBtn.classList.add('hit'); return; }
-  huntTooFar(hunt.monsters.size ? '몬스터에 더 가까이 가십시오' : '몬스터가 나오기를 기다리는 중입니다');
+  if (t) { if (!huntStunned()) attackBtnHit(); huntAttack(t, held); return; }
+  if (!held) huntTooFar(hunt.monsters.size ? '몬스터에 더 가까이 가십시오' : '몬스터가 나오기를 기다리는 중입니다');
+}
+// 꾹 누르고 있으면 1초에 4번 계속 공격 (2026-12-24 사용자 확인). 직접 빠르게 두드리면 더 빠름(1초에 9번까지)
+// 닿는 것이 없거나 기절 중이면 쉬다가, 다시 닿으면 이어서 때립니다. 손을 떼거나 화면을 벗어나면 멈춤
+const HOLD_ATTACK_MS = 250;
+const attackHold = { id: null, timer: null };
+function stopAttackHold(){
+  clearInterval(attackHold.timer);
+  attackHold.id = attackHold.timer = null;
+  huntAttackBtn.classList.remove('holding');
+}
+huntAttackBtn.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  e.preventDefault();
+  attackOnce(false);
+  stopAttackHold();
+  attackHold.id = e.pointerId;
+  try { huntAttackBtn.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ } // 손가락이 버튼 밖으로 조금 밀려도 이어지게
+  attackHold.timer = setInterval(() => {
+    if (document.hidden || !lobbyWorld) { stopAttackHold(); return; }
+    huntAttackBtn.classList.add('holding');
+    attackOnce(true);
+  }, HOLD_ATTACK_MS);
 });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) huntAttackBtn.addEventListener(ev, (e) => { if (e.pointerId === attackHold.id) stopAttackHold(); });
+window.addEventListener('blur', stopAttackHold);
+huntAttackBtn.addEventListener('contextmenu', (e) => e.preventDefault()); // 길게 누를 때 뜨는 휴대폰 메뉴 막기
 document.getElementById('huntHelpBtn').addEventListener('click', () => document.getElementById('huntHelpOverlay').classList.add('show'));
 document.getElementById('huntHelpCloseBtn').addEventListener('click', () => document.getElementById('huntHelpOverlay').classList.remove('show'));
 
@@ -6368,13 +6465,13 @@ function gotRewardFx({ gear }){
 }
 const questLeft = (ms) => (ms >= 3600000 ? `${dayHourText(ms)} 뒤 새로 열림` : '곧 새로 열림');
 function questCardHtml(c){
-  const step = c.type === 'sub' ? `${c.step} / ${c.total}단계` : c.type === 'loop' ? (c.count ? `${formatGold(c.count)}번 완료` : '횟수 제한 없음') : c.how && !c.claimable ? c.how : '';
+  const step = c.type === 'sub' ? `${c.step} / ${c.total}단계${c.unit && c.room ? ` · Lv ${c.room} 던전` : ''}` : c.type === 'loop' ? (c.count ? `${formatGold(c.count)}번 완료` : '횟수 제한 없음') : c.how && !c.claimable ? c.how : '';
   const btn = c.done ? '<span class="quest-done">완료</span>'
     : c.claimable ? `<button class="quest-btn claim" data-quest-claim="${c.type}" data-key="${c.key}">받기</button>`
     : c.go ? `<button class="quest-btn" data-quest-go="${c.go}" data-room="${c.room || ''}">가기</button>` : '';
   return `<div class="quest-card ${c.type}${c.done ? ' done' : c.claimable ? ' ready' : ''}">
     <div class="quest-main"><b>${escapeHtml(c.text)}</b>${step ? `<small>${step}</small>` : ''}
-      ${c.stat === 'visit' ? '' : `<div class="quest-prog"><span style="width:${Math.min(100, c.progress / c.goal * 100)}%"></span><em>${formatGold(c.progress)} / ${formatGold(c.goal)}</em></div>`}
+      ${c.stat === 'visit' ? '' : `<div class="quest-prog"><span style="width:${Math.min(100, c.progress / c.goal * 100)}%"></span><em>${formatGold(c.progress)}${c.unit || ''} / ${formatGold(c.goal)}${c.unit || ''}</em></div>`}
       <small class="quest-reward">보상 ${questRewardText(c.reward)}${c.title ? `<br>이름표 "${c.title}"` : ''}</small></div>${btn}</div>`;
 }
 const shardPipsHtml = (n) => Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
@@ -6599,7 +6696,7 @@ const hintRooms = (mode) => [
   ['#huntLeaveBtn', '광장으로 나가 던전을 만듭니다', () => mode === 'dungeon' && hunt.room && hunt.room.mode === 'field'],
 ];
 const TUTORIAL_HINTS = {
-  kill: [['#huntAttackBtn.near', '눌러서 공격합니다'], HINT_WALK, ...hintRooms('field')],
+  kill: [['#huntAttackBtn.near', '꾹 누르면 계속 공격합니다'], HINT_WALK, ...hintRooms('field')],
   equipped: [['[data-gear="best"]', '좋은 장비를 한 번에 착용합니다'], ['#lobbyGearBtn', '장비 창을 엽니다']],
   cast: [['[data-lobby-skill="smash"].near', '강타를 씁니다'], HINT_WALK, ...hintRooms('field')],
   skill: [['[data-learn]:not([disabled])', '배울 스킬을 고릅니다'], ['#lobbySkillTreeBtn', '스킬 창을 엽니다']],
@@ -6686,7 +6783,7 @@ function gearIconHtml(slot){
 }
 // 장비 창: 위쪽 부위 칸(누르면 그 부위만 보기) · 목록은 지금 착용한 것과 비교(+/-) · 줄을 누르면 강화·분해가 펼쳐짐
 // (2026-12-09 사용자 요청: "장비창이 보기 쉬워져야 함 · 직관적으로")
-const gearView = { data: null, slot: '', open: 0 };
+const gearView = { data: null, slot: '', open: 0, times: 1, rolled: null, rolling: false }; // times: 추가 능력을 한 번에 뽑는 수, rolled: 방금 뽑은 결과 { slot, line, rolls, up }
 const gearBase = (slot) => (slot === 'weapon' ? 10 : 0); // 아무것도 안 꼈을 때 (맨손 공격력 10)
 const gearUnit = (slot) => (slot === 'weapon' ? '' : '%');
 function gearNum(v){ return Math.abs(v) >= 10 || Number.isInteger(v) ? String(Math.round(v * 10) / 10) : v.toFixed(1); }
@@ -6700,29 +6797,93 @@ function gearBetter(data){
   });
   return { eq, best };
 }
+// ── 장비 추가 능력 (game/extra.js · POST /api/gear/extra): 부위를 누르면 보임. 사냥 레벨 40부터 ──
+// 부위 칸 아래의 작은 점 3개: 줄마다 지금 등급
+function gearDotsHtml(lines){
+  return `<span class="gear-slot-ex">${lines.map(l => `<i class="${l.rarity ? `rar-${l.rarity}` : l.open ? 'none' : 'lock'}"></i>`).join('')}</span>`;
+}
+function gearExtraHtml(data, slot){
+  const x = data.extra;
+  if (data.hunter.level < x.from) return data.hunter.level < x.from - 10 ? '' : `<p class="mast-soon">사냥 레벨 ${x.from}부터 강화석으로 장비 추가 능력을 뽑습니다.</p>`;
+  const got = gearView.rolled && gearView.rolled.slot === slot ? gearView.rolled : null;
+  const lines = x.slots[slot].map((l, i) => {
+    if (!l.open) return `<div class="ex-line lock"><div class="ex-info"><p><span>${l.name}</span><em>신화 ${l.best}</em></p></div><span class="ex-side">Lv ${l.need}에 열림</span></div>`;
+    const mine = got && got.line === i ? got : null;
+    const times = Math.max(1, Math.min(gearView.times, Math.floor(data.stones / l.cost)));
+    const poor = data.stones < l.cost;
+    const text = l.done ? '가장 좋은 등급입니다' : `신화(${l.best})까지 최대 ${l.left}번`;
+    return `<div class="ex-line${mine && mine.up ? ' up' : ''}" data-ex="${i}"><div class="ex-info${l.rarity ? ` rar-${l.rarity}` : ''}">
+        <p><span>${l.name}</span><em>${l.rarity ? `${RARITY_LABEL[l.rarity]} ${l.value}` : '아직 없음'}</em></p>
+        <div class="ex-pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= l.step ? 'on' : ''}"></i>`).join('')}</div>
+        <small>${text}</small><div class="ex-got">${mine ? exGotHtml(mine) : ''}</div></div>
+      ${l.done ? `<span class="ex-side rar-mythic">완성</span>`
+        : `<button type="button" class="ex-roll" data-gear="extra" data-line="${i}" ${poor || gearView.rolling ? 'disabled' : ''}>${times > 1 ? `${times}번 뽑기` : l.step ? '다시 뽑기' : '뽑기'}<small>${poor ? `강화석 ${formatGold(l.cost)} 필요` : `${times > 1 ? '최대' : '강화석'} ${formatGold(l.cost * times)}`}</small></button>`}</div>`;
+  }).join('');
+  return `<div class="gear-ex"><div class="ex-head"><b>${data.slots[slot].name} 추가 능력</b>
+      <span class="ex-times">${[1, x.times].map(n => `<button type="button" data-gear-times="${n}" class="${gearView.times === n ? 'on' : ''}">${n}번씩</button>`).join('')}</span></div>${lines}
+    <p class="ex-note">더 좋은 등급이 나올 때만 바뀝니다. 나빠지는 일은 없습니다.<br>장비를 바꿔도 그대로 남습니다.${gearView.times > 1 ? '<br>더 좋은 등급이 나오면 거기서 멈춥니다.' : ''}</p>
+    <p class="ex-odds">${Object.entries(x.rates).map(([k, v]) => `<span class="rar-${k}">${RARITY_LABEL[k]} ${v}%</span>`).join('')}</p></div>`;
+}
+// 방금 뽑은 등급들: 색 점 + 한마디
+function exGotHtml({ rolls, up }){
+  const last = rolls[rolls.length - 1];
+  return `${rolls.map(k => `<i class="rar-${k}"></i>`).join('')}<b class="${up ? `rar-${last}` : ''}">${up ? `${RARITY_LABEL[last]}!` : rolls.length > 1 ? `${rolls.length}번 모두 그대로` : `${RARITY_LABEL[last]} · 그대로`}</b>`;
+}
+// 뽑기: 서버가 정한 등급을 점으로 하나씩 보여 준 뒤 다시 그림 (좋아졌으면 빛 · 효과음)
+async function gearRoll(line){
+  const slot = gearView.slot;
+  if (gearView.rolling || !slot) return;
+  gearView.rolling = true;
+  gearView.rolled = null;
+  document.querySelectorAll('.ex-roll').forEach(b => { b.disabled = true; });
+  try {
+    const res = await authFetch('/api/gear/extra', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, line, times: gearView.times }) });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.message, true); return; }
+    gearView.data = data;
+    const box = document.querySelector(`.ex-line[data-ex="${line}"] .ex-got`);
+    if (box && gearView.slot === slot) {
+      box.innerHTML = '';
+      for (const k of data.rolls) { box.insertAdjacentHTML('beforeend', `<i class="rar-${k}"></i>`); await new Promise(r => setTimeout(r, data.rolls.length > 1 ? 90 : 220)); }
+    }
+    gearView.rolled = { slot, line, rolls: data.rolls, up: data.up };
+    if (data.up) hunt.dirty = true;
+    if (window.FX) {
+      FX.sound(data.up ? 'success' : 'fail'); FX.vibrate(data.up ? 'rare' : 'tap');
+      const r = box && data.up && data.rolls[data.rolls.length - 1] === 'mythic' ? box.closest('.ex-line').getBoundingClientRect() : null;
+      if (r) FX.mythicAt(r.left + r.width / 2, r.top + r.height / 2, 'gold', 3); // 신화가 나오면 크게
+    }
+  } catch (e) { showToast('서버에 연결할 수 없습니다.', true); }
+  finally { gearView.rolling = false; if (gearOverlay.classList.contains('show')) renderGear(); }
+}
 function renderGear(data){
   if (data) gearView.data = data;
   data = gearView.data;
   const { eq, best } = gearBetter(data);
   const m = data.materials;
+  const extraOn = data.hunter.level >= data.extra.from;
   document.getElementById('gearEquipped').innerHTML = Object.entries(data.slots).map(([slot, info]) => {
     const g = eq[slot];
+    const lines = data.extra.slots[slot];
+    const fresh = lines.some(l => l.open && !l.step && data.stones >= l.cost); // 열렸는데 아직 한 번도 안 뽑은 줄
     return `<button type="button" class="gear-slot ${g ? g.rarity : 'empty'} ${gearView.slot === slot ? 'sel' : ''}" data-slot="${slot}">
-      ${best[slot] ? '<span class="gear-slot-up">교체</span>' : ''}${gearIconHtml(slot)}<small>${info.name}</small>
-      <b>${g ? `${g.stat}${gearUnit(slot)}` : slot === 'weapon' ? '맨손' : '없음'}</b></button>`;
+      ${best[slot] ? '<span class="gear-slot-up">교체</span>' : fresh ? '<span class="gear-slot-up ex">뽑기</span>' : ''}${gearIconHtml(slot)}<small>${info.name}</small>
+      <b>${g ? `${g.stat}${gearUnit(slot)}` : slot === 'weapon' ? '맨손' : '없음'}</b>${extraOn ? gearDotsHtml(lines) : ''}</button>`;
   }).join('');
   const nBetter = Object.keys(best).length;
   document.getElementById('gearMats').innerHTML = `<span class="gear-res"><b>${formatGold(data.stones || 0)}</b><small>강화석</small></span>`
     + `<span class="gear-res"><b>${formatGold(m.points || 0)}</b><small>재료 점수</small></span>`
-    + `<span class="gear-res"><b>Lv ${data.hunter.level}</b><small>사냥</small></span>`
+    + `<span class="gear-res"><b>Lv ${data.hunter.level}</b><small>${data.hunter.mastery && data.hunter.mastery.level ? `숙련 ${formatGold(data.hunter.mastery.level)}` : '사냥'}</small></span>`
     + (nBetter ? `<button type="button" class="gear-best-btn" data-gear="best">더 좋은 장비 모두 착용 (${nBetter})</button>` : '');
   const list = document.getElementById('gearList');
-  if (!data.gear.length) { list.innerHTML = '<p class="guestbook-empty">아직 장비가 없습니다.<br>사냥터에서 몬스터를 잡으면 떨어집니다.</p>'; return; }
+  const extra = gearView.slot ? gearExtraHtml(data, gearView.slot) : '';
+  document.getElementById('gearNote').classList.toggle('hidden', extraOn && Boolean(gearView.slot)); // 추가 능력을 보는 동안은 자리를 넓게
+  if (!data.gear.length) { list.innerHTML = `${extra}<p class="guestbook-empty">아직 장비가 없습니다.<br>사냥터에서 몬스터를 잡으면 떨어집니다.</p>`; return; }
   const shown = data.gear.filter(g => !gearView.slot || g.slot === gearView.slot);
   const weak = data.weak || { count: 0 };
   const head = (gearView.slot
-    ? `<p class="gear-filter">${data.slots[gearView.slot].name}만 보는 중 · <button type="button" class="link-btn" data-slot="">전체 보기</button></p>`
-    : `<p class="gear-filter">장비 ${data.gear.length} / ${data.bagMax}칸 · 줄을 누르면 강화·분해를 할 수 있습니다</p>`)
+    ? `${extra}<p class="gear-filter">${data.slots[gearView.slot].name}만 보는 중 · <button type="button" class="link-btn" data-slot="">전체 보기</button></p>`
+    : `<p class="gear-filter">장비 ${data.gear.length} / ${data.bagMax}칸 · 줄을 누르면 강화·분해를 할 수 있습니다${extraOn ? '<br>위쪽 부위를 누르면 추가 능력을 뽑을 수 있습니다' : ''}</p>`)
     + (weak.count > 1 ? `<button type="button" class="gear-weak-btn" data-gear="dismantle-weak" data-count="${weak.count}" data-stones="${weak.stones}" data-shards="${weak.shards}"><b>약한 장비 ${weak.count}개 한꺼번에 분해</b><small>강화석 ${formatGold(weak.stones)} · 신화 조각 ${formatGold(weak.shards)}</small></button>` : '');
   list.innerHTML = head + (shown.length ? '' : `<p class="guestbook-empty">${data.slots[gearView.slot].name} 장비가 없습니다.</p>`) + shown.map(g => {
     const unit = gearUnit(g.slot);
@@ -6772,6 +6933,7 @@ async function openGear(){
   document.getElementById('lobbyGearBtn').classList.remove('has-new');
   gearOverlay.classList.add('show');
   gearView.open = 0;
+  gearView.rolled = null;
   document.getElementById('gearList').innerHTML = '<p class="guestbook-empty">불러오는 중...</p>';
   try {
     const res = await authFetch('/api/gear');
@@ -6807,9 +6969,13 @@ gearOverlay.addEventListener('click', async (e) => {
   if (slotBtn) { // 부위 칸: 그 부위만 보기 (한 번 더 누르면 전체)
     gearView.slot = gearView.slot === slotBtn.dataset.slot ? '' : slotBtn.dataset.slot;
     gearView.open = 0;
+    gearView.rolled = null;
     renderGear();
+    document.getElementById('gearList').scrollTop = 0; // 고른 부위의 추가 능력이 맨 위에 보이게
     return;
   }
+  const timesBtn = e.target.closest('[data-gear-times]');
+  if (timesBtn) { if (!gearView.rolling) { gearView.times = Number(timesBtn.dataset.gearTimes); renderGear(); } return; }
   const btn = e.target.closest('[data-gear]');
   if (!btn) { // 장비 줄: 강화·분해 펼치기/접기
     const item = e.target.closest('[data-item]');
@@ -6818,6 +6984,7 @@ gearOverlay.addEventListener('click', async (e) => {
   }
   if (btn.disabled) return;
   const action = btn.dataset.gear;
+  if (action === 'extra') { gearRoll(Number(btn.dataset.line)); return; }
   if (action === 'dismantle') {
     const ok = await askConfirm({ title: '장비 분해', text: `이 장비를 분해해서 강화석 ${btn.dataset.stones}개와 신화 조각 ${btn.dataset.shards}개를 받습니다.`, ok: '분해' });
     if (!ok) return;

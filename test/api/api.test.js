@@ -1055,6 +1055,161 @@ test('던전: 둘이 함께 깨면 보상 +20%, 대장 장비는 각자 하나�
   watcher.ws.close();
 });
 
+// ── 레벨 50 이후 (docs/ENDGAME_DESIGN.md) ──
+const HX = require('../../game/hunt');
+const XP50 = Array.from({ length: HX.LEVEL_MAX - 1 }, (_, i) => HX.xpToNext(i + 1)).reduce((a, b) => a + b, 0);
+
+test('추가 능력: 레벨 40부터 강화석으로 뽑고, 더 좋은 등급이 나올 때만 바뀌며 거기서 멈춤', async () => {
+  const u = await newUser();
+  const roll = (body) => api('POST', '/gear/extra', u.token, { slot: 'weapon', line: 0, ...body });
+  assert.equal((await roll({})).status, 400, '레벨 1은 못 뽑음');
+  const xp40 = Array.from({ length: 39 }, (_, i) => HX.xpToNext(i + 1)).reduce((a, b) => a + b, 0);
+  await pool.query('UPDATE users SET hunt_xp = $2, hunt_stones = 1999 WHERE id = $1', [u.id, xp40]);
+  assert.match((await roll({})).data.message, /강화석이 부족/);
+  await pool.query('UPDATE users SET hunt_stones = 100000 WHERE id = $1', [u.id]);
+  assert.match((await roll({ line: 1 })).data.message, /레벨 45/);
+  for (const bad of [{ slot: 'hat' }, { slot: '__proto__' }, { slot: null }, { line: 3 }, { line: -1 }, { line: 'x' }]) assert.equal((await roll(bad)).status, 400, JSON.stringify(bad));
+  // 처음 뽑으면 무엇이든 얻음 → 희귀
+  let r = await roll({ testRoll: 0.5 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual([r.data.up, r.data.rolls, r.data.used, r.data.stones], [true, ['rare'], 2000, 98000]);
+  assert.deepEqual([r.data.extra.slots.weapon[0].value, r.data.extra.slots.weapon[0].left], ['+8%', 149]);
+  // 10번: 나쁜 등급만 나오면 그대로, 강화석은 10번어치. 1000번을 보내도 10번까지
+  r = await roll({ times: 1000, testRoll: 0.1 });
+  assert.deepEqual([r.data.up, r.data.rolls.length, r.data.stones, r.data.extra.slots.weapon[0].value], [false, 10, 78000, '+8%']);
+  // 더 좋은 등급이 나오면 그 자리에서 멈춤
+  r = await roll({ times: 10, testRoll: 0.95 });
+  assert.deepEqual([r.data.up, r.data.rolls, r.data.stones, r.data.extra.slots.weapon[0].rarity], [true, ['legendary'], 76000, 'legendary']);
+  // 강화석이 모자라면 되는 만큼만
+  await pool.query('UPDATE users SET hunt_stones = 5000 WHERE id = $1', [u.id]);
+  r = await roll({ times: 10, testRoll: 0.1 });
+  assert.deepEqual([r.data.rolls.length, r.data.stones], [2, 1000]);
+  // 150번째는 반드시 신화, 신화가 되면 더 못 뽑음. 동시에 눌러도 강화석이 두 번 빠지지 않음
+  await pool.query(`UPDATE users SET hunt_stones = 2000, hunt_extra = '{"weapon":[{"g":4,"n":149}]}' WHERE id = $1`, [u.id]);
+  const both = await Promise.all([0, 1].map(() => roll({ testRoll: 0 })));
+  assert.deepEqual(both.map(x => x.status).sort(), [200, 400]);
+  r = both.find(x => x.status === 200);
+  assert.deepEqual([r.data.extra.slots.weapon[0].done, r.data.stones], [true, 0]);
+  await pool.query('UPDATE users SET hunt_stones = 9000 WHERE id = $1', [u.id]);
+  assert.match((await roll({})).data.message, /가장 좋은/);
+  assert.equal((await api('GET', '/gear', u.token)).data.stones, 9000);
+  // 장비를 바꿔도(없어도) 부위에 그대로 남음
+  assert.equal((await api('GET', '/gear', u.token)).data.extra.slots.weapon[0].value, '+20%');
+});
+
+test('숙련: 레벨 50 뒤 경험치로 오르고 포인트를 나눠 쓰며 무료로 되돌림. 스킬은 6단계부터 2점 이상', async () => {
+  const u = await newUser();
+  const add = (key, n) => api('POST', '/skills/mastery', u.token, { key, n });
+  assert.equal((await api('GET', '/skills', u.token)).data.mastery.open, false);
+  assert.equal((await add('atk')).status, 400, '레벨 50 전');
+  // 숙련 레벨 12 → 숙련 포인트 12점, 스킬 포인트 +2
+  const M = require('../../game/mastery');
+  const xp = XP50 + Array.from({ length: 12 }, (_, i) => M.needXp(i)).reduce((a, b) => a + b, 0);
+  await pool.query('UPDATE users SET hunt_xp = $2 WHERE id = $1', [u.id, xp]);
+  let r = await api('GET', '/skills', u.token);
+  assert.deepEqual([r.data.mastery.level, r.data.mastery.free, r.data.points.fromMastery, r.data.points.total], [12, 12, 2, 1 + 10 + 2]);
+  assert.equal((await add('zzz')).status, 400);
+  assert.equal((await add('__proto__')).status, 400);
+  r = await add('atk', 3);
+  assert.deepEqual([r.status, r.data.mastery.free, r.data.mastery.perks.find(p => p.key === 'atk').now], [200, 9, 3]);
+  assert.equal((await add('speed', -5)).data.mastery.perks.find(p => p.key === 'speed').used, 1, '이상한 수는 1점');
+  assert.equal((await add('reward', 999)).data.mastery.free, 0, '남은 만큼만');
+  assert.equal((await add('atk')).status, 400, '포인트 없음');
+  r = await api('POST', '/skills/mastery-reset', u.token);
+  assert.deepEqual([r.data.mastery.free, r.data.mastery.spent], [12, 0]);
+  const rs = await Promise.all(Array.from({ length: 15 }, () => add('atk')));
+  assert.equal(rs.filter(x => x.status === 200).length, 12, '한꺼번에 보내도 가진 만큼만');
+  // 스킬: 5단계까지 1점씩, 6단계는 2점
+  for (let lv = 2; lv <= 5; lv++) assert.equal((await api('POST', '/skills/learn', u.token, { key: 'smash' })).data.skills[0].level, lv);
+  r = await api('GET', '/skills', u.token);
+  assert.deepEqual([r.data.points.free, r.data.skills[0].cost], [9, 2]);
+  r = await api('POST', '/skills/learn', u.token, { key: 'smash' });
+  assert.deepEqual([r.data.skills[0].level, r.data.points.free, r.data.skills[0].cost], [6, 7, 3]);
+  await pool.query(`UPDATE users SET lobby_skills = '{"smash":9,"whirl":3}' WHERE id = $1`, [u.id]); // 남은 포인트 0
+  assert.equal((await api('POST', '/skills/learn', u.token, { key: 'smash' })).status, 400);
+  await pool.query(`UPDATE users SET lobby_skills = '{"smash":7,"whirl":1}' WHERE id = $1`, [u.id]); // 4 + 2 + 3 + 1 = 10 → 3점 남음, 다음은 4점
+  assert.match((await api('POST', '/skills/learn', u.token, { key: 'smash' })).data.message, /4점 필요/);
+});
+
+test('사냥: 추가 능력 · 숙련 · 스킬 10단계가 실제로 적용되고, 방 안에서 바꾸면 바로 반영', async () => {
+  const u = await newUser();
+  const mythic = (k) => Array.from({ length: 3 }, () => ({ g: k, n: 1 }));
+  await pool.query(`UPDATE users SET hunt_xp = $2, hunt_stones = 6000, hunt_mastery = '{"atk":0,"speed":20}', lobby_skills = '{"smash":10,"whirl":10,"freeze":10,"haste":10}', hunt_extra = $3 WHERE id = $1`,
+    [u.id, XP50 + 1e8, JSON.stringify({ gloves: mythic(5), boots: mythic(5), weapon: [{ g: 5, n: 1 }, { g: 5, n: 1 }, { g: 0, n: 0 }] })]);
+  const c = await huntSocket(u);
+  const plaza = c.msgs.find(x => x.t === 'init').players.find(p => p.id === u.id);
+  c.send({ t: 'hcreate', level: 50 }); // 레벨 50 몬스터는 맨손으로 한 번에 죽지 않음
+  const init = await c.waitFor(x => x.t === 'hinit');
+  const base = HX.tapDamage(50, 10);
+  assert.ok(Math.abs(init.hunter.tapDmg - base * 1.2) < 1e-6, '공격력 +20%');
+  assert.deepEqual([init.skills.smash.cooldownMs, init.skills.whirl.mult, init.skills.whirl.radiusPx, init.perks.rangePx, init.hunter.mastery.level > 30], [9600, 9.5, 300, 30, true]);
+  const slow = (await (async () => { const v = await huntSocket(await newUser()); const p = v.msgs.find(x => x.t === 'init').players.find(q => q.id === v.user.id); v.ws.close(); return p; })()).speed;
+  assert.deepEqual([plaza.speed / slow, init.speed / slow].map(x => Math.round(x * 100)), [165, 165], '질주 40 + 장화 15 + 숙련 10%, 광장과 사냥방 모두');
+  // 방 안에서 숙련 포인트를 쓰면 바로 반영
+  assert.equal((await api('POST', '/skills/mastery', u.token, { key: 'atk', n: 20 })).status, 200);
+  const stat = await c.waitFor(x => x.t === 'hstat');
+  assert.ok(Math.abs(stat.hunter.tapDmg - base * 1.4) < 1e-6, '20% + 20%');
+  const wave = await c.waitFor(x => x.t === 'hwave');
+  const mon = wave.monsters[0];
+  // 반격: 질주 10단계는 30초마다 한 번 막고, 그다음은 장화 능력만큼 짧게 기절
+  c.send({ t: 'htestslam' });
+  const s1 = await c.waitFor(x => x.t === 'hslam' && !x.canceled);
+  assert.deepEqual([s1.guarded, s1.stunned.length], [[u.id], 0]);
+  c.send({ t: 'htestslam' });
+  const s2 = await c.waitFor(x => x.t === 'hslam' && !x.canceled && x !== s1);
+  assert.deepEqual([s2.guarded.length, s2.stunned[0].ms], [0, Math.round(s2.ms / 2)]);
+  await new Promise(r => setTimeout(r, s2.ms / 2 + 100));
+  // 몬스터 곁으로 가서 강타 · 얼음 · 회오리
+  const cast = async (key, pred) => {
+    const end = Date.now() + 12000;
+    while (Date.now() < end) {
+      const mv = c.msgs.filter(x => (x.t === 'hmove' || x.t === 'hwarn') && x.id === mon.id).pop() || mon;
+      c.send({ t: 'hwalk', x: mv.x, y: mv.y });
+      await new Promise(r => setTimeout(r, 250));
+      c.send({ t: 'hskill', key, mid: mon.id });
+      await new Promise(r => setTimeout(r, 60));
+      if (c.msgs.some(x => x.t === 'hskillok' && x.key === key)) return c.waitFor(pred);
+    }
+    throw new Error(`${key} 못 씀`);
+  };
+  const smash = await cast('smash', x => x.t === 'hhit' && x.skill === 'smash');
+  assert.equal(smash.crit, true, '강타 10단계는 반드시 치명타');
+  const want = base * 1.4 * 1.4 * 19 * 2.5; // 공격력 +40% · 스킬 피해 +40% · ×19 · 치명타 2배 + 50%
+  assert.ok(smash.hp === 0 || Math.abs(smash.dmg / want - 1) < 0.01, `${smash.dmg} / ${want}`);
+  const fr = await cast('freeze', x => x.t === 'hfreeze');
+  assert.deepEqual([fr.weak, fr.ms], [true, 5000]);
+  await cast('whirl', x => x.t === 'hskillfx' && x.key === 'whirl');
+  await new Promise(r => setTimeout(r, 700));
+  assert.equal(c.msgs.filter(x => x.t === 'hskillfx' && x.key === 'whirl').length, 2, '회오리 10단계는 두 번');
+  // 추가 능력을 뽑으면 방 안에서도 바로 (무기 3번째 줄: 대장에게 주는 피해)
+  c.msgs.length = 0;
+  assert.equal((await api('POST', '/gear/extra', u.token, { slot: 'weapon', line: 2, testRoll: 0.999 })).data.up, true);
+  assert.equal((await c.waitFor(x => x.t === 'hstat')).hunter.bossPct, 30);
+  c.ws.close();
+});
+
+test('깊은 층: 레벨 50 던전 기록으로 층마다 한 번 받고, 30층부터 광장 이름표', async () => {
+  const u = await newUser();
+  const claimDepth = () => api('POST', '/quests/claim', u.token, { type: 'sub', key: 'depth' });
+  await pool.query(`UPDATE users SET hunt_best = '{"50": 152, "10": 900}' WHERE id = $1`, [u.id]);
+  assert.equal((await claimDepth()).status, 404, '레벨 48 전에는 없음');
+  await pool.query('UPDATE users SET hunt_xp = $2 WHERE id = $1', [u.id, XP50]);
+  let r = await claimDepth();
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual([r.data.claimed.reward.stones, r.data.claimed.title], [5000, null]);
+  r = await claimDepth();
+  assert.deepEqual([r.data.claimed.reward.stones, r.data.claimed.title], [10000, '깊은 층의 탐험가']);
+  assert.equal(Number((await pool.query('SELECT hunt_stones FROM users WHERE id = $1', [u.id])).rows[0].hunt_stones), 15000);
+  assert.equal((await claimDepth()).status, 400, '35층은 아직');
+  let c = await huntSocket(u);
+  assert.deepEqual(c.msgs.find(x => x.t === 'init').players.find(p => p.id === u.id).tags, ['explorer']);
+  await pool.query(`UPDATE users SET hunt_best = '{"50": 200}' WHERE id = $1`, [u.id]);
+  for (let i = 0; i < 2; i++) assert.equal((await claimDepth()).status, 200);
+  assert.equal((await claimDepth()).status, 400, '끝');
+  await c.waitFor(x => x.t === 'update' && x.p.id === u.id && x.p.tags.includes('abyss'));
+  c.ws.close();
+});
+
 test('보안: 비밀번호를 바꾸면 예전 로그인 토큰은 거절되고, 지운 계정 · 다른 용도 서명은 로그인으로 못 씀', async () => {
   const crypto = require('crypto');
   const jwt = require('jsonwebtoken');
