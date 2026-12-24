@@ -18,8 +18,10 @@ box-game/                    ← GitHub 저장소 루트
 │   ├── events.js              주간(주말) 이벤트 일정·종류
 │   ├── tapguard.js            두드리기 매크로 감지 (장부 → 3분 뒤 되돌림)
 │   ├── tapfever.js            두드리기 재미: 처음 가속 · 피버 타임 · 대박 상자 (수치 한 곳)
-│   ├── lobbyskills.js         광장 스킬 표 (강타·회오리·얼음 결박·질주, 스킬 포인트: 초월·사냥 레벨·조각)
+│   ├── lobbyskills.js         스킬 표 1~10단계 (강타·회오리·얼음 결박·질주, 스킬 포인트: 초월·사냥 레벨·숙련·조각)
 │   ├── hunt.js                사냥터 밸런스 식 (레벨·몬스터 체력·보상·장비 능력치·강화 재료·방 제한)
+│   ├── extra.js               장비 추가 능력: 부위마다 3줄, 강화석으로 등급 뽑기 (확률·확정·값)
+│   ├── mastery.js             숙련 레벨: 사냥 레벨 50 뒤 경험치 → 공격력·사냥 보상·이동 속도
 │   ├── quests.js              광장 NPC 퀘스트 진행 계산 · 서브 · 반복 표
 │   ├── story.js               메인 퀘스트 이야기 5장 (목표 · 보상 · 대사 · 완주 보상)
 │   ├── huntrank.js            주간 사냥 랭킹 점수 · 순위 보상 식
@@ -42,10 +44,10 @@ box-game/                    ← GitHub 저장소 루트
 ├── routes/feedback.js         게임 안 의견 보내기 (운영자 메일)
 ├── routes/push.js             푸시 알림 구독 API
 ├── routes/admin.js            운영자 처리 화면 (운영 검토 메일의 서명 링크)
-├── routes/skills.js           광장 스킬 배우기 · 조각으로 포인트 사기(초월 횟수까지) · 되돌리기
+├── routes/skills.js           스킬 배우기 · 조각으로 포인트 사기(초월 횟수까지) · 숙련 포인트 쓰기 · 되돌리기
 ├── routes/quests.js           퀘스트 보기 · 받기 · 들르기 · (운영자) 단계 건너뛰기
 ├── routes/huntRank.js         주간 사냥 랭킹 보기 · 지난주 보상 받기
-├── routes/gear.js             사냥 장비 (착용 · 가방 아이템으로 강화 · 분해 → 신화 조각)
+├── routes/gear.js             사냥 장비 (착용 · 가방 아이템으로 강화 · 분해 → 신화 조각 · 추가 능력 뽑기)
 ├── migrations/
 │   ├── 001_idle_progression.sql  업그레이드·자동화·환생 포인트 컬럼 추가
 │   ├── 002_auto_open_time_and_prestige_shop.sql  자동 개봉 시간·환생 상점 컬럼 추가
@@ -65,6 +67,7 @@ box-game/                    ← GitHub 저장소 루트
 │   └── … 036_hunt_weekly.sql  주간 사냥 랭킹 점수 (035 퀘스트 · 034 던전 최고 기록)
 │   └── … 037_collection_only.sql  기록모드 없앰: 모든 계정을 수집모드로 (기록모드 데이터는 남김)
 │   └── … 038_email_lower.sql  이메일을 소문자로 찾는 색인
+│   └── … 039_endgame.sql  장비 추가 능력 · 숙련 포인트를 쓴 곳
 ├── scripts/
 │   ├── generate-icons.js      아이템 아이콘 SVG 생성 → public/icons/items/  (AI 그림 도착 전까지 쓰는 예전 그림)
 │   ├── art-prompts.js         AI 그림 요청서 docs/ART_PROMPTS.md 생성 (드리미나 프롬프트)
@@ -86,7 +89,7 @@ box-game/                    ← GitHub 저장소 루트
 ├── test/fixtures/base_schema.sql  시험용 기본 표 (마이그레이션 이전 표를 다시 만든 것)
 ├── docs/ART_PROMPTS.md        AI 그림 요청서 (자동 생성)
 ├── docs/HUNT_DESIGN.md        사냥터 설계 · 밸런스 표 · 그래프 · 주간 랭킹
-├── docs/ENDGAME_DESIGN.md     레벨 50 이후의 성장 설계안 (사용자 확인 전, 예시 그림은 docs/endgame/)
+├── docs/ENDGAME_DESIGN.md     레벨 50 이후의 성장: 추가 능력 · 숙련 · 스킬 6~10단계 · 깊은 층 보상 (확인받은 그림은 docs/endgame/)
 ├── docs/QUESTS.md             퀘스트 · 이야기 · 보상 전체 (자동 생성, 읽는 용도)
 ├── .github/workflows/backup.yml  주간 DB 백업 (암호화, Actions Artifacts 90일)
 ├── .github/workflows/check.yml  PR마다 자동 검사 (문법·이모지·버전·마이그레이션)

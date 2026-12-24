@@ -1,5 +1,6 @@
 // 정해 놓은 레벨 · 장비로 봇이 실제로 사냥할 때 한 사람이 1분에 버는 양 비교 (던전 · 자유 사냥터, 혼자 · 여럿)
 //   SET="20,epic,7 35,epic,10" TIMES=10,20 DBN=boxgame_sim_cmp node scripts/month-sim/compare.js   (SET: 레벨,등급,강화,방수준)
+//   GROW='{"skills":{"whirl":10},"mastery":{"atk":20},"extra":{"weapon":[5,3,2]}}' 이면 레벨 50 뒤의 성장을 더함 (extra 는 줄마다 등급 0~5)
 //   SIZES=1,2,4 이면 그 인원이 함께, MODES=dungeon 이면 던전만, BEST=100 이면 최고 기록이 100웨이브인 사람(시작 층이 깊어짐)
 const { vt, api, boot, say } = require('./server');
 const { Player, H, sleep, MIN } = require('./player');
@@ -8,12 +9,14 @@ const TIMES = (process.env.TIMES || '10,20,30').split(',').map(Number);
 const SIZES = (process.env.SIZES || '1').split(',').map(Number);
 const MODES = (process.env.MODES || 'dungeon,field').split(',');
 const BEST = Number(process.env.BEST) || 0;
+const GROW = JSON.parse(process.env.GROW || '{}');
 const prof = { tapMs: Number(process.env.TAP || 185), dodge: 0.85, reactMs: [300, 550], failLimit: 99, home: 0 };
 async function person(db, [lv, rar, en, room]) {
   const LV = Number(lv);
   let xp = 0; for (let l = 1; l < LV; l++) xp += H.xpToNext(l);
   const me = new Player(prof, db, () => {}); const g = await api('POST', '/auth/guest', null, {}); me.token = g.data.token; me.id = g.data.user.id;
-  await db.query('UPDATE users SET hunt_xp = $2, lobby_skills = $3, hunt_best = $4 WHERE id = $1', [me.id, xp, JSON.stringify({ smash: 3, whirl: 2, freeze: 1 }), JSON.stringify(BEST ? { [room || lv]: BEST } : {})]);
+  await db.query('UPDATE users SET hunt_xp = $2, lobby_skills = $3, hunt_best = $4 WHERE id = $1', [me.id, xp, JSON.stringify(GROW.skills || { smash: 3, whirl: 2, freeze: 1 }), JSON.stringify(BEST ? { [room || lv]: BEST } : {})]);
+  if (GROW.mastery || GROW.extra) await db.query('UPDATE users SET hunt_mastery = $2, hunt_extra = $3 WHERE id = $1', [me.id, JSON.stringify(GROW.mastery || {}), JSON.stringify(Object.fromEntries(Object.entries(GROW.extra || {}).map(([k, v]) => [k, v.map(g => ({ g, n: g }))])))]);
   for (const slot of H.SLOT_KEYS) await db.query('INSERT INTO hunt_gear (user_id, slot, rarity, level, enhance, equipped) VALUES ($1,$2,$3,$4,$5,TRUE)', [me.id, slot, rar, LV, Number(en)]);
   await me.connect(); await me.refreshQuests();
   me.gearAtk = H.gearStat('weapon', LV, rar, Number(en)); // 자유 사냥터에서 장비에 맞는 구역을 고름

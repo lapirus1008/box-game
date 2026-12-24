@@ -121,8 +121,10 @@ async function doMain(me, m, minutes) {
 }
 async function session(me, minutes, last) {
   const t0 = Date.now(), end = t0 + minutes * MIN;
+  const login = await me.call('GET', '/auth/me'); if (login.data && login.data.token) me.token = login.data.token; // 앱처럼 들어올 때마다 로그인 기간(30일)을 늘림
   await me.connect();
   await me.refreshQuests(); await me.claimQuests();
+  if (me.dayNo > 0) await me.learnSkills(); // 초월로 얻은 포인트
   if (me.dayNo > 0 || me.mainAt) await home(me, last ? 1 : p.home);
   let stuckKey = null, stuckMin = 0;
   while (Date.now() < end - 1 * MIN) {
@@ -131,6 +133,7 @@ async function session(me, minutes, last) {
     await me.claimQuests();
     if (me.newGear || me.n % 3 === 0) await me.gearUp();
     if (me.level % 5 === 0 && me.spLevel !== me.level) { me.spLevel = me.level; await me.learnSkills(); }
+    if ((me.mastery || 0) !== (me.spMastery || 0)) { me.spMastery = me.mastery; await me.learnSkills(); }
     const left = (end - Date.now()) / MIN, chunk = Math.min(8, left);
     const m = me.quests && me.quests.main;
     if (m && !m.claimable) {
@@ -171,15 +174,17 @@ async function side(me, minutes) {
     const lv = H.levelOf(u.hunt_xp), q = Q.normalize(u.quests, Date.now());
     const gear = (await db.query('SELECT slot, rarity, level, enhance FROM hunt_gear WHERE user_id = $1 AND equipped', [me.id])).rows;
     const w = gear.find(x => x.slot === 'weapon');
+    const lines = Object.values(u.hunt_extra || {}).flat(); // 추가 능력 (등급 5 = 신화)
     const c = me.c, d = {};
     for (const k of Object.keys(c)) if (typeof c[k] === 'number') d[k] = c[k] - (c0[k] || 0);
     const acts = {}; for (const [k, v] of Object.entries(c.act)) acts[k] = Math.round((v - ((c0.act || {})[k] || 0)) / MIN);
     const row = { day: dayNo, min: Math.round(me.minutes()), level: lv.level, into: lv.next ? Math.round(lv.into / lv.next * 100) : 100, main: q.main, sub: Object.values(q.sub).reduce((a, x) => a + x, 0), loop: q.loop.count,
       weapon: w ? `Lv${w.level}${w.rarity[0]}+${w.enhance}` : '-', atk: w ? H.gearStat('weapon', w.level, w.rarity, w.enhance) : 10, gear: gear.map(g => `${g.slot[0]}${g.level}${g.rarity[0]}+${g.enhance}`).join(' '),
       best: Math.max(0, ...Object.values(u.hunt_best || {}).map(Number)), bestAt: Object.entries(u.hunt_best || {}).map(([a, x]) => `${a}:${x}`).slice(-4).join(' '), stones: Number(u.hunt_stones), shards: b.mythic_shards, transcend: u.transcend_count, boxEn: b.box_enhance,
+      mastery: me.mastery || 0, masteryUsed: u.hunt_mastery || {}, extra: u.hunt_extra || {}, lines: [3, 4, 5].map(g => lines.filter(l => l.g >= g).length), skills: u.lobby_skills || {},
       codex: codex - 11 < 0 ? 0 : codex - 11, stars, src: JSON.parse(JSON.stringify(c.src || {})), gold: Number(b.total_treasure), income: me.income || 0, boxesTotal: Number((b.lifetime_stats || {}).boxes || 0), topItem: items[0] ? `${items[0].item_key}:${items[0].count}` : '-', d, acts };
     rows.push(row);
-    log(`── ${dayNo}일째 (누적 ${row.min}분) 사냥 Lv${row.level}(${row.into}%) · 메인 ${row.main}/${Q.MAIN.length} · 서브 ${row.sub} · 의뢰 ${row.loop} · 무기 ${row.weapon} 공 ${row.atk} · 최고 ${row.bestAt} · 강화석 ${row.stones} · 조각 ${row.shards} · 초월 ${row.transcend} · 상자+${row.boxEn} · 도감 ${row.codex} · 수입 ${row.income}/분`);
+    log(`── ${dayNo}일째 (누적 ${row.min}분) 사냥 Lv${row.level}(${row.into}%)${row.mastery ? ` 숙련 ${row.mastery}` : ''} · 능력 영웅+${row.lines[0]} 전설+${row.lines[1]} 신화 ${row.lines[2]} · 스킬 ${Object.values(row.skills).join('/')} · 메인 ${row.main}/${Q.MAIN.length} · 서브 ${row.sub} · 의뢰 ${row.loop} · 무기 ${row.weapon} 공 ${row.atk} · 최고 ${row.bestAt} · 강화석 ${row.stones} · 조각 ${row.shards} · 초월 ${row.transcend} · 상자+${row.boxEn} · 도감 ${row.codex} · 수입 ${row.income}/분`);
     log(`   오늘: 웨이브 ${d.waves} 실패 ${d.fails} 처치 ${d.kills} 기절 ${d.stuns}/${d.warns} 두드림 ${d.taps} · 상자 ${d.boxes} 조각 ${d.shards} 강화석 ${d.stones} 장비 ${d.gear}(자동분해 ${d.autoGear}) 강화 ${d.enhOk}/${d.enhTry} · 시간 ${JSON.stringify(acts)}`);
   };
   await vt.run((async () => {

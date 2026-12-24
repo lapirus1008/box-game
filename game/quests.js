@@ -6,7 +6,7 @@
 // 진행 값은 세 가지
 //   누적 횟수(s): kill 몬스터 · fit 내 수준 몬스터 · fast · tank · boss · wave 던전 웨이브 · enh 강화 시도 · dis 분해 · golden 황금 상자 · raid 레이드 · cast 사냥 스킬 · chat 채팅
 //   지금 상태: level 사냥 레벨 · best 던전 최고 웨이브(방 수준별) · enhMax 가장 높은 강화 · equipped 착용 수 · skill 배운 스킬 레벨 합
-//             · boxes 연 상자 · crafts 합성 · upgrades 업그레이드 단계 합 (두 모드 합) · loop 완료한 토벌 의뢰
+//             · boxes 연 상자 · crafts 합성 · upgrades 업그레이드 단계 합 (두 모드 합) · loop 완료한 토벌 의뢰 · depth 레벨 50 던전에서 깬 층
 //   들르기(visit): 화면이 "봤다"고 알리면 통과 (talk 퀘스트 창 · rank 랭킹)
 
 const { CHAPTERS, FINAL } = require('./story');
@@ -27,6 +27,13 @@ const SUB = [
   { key: 'golden', text: '광장 황금 상자 열기', stat: 'golden', goals: [3, 15, 40, 100] }, // 2026-12-23: 400번은 광장에서 30시간을 기다려야 해서 낮춤 (한 달 플레이에서 30~41번)
   { key: 'raid',   text: '광장 레이드 성공하기', stat: 'raid',  goals: [1, 5, 15, 40] },    // 예전 200번 (한 달 플레이에서 12~17번)
 ];
+// 깊은 층 (docs/ENDGAME_DESIGN.md 6번): 레벨 50 던전에서 처음 깬 층마다 한 번. 너무 멀어서 서브 완주 조건에는 넣지 않음(apart), 레벨 50 방을 만들 수 있는 사냥 레벨 48부터 보임(from)
+const DEPTH = { key: 'depth', text: '깊은 층 도달하기', stat: 'depth', go: 'dungeon', room: 50, unit: '층', from: 48, apart: true, goals: [25, 30, 35, 40],
+  rewards: [{ stones: 5000, shards: 100 }, { stones: 10000, shards: 200 }, { stones: 20000, shards: 300 }, { stones: 30000, shards: 500 }],
+  titles: [null, '깊은 층의 탐험가', null, '심연의 정복자'] };
+SUB.push(DEPTH);
+// 광장 이름표 (lib/lobby.js): 받은 단계 수 → 둘 중 높은 것 하나
+const depthTag = (claimed) => (claimed >= 4 ? 'abyss' : claimed >= 2 ? 'explorer' : null);
 const SUB_REWARD = [{ stones: 30, boxes: 5 }, { stones: 100, boxes: 15 }, { stones: 300, shards: 40 }, { stones: 900, shards: 100 }, { stones: 2000, shards: 250 }];
 
 // 반복 보상은 사냥 레벨에 맞춰 커짐. waves = 내 레벨 방 던전 보통 웨이브 몇 번 몫인지
@@ -79,6 +86,7 @@ function addCounts(q, deltas) {
 function valueOf(q, facts, stat, room = 1) {
   if (stat in q.s) return q.s[stat];
   if (stat === 'loop') return q.loop.count;
+  if (stat === 'depth') return Math.floor((Number((facts.best || {})[50]) || 0) / 5); // 5웨이브 = 1층
   if (stat === 'best') return Math.max(0, ...Object.entries(facts.best || {}).filter(([lv]) => Number(lv) >= room).map(([, w]) => Number(w)));
   return Number(facts[stat]) || 0;
 }
@@ -115,11 +123,11 @@ function view(q, facts, now = Date.now()) {
   const main = m ? card('main', String(q.main), m, mainProgress(q, facts, m), m.goal, m.reward, {
     npc: m.npc, say: m.say, how: m.how || null, stat: m.stat, visit: m.visit || null, room: m.room || null, step: m.step, total: ch.steps.length,
     chapter: { no: m.chapter + 1, title: ch.title, tutorial: Boolean(ch.tutorial) } }) : null;
-  const sub = SUB.map(d => {
+  const sub = SUB.filter(d => !d.from || facts.level >= d.from).map(d => {
     const i = Number(q.sub[d.key]) || 0;
     const done = i >= d.goals.length;
     const n = done ? d.goals.length - 1 : i;
-    const c = card('sub', d.key, d, val(d.stat), d.goals[n], SUB_REWARD[n], { step: n + 1, total: d.goals.length, done });
+    const c = card('sub', d.key, d, val(d.stat), d.goals[n], (d.rewards || SUB_REWARD)[n], { step: n + 1, total: d.goals.length, done, unit: d.unit || null, room: d.room || null, title: d.titles ? d.titles[n] : null });
     if (done) c.claimable = false;
     return c;
   });
@@ -132,8 +140,9 @@ function view(q, facts, now = Date.now()) {
   const repeat = [...period('day', DAILY, q.day), ...period('week', WEEKLY, q.week),
     card('loop', 'loop', LOOP, q.s.fit - q.loop.base, LOOP.goal, repeatReward(LOOP, facts.level), { count: q.loop.count })];
   const final = (key, value, goal) => { const c = card('final', key, FINAL[key], value, goal, FINAL[key].reward, { title: FINAL[key].title || null, done: q.fin[key] }); if (c.done) c.claimable = false; return c; };
-  const subAll = SUB.reduce((a, d) => a + d.goals.length, 0);
-  const subDone = SUB.reduce((a, d) => a + Math.min(d.goals.length, Number(q.sub[d.key]) || 0), 0);
+  const counted = SUB.filter(d => !d.apart);
+  const subAll = counted.reduce((a, d) => a + d.goals.length, 0);
+  const subDone = counted.reduce((a, d) => a + Math.min(d.goals.length, Number(q.sub[d.key]) || 0), 0);
   return { main, sub, repeat, final: { main: final('main', q.main, MAIN.length), sub: final('sub', subDone, subAll) },
     shards: m ? m.chapter : CHAPTERS.length, resets: resetsIn(now) }; // shards = 모은 시간의 조각 (끝낸 장 수)
 }
@@ -148,4 +157,4 @@ function markClaimed(q, type, key) {
   return q;
 }
 
-module.exports = { CHAPTERS, MAIN, SUB, DAILY, WEEKLY, LOOP, FIT_BELOW, COUNTERS, normalize, addCounts, view, story, startMain, passVisit, markClaimed, repeatReward, dayId, weekId, resetsIn };
+module.exports = { CHAPTERS, MAIN, SUB, SUB_REWARD, depthTag, DAILY, WEEKLY, LOOP, FIT_BELOW, COUNTERS, normalize, addCounts, view, story, startMain, passVisit, markClaimed, repeatReward, dayId, weekId, resetsIn };

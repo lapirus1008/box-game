@@ -7,6 +7,8 @@
 //   POST /api/gear/dismantle-weak   필요 없는 장비(지금 낀 것보다 기본 능력치가 낮고 강화하지 않은 것)를 한꺼번에 분해
 //   POST /api/gear/enhance {id}     강화 시도: 강화석 + 가방 재료 점수(일반 1 · 희귀 3 · 영웅 9 · 전설 27)를 쓰고 성공률대로 +1
 //                                   실패하면 장인의 기운이 차고, 100%면 다음은 확정 (표 · 식은 game/hunt.js ENHANCE_TABLE)
+//   POST /api/gear/extra {slot, line, times}  부위의 추가 능력 뽑기 (game/extra.js): 강화석을 쓰고 더 좋은 등급이 나올 때만 바뀜.
+//                                   times 번까지(최대 10) 뽑고, 더 좋은 등급이 나오거나 강화석이 모자라면 멈춤
 // 가방 재료는 잠근 아이템 · 효과가 있는 아이템(별의 파편 · 시간의 모래)은 쓰지 않습니다.
 
 const express = require('express');
@@ -14,6 +16,8 @@ const db = require('../db');
 const verifyToken = require('../middleware/auth');
 const { HttpError, handle, withUserTransaction } = require('../lib/http');
 const H = require('../game/hunt');
+const E = require('../game/extra');
+const M = require('../game/mastery');
 const store = require('../game/store');
 const quests = require('../lib/quests');
 const rewards = require('../lib/rewards');
@@ -61,14 +65,14 @@ function pickMaterials(rows, need) {
   return left > 0 ? null : deltas;
 }
 async function state(client, userId) {
-  const u = (await client.query('SELECT hunt_xp, hunt_daily, hunt_stones FROM users WHERE id = $1', [userId])).rows[0];
+  const u = (await client.query('SELECT hunt_xp, hunt_daily, hunt_stones, hunt_extra FROM users WHERE id = $1', [userId])).rows[0];
   const gear = (await client.query('SELECT * FROM hunt_gear WHERE user_id = $1 ORDER BY equipped DESC, level DESC, id DESC', [userId])).rows;
   const day = getDay();
   const daily = u.hunt_daily && u.hunt_daily.day === day ? u.hunt_daily : { boxes: 0, shards: 0 };
   const mat = await materials(client, userId);
   const spare = H.spareGear(gear);
   const weak = { count: spare.length, stones: spare.reduce((a, g) => a + H.dismantleStones(g.level, g.rarity), 0), shards: spare.reduce((a, g) => a + H.dismantleShards(g.level, g.rarity), 0) };
-  return { weak, bagMax: rewards.GEAR_BAG_MAX, hunter: H.levelOf(u.hunt_xp), daily: { boxes: daily.boxes, shards: daily.shards, cap: H.DAILY_CAP },
+  return { weak, bagMax: rewards.GEAR_BAG_MAX, hunter: M.progressOf(u.hunt_xp), extra: E.view(u.hunt_extra, H.levelOf(u.hunt_xp).level), daily: { boxes: daily.boxes, shards: daily.shards, cap: H.DAILY_CAP },
     gear: gear.map(gearPublic), stones: Number(u.hunt_stones) || 0, materials: { ...mat.counts, points: mat.points }, slots: H.GEAR_SLOTS };
 }
 function refresh(userId) {
@@ -160,6 +164,34 @@ router.post('/enhance', handle('강화하지 못했습니다.', async (req) => {
     ? `강화 성공! +${out.enhance}${out.guaranteed ? ' (장인의 기운)' : ''}`
     : `강화 실패. 장인의 기운 ${out.gaugeNow}%${out.gaugeNow >= 100 ? ' · 다음 강화는 반드시 성공합니다' : ''}`;
   return { message, ...out };
+}));
+
+const GRADE_NAMES = ['일반', '희귀', '영웅', '전설', '신화']; // game/extra.js GRADES 순서
+router.post('/extra', handle('추가 능력을 뽑지 못했습니다.', async (req) => {
+  const userId = req.user.userId;
+  const { slot } = req.body;
+  const i = Number(req.body.line);
+  const def = typeof slot === 'string' && H.SLOT_KEYS.includes(slot) ? E.LINES[slot][i] : null;
+  if (!def) throw new HttpError(400, '없는 능력입니다.');
+  const times = Math.min(E.TIMES_MAX, Math.max(1, Math.floor(Number(req.body.times)) || 1));
+  // 시험에서만: 나올 등급을 정함 (NODE_ENV=test, 0~1)
+  const rand = process.env.NODE_ENV === 'test' && typeof req.body.testRoll === 'number' ? () => req.body.testRoll : Math.random;
+  const out = await withUserTransaction(userId, async (client) => {
+    const u = (await client.query('SELECT hunt_xp, hunt_stones, hunt_extra FROM users WHERE id = $1 FOR UPDATE', [userId])).rows[0];
+    if (H.levelOf(u.hunt_xp).level < E.LINE_LEVELS[i]) throw new HttpError(400, `사냥 레벨 ${E.LINE_LEVELS[i]}부터 뽑을 수 있습니다.`);
+    const extra = E.normalize(u.hunt_extra);
+    const before = extra[slot][i];
+    if (before.g >= E.TOP) throw new HttpError(400, '이미 가장 좋은 등급입니다.');
+    const cost = E.LINE_COSTS[i], have = Number(u.hunt_stones) || 0;
+    if (have < cost) throw new HttpError(400, `강화석이 부족합니다. ${cost.toLocaleString('ko-KR')}개가 필요합니다. (보유 ${have.toLocaleString('ko-KR')})`);
+    const { line, rolls } = E.rollMany(before, Math.min(times, Math.floor(have / cost)), rand);
+    extra[slot][i] = line;
+    await client.query('UPDATE users SET hunt_extra = $2, hunt_stones = hunt_stones - $3 WHERE id = $1', [userId, JSON.stringify(extra), cost * rolls.length]);
+    return { slot, line: i, up: line.g > before.g, rolls: rolls.map(g => E.GRADES[g - 1]), used: cost * rolls.length,
+      result: `${GRADE_NAMES[line.g - 1]} · ${def.name} ${E.textOf(def, line.g)}`, ...(await state(client, userId)) };
+  });
+  if (out.up) require('../lib/lobby').refreshPlayer(userId).catch(err => console.error('[GEAR] 광장 반영 실패', err.message)); // 걷는 속도는 광장에서도 바뀜
+  return { message: out.up ? out.result : '더 좋은 등급이 나오지 않았습니다.', ...out };
 }));
 
 module.exports = router;

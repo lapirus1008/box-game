@@ -443,6 +443,77 @@ test('스킬 포인트: 초월 · 사냥 레벨 5마다 늘고, 조각 구매는
   assert.ok(LS.skillState({}, 1, 0).points.buyCost > 0);
 });
 
+// ── 레벨 50 이후 (docs/ENDGAME_DESIGN.md) ──
+const E = require('../../game/extra');
+const M = require('../../game/mastery');
+const XP50 = Array.from({ length: H.LEVEL_MAX - 1 }, (_, i) => H.xpToNext(i + 1)).reduce((a, b) => a + b, 0);
+
+test('추가 능력: 확률은 합이 100%, 부위마다 3줄, 신화가 표에 적은 최대 크기', () => {
+  assert.equal(E.GRADE_RATE.reduce((a, b) => a + b, 0), 100);
+  const at = (r) => E.roll(0, () => r);
+  assert.deepEqual([0, 0.449, 0.451, 0.779, 0.781, 0.939, 0.941, 0.989, 0.991, 0.9999].map(at), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  for (const slot of H.SLOT_KEYS) assert.equal(E.LINES[slot].length, 3);
+  const full = Object.fromEntries(H.SLOT_KEYS.map(s => [s, [1, 2, 3].map(() => ({ g: 5, n: 9 }))]));
+  assert.deepEqual(E.totals(full), { atk: 20, critDmg: 50, bossDmg: 30, skill: 40, cool: 20, area: 30, speed: 15, range: 30, stun: 50, boxes: 30, stones: 30, xp: 30 });
+  assert.deepEqual([E.totals({ weapon: [{ g: 2, n: 1 }] }).atk, E.totals(null).atk, E.totals({ weapon: 'x', gloves: [{ g: 99 }, { g: -3 }] }).skill], [8, 0, 40], '이상한 값은 0 ~ 신화 사이로');
+});
+test('추가 능력: 더 좋은 등급이 나올 때만 바뀌고 거기서 멈춤, 150번 안에는 반드시 신화', () => {
+  const seq = (...v) => () => v.shift();
+  assert.deepEqual(E.rollMany({ g: 2, n: 7 }, 10, seq(0.1, 0.5, 0.1, 0.8, 0.999)), { line: { g: 3, n: 11 }, rolls: [1, 2, 1, 3] }, '영웅이 나온 4번째에서 멈춤');
+  assert.deepEqual(E.rollMany({ g: 3, n: 0 }, 3, () => 0.1), { line: { g: 3, n: 3 }, rolls: [1, 1, 1] }, '나쁜 등급이 나와도 그대로');
+  assert.deepEqual(E.rollMany({ g: 5, n: 3 }, 10, () => 0.1).rolls, [], '신화는 더 뽑지 않음');
+  assert.equal(E.roll(E.PITY - 2, () => 0), 1);
+  assert.equal(E.roll(E.PITY - 1, () => 0), 5, '150번째');
+  const v = E.view({ weapon: [{ g: 4, n: 63 }] }, 45).slots.weapon;
+  assert.deepEqual(v.map(l => [l.open, l.need, l.cost, l.value, l.left]), [[true, 40, 2000, '+16%', 87], [true, 45, 4000, null, 150], [false, 50, 6000, null, 150]]);
+});
+test('숙련: 사냥 레벨 50 뒤에만 오르고, 레벨마다 필요한 경험치가 처음의 10%씩 늘어남', () => {
+  assert.deepEqual([M.progressOf(XP50 - 1).level, M.progressOf(XP50 - 1).mastery], [49, null]);
+  assert.deepEqual(M.progressOf(XP50).mastery, { level: 0, into: 0, next: 600000 });
+  assert.deepEqual(M.progressOf(XP50 + 600000).mastery, { level: 1, into: 0, next: 660000 });
+  assert.deepEqual(M.progressOf(XP50 + 600000 + 660000 + 5).mastery, { level: 2, into: 5, next: 720000 });
+  assert.deepEqual([M.levelOf(XP50 - 1), M.levelOf(XP50 + 1260000), M.skillPoints(4), M.skillPoints(12)], [0, 2, 0, 2]);
+});
+test('숙련 포인트: 공격력은 끝이 없고, 사냥 보상 100% · 이동 속도 10%까지', () => {
+  assert.deepEqual(M.totals({ atk: 7, reward: 999, speed: 999, zzz: 3 }), { atk: 7, reward: 100, speed: 10 });
+  assert.deepEqual(M.totals(null), { atk: 0, reward: 0, speed: 0 });
+  const v = M.view(XP50 + 600000 + 660000, { atk: 1 });
+  assert.deepEqual([v.open, v.level, v.free, v.spent, v.perks.map(p => p.now)], [true, 2, 1, 1, [1, 0, 0]]);
+  assert.deepEqual([M.view(0, {}).open, M.view(0, {}).free], [false, 0]);
+});
+test('스킬 6~10단계: 5단계까지 1점, 그 뒤 2 · 3 · 4 · 5 · 6점. 10단계 크기와 특별 효과', () => {
+  const all = (lv) => Object.fromEntries(LS.SKILL_KEYS.map(k => [k, lv]));
+  assert.deepEqual([0, 4, 5, 6, 7, 8, 9].map(LS.learnCost), [1, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([LS.spentPoints(LS.normalizeSkills({})), LS.spentPoints(all(5)), LS.spentPoints(all(10))], [0, 19, 99], '강타 1단계는 공짜');
+  assert.deepEqual([5, 10].map(lv => [LS.smashMult(lv), LS.whirlMult(lv), LS.freezeMs(lv), LS.hasteSpeedPct(lv)]), [[14, 7, 4000, 30], [19, 9.5, 5000, 40]]);
+  assert.deepEqual([LS.normalizeSkills({ smash: 99 }).smash, LS.isTop(9), LS.isTop(10)], [10, false, true]);
+  assert.equal(LS.totalPoints(3, 2, 50, 4), 1 + 3 + 10 + 4 + 2, '숙련 5레벨마다 1점');
+  const s = LS.skillState({ ...all(5), whirl: 10 }, 0, 0, 50);
+  assert.equal(s.skills.find(x => x.key === 'smash').cost, 2);
+  assert.equal(s.skills.find(x => x.key === 'whirl').next, null);
+});
+test('사냥 보상 +%: 상자 · 조각 · 강화석을 따로 올릴 수 있음', () => {
+  const base = H.waveReward(50, 5), up = H.waveReward(50, 5, { boxes: 50, shards: 0, stones: 100 });
+  assert.deepEqual([up.boxes, up.shards], [Math.round((1 + 50 * 0.4) * 3 * 1.5), base.shards]);
+  assert.equal(H.waveStones(50, 5, { boxes: 50, stones: 100 }), H.waveStones(50, 5, 100));
+  assert.deepEqual(H.fieldKillReward(50, 'tank', { boxes: 20, shards: 20, stones: 20 }), H.fieldKillReward(50, 'tank', 20));
+});
+test('깊은 층: 레벨 48부터 보이고, 25 · 30 · 35 · 40층마다 한 번, 2 · 4단계에서 이름표. 서브 완주에는 안 들어감', () => {
+  const at = (wave, level = 50) => ({ ...FACTS, level, best: { 50: wave, 49: 900 } });
+  const q = Q.normalize({});
+  const card = (f) => Q.view(q, f).sub.find(c => c.key === 'depth');
+  assert.equal(card(at(200, 47)), undefined);
+  assert.deepEqual([card(at(124, 48)).progress, card(at(124)).claimable, card(at(125)).claimable], [24, false, true], '125웨이브 = 25층, 다른 수준의 기록은 안 셈');
+  assert.deepEqual([card(at(125)).reward.stones, card(at(125)).title, card(at(125)).unit, card(at(125)).room], [5000, null, '층', 50]);
+  Q.markClaimed(q, 'sub', 'depth');
+  assert.deepEqual([card(at(125)).goal, card(at(125)).title, card(at(125)).claimable], [30, '깊은 층의 탐험가', false]);
+  for (let i = 0; i < 3; i++) Q.markClaimed(q, 'sub', 'depth');
+  assert.deepEqual([card(at(200)).done, card(at(200)).claimable], [true, false]);
+  assert.deepEqual([0, 1, 2, 3, 4, null, '4'].map(Q.depthTag), [null, null, 'explorer', 'explorer', 'abyss', null, 'abyss']);
+  const full = Q.view(Q.normalize({ sub: Object.fromEntries(Q.SUB.filter(d => !d.apart).map(d => [d.key, d.goals.length])) }), at(0));
+  assert.equal(full.final.sub.claimable, true, '깊은 층을 못 가도 서브 완주');
+});
+
 test('사냥 하루 상한: 기본은 꺼짐(null), 환경변수로 켤 수 있음', () => {
   assert.equal(H.DAILY_CAP, null);
 });
